@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ushma"
+version = "0.1.0"
+description = "UshmaShift engine: recipe heat, pinch, heat-pump planning and dispatch for textile dye houses"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools]
+packages = ["ushma"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
