@@ -130,12 +130,19 @@ cleaning pays when cumulative extra_coal_rs ≥ cleaning_cost_rs → predicted d
 **P0 is a plain LP (D19):** no `on_t`, no boiler minimum load, no `x_{k,s}`. Differences from the full
 formulation below:
 ```
-inputs per slot : eligible_kwh_th, boiler_only_kwh_th (E1, D17), recovered_kwh_th (Stage 2, D18)
-eligible demand_t − recovered_t = q_hp_t − ch_t + dis_t + b_mid_t
-boiler-only demand_t            = b_high_t
-q_hp_t ≤ hp_kw_th_max ;  soc_t ≤ capacity(tank_m3) ;  b_t ≤ boiler rated output
-warning (not a constraint): slots where 0 < b_t < min_turndown_frac × rated output
+inputs per slot : eligible_kwh_th, boiler_only_kwh_th (E1, D17, D26), recovered_kwh_th (Stage 2, D18)
+variables (kWh_th per slot, ≥ 0): q heat-pump heat, ch heat pump→tank, dis tank→process, soc, b boiler on eligible
+minimise   Σ_t [ price_t / COP × q_t + boiler_rs_per_kwh_th × b_t ]          boiler at the after-fixes efficiency
+eligible_t − recovered_t = (q_t − ch_t) + dis_t + b_t        equality: demand is never unmet or moved
+boiler-only_t            = served by the boiler, a constant
+ch_t ≤ q_t ;  soc_{t+1} = soc_t (1 − loss) + ch_t − dis_t ;  soc_96 = soc_0 ;  soc_t ≤ capacity(tank_m3)
+q_t ≤ min( hp_kw_th_max × Δt , (contract_kva − base_kva_t) × pf × COP × Δt )
+warnings, not constraints (D28): boiler output = useful ÷ η_distribution, 15-min average,
+   above rated output  → "Demand above boiler rating in N slots"
+   0 < … < min_turndown_frac × rated → "Boiler below 30% load in N slots"
 ```
+Baselines: (a) boiler only; (b) `q_t = min(eligible_t − recovered_t, limit_t)`, no tank.
+Totals report ₹, fuel GJ and heat-pump kWh separately, plus tank loss. As built: D29.
 The full MILP stays as the P1/stretch target.
 
 Slots t = 0…95 (15 min). Δt = 0.25 h. Decision variables (≥ 0 unless stated):

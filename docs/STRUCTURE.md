@@ -35,6 +35,7 @@ ushmashift/
 │     ├─ test_golden.py       # one test per row of SPEC §9
 │     ├─ test_reference_parity.py  # engine vs reference/golden.py to float precision
 │     ├─ test_reference_day.py     # end to end on the committed plan: YAML → compiled day → report
+│     ├─ test_scenarios.py         # the command line, end to end
 │     ├─ test_<module>.py     # mirrors ushma/ one-to-one
 │     └─ oracle/              # optional cross-checks (e.g. OpenPinch) — never imported by ushma/
 ├─ api/

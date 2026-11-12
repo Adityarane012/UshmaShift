@@ -76,7 +76,10 @@ Days between exams are study days with at most one small, self-contained unit in
 
 ## 2. Things the plan already knows will happen (read before Phase 2)
 
-**R1 — the dispatcher will electrify far more than the planner says.** Under D17 about 94% of bath heat on the
+**R1 — resolved by D26.** The dispatcher electrifies what is cheaper, credited up to 80 °C; demo step 3 rewritten.
+Original note kept below.
+
+**R1 (original) — the dispatcher will electrify far more than the planner says.** Under D17 about 94% of bath heat on the
 reference recipes is eligible. Heat-pump heat bought at the normal rate costs about ₹705/GJ direct
 (277.78 / 3.5 × 8.884), which beats coal at ₹737/GJ. So the LP will run the heat pump roughly 00:00–17:00,
 not only 09:00–17:00, and leave the boiler nearly idle. Consequences:
@@ -117,6 +120,7 @@ model, pinch problem table, water-only recipe heat. 68 tests: every SPEC §9 row
 **Result (D27):** 14 batches, 8,000 kg, 52.3 GJ/day of bath heat, 91% heat-pump eligible. Peak demand
 2,344 kW_th against a 605 kW_th average — see R5 below. Drains are emitted for every bath, cold ones included.
 
+**R5 — resolved by D28** (rating 2,500 kW_th, warning not constraint). Original note:
 **R5 — peak demand exceeds the boiler rating (found in Phase 1, blocks Phase 2).** Every one of 200 seeded
 days peaks above the 1,500 kW_th rating. A hard boiler-capacity constraint would make the "no heat pump"
 baseline infeasible on every day. Options: (1) **recommended** — no boiler-capacity constraint in P0;
@@ -172,7 +176,12 @@ shifting every start by k slots rotates the demand vector by k and changes no to
 
 ---
 
-## Phase 2 — Dispatch: E5 LP, baselines, re-plan · 14–15 Nov · P0
+## Phase 2 — Dispatch: E5 LP, baselines, re-plan · ✔ done 12 Nov · P0
+
+**Result (D26, D28, D29):** reference day ₹30,013 vs ₹33,674 (no heat pump) and ₹32,867 (run on demand); solve ≈ 0.3 s;
+heat pump binding in 59 slots, zero in the evening peak; peak boiler output 665 vs 2,262 kW_th. Every edge case
+below is a test in `test_dispatch.py`. `python -m ushma.scenarios dispatch [--delay … --by … --coal … --month …]`
+prints the comparison. Open: Q13 (heat outside the recipes).
 
 **Goal:** a daily plan that beats both baselines on rupees, re-solves in under 2 s, and never crashes.
 

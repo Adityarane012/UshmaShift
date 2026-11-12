@@ -189,6 +189,67 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   on 60% of days (highest 4,340). Cause: several machines ramping at recipe rate at once, with nothing
   limiting them to the steam available. See Q11.
 
+## D26. The dispatcher electrifies what is cheaper, with heat-pump heat credited only up to 80 °C — Accepted (12 Nov)
+- Supersedes the "cap at the planner's 18.6 GJ/day" option. No arbitrary limit on heat-pump energy.
+- `stage3_heat_pump.max_preheat_temp_c: 80` (assumption). A 90 °C tank cannot deliver 90 °C into a bath through a
+  heat exchanger, so heat-pump heat is credited only up to 80 °C (D17 is applied at 80, not 90). Chart bands still
+  split at 60 and 90. Effect on the reference day: eligible share 91% → **81%** (42.4 of 52.3 GJ).
+- **What the dispatcher does (reference day, coal ₹9/kg):**
+  | | This plan | No heat pump | Run on demand |
+  |---|---:|---:|---:|
+  | Cost ₹/day | **30,013** | 33,674 | 32,867 |
+  | Fuel GJ/day | 15.4 | 70.5 | 27.6 |
+  | Heat-pump electricity kWh/day | 2,846 | 0 | 2,204 |
+  | CO₂ t/day | 3.32 | 6.39 | 3.99 |
+  | Peak boiler output kW_th | 665 | 2,262 | 1,545 |
+  Heat-pump heat: 18.6 GJ in solar hours, 17.3 GJ at night, **0 in the evening peak**. The tank fills by day and
+  carries 17:00–24:00. It uses 642 kWh more electricity than run-on-demand and still costs ₹2,853/day less:
+  the gain is rupees, never kWh (invariant 2).
+- **How to say it:** "always in solar hours, never in the evening peak, night is marginal." Night heat-pump heat
+  (~₹705/GJ direct) beats coal after fixes (₹737/GJ) by a few percent; at ₹8/kg coal the night running stops and
+  the heat pump makes exactly 645 kW_th × 8 h = 18.6 GJ, the planner's own figure. Not "09–17 only".
+- **The heat pump is the binding limit:** at full size in 59 of 96 slots. It was sized for the planner's
+  conservative case; capacity, not eligibility, now caps electrification. Reported as binding.
+- **Deck numbers:** the planner's golden figures stay as the idea-stage estimate. The dispatcher's numbers replace
+  them only after the 30-day evaluation, shown as a range (Phase 7).
+- **Not comparable yet:** the dispatcher's fuel covers recipe bath heat only (52.3 GJ useful). The planner's 66.3 GJ
+  also includes heat the recipes do not describe. See Q13.
+
+## D28. Boiler rated 2,500 kW_th; demand above the rating is a warning — Accepted (12 Nov)
+- Supersedes the 1,500 kW_th in D19. 2,500 kW_th ≈ 4 TPH of steam (1 TPH ≈ 627 kW), in line with the 3–4 TPH boilers
+  reported for Surat process houses. A boiler sized for peaks and idling at 25–30% average load is realistic, and is
+  part of why small boilers are inefficient. 1,500 existed only for the minimum-load constraint, which P0 dropped.
+- **No boiler capacity constraint in P0.** The warning reads "Demand above boiler rating in N slots". No baseline is
+  ever called infeasible for it in the UI or write-up: real plants ride these peaks by ramping more slowly when
+  steam pressure dips.
+- **Basis:** 15-minute average useful boiler heat ÷ distribution efficiency, against the rating. The 2,344 kW_th
+  peak in D27 was already a 15-minute average of useful demand, not a 1-minute peak. On this basis the reference
+  day's no-heat-pump peak is 2,262 kW_th — **below** the rating. Over 60 seeded days, 28 have slots above it.
+- **Peak shaving is a benefit:** the plan's peak boiler output is 665 kW_th against 2,262 without a heat pump.
+  Shown tagged `simulated`.
+- Limiting ramps to available steam is the realistic fix and stays out of P0.
+
+## D29. Dispatcher as built — Accepted (12 Nov)
+- **Formulation:** SPEC §8 P0. Every slot's eligible heat balance is an equality; boiler-only heat is a constant the
+  boiler always serves. Recipes, batch times and kg are inputs only (invariant 3).
+- **Contract demand** bounds heat-pump heat per slot: `q ≤ (contract − base) × pf × COP × Δt`. If the plant's own load
+  exceeds the contract in any slot, the plan is `infeasible` with the hours named; the no-heat-pump baseline runs and
+  warns instead. On the reference plant the cap never binds (peak 247 of 600 kVA).
+- **Boiler price:** coal at the after-fixes efficiency (₹737/GJ useful), as the planner prices Stage 3.
+- **Tie-breakers** of 1e-5 ₹/kWh_th prefer direct supply over the tank and a steady heat pump. A test shows they
+  move cost by < 0.01%. Repeated solves give identical plans.
+- **No crash:** if CBC returns no optimum within the limit, the run-on-demand plan is returned with
+  status `fallback` and a sentence saying so.
+- **Rounding:** CBC reports about seven significant digits. Each slot is rebuilt so the heat balance holds exactly;
+  limit checks are relative (1e-6).
+- **Re-plan:** `simulate.delay_batches` moves named batches later (never earlier); the compiler refuses a delay
+  that lands two batches on one machine. Delaying B01–B03 by 3 h changes 46 slots and costs ₹22/day more.
+  Solve time ≈ 0.3 s.
+- **Base load shape:** flat (24 equal weights, assumption) until a meter profile exists.
+- **60 seeded days:** the plan beats run-on-demand by ₹1,219–3,355 per day (median ₹2,268) and no-heat-pump by
+  ₹3,524–3,831 (median ₹3,728). It never loses to either. These are a quick check, not the Phase 7 evaluation
+  (no batch slips yet).
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -204,5 +265,6 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q8 | ~~Separate landing route or the app's first screen?~~ Resolved: separate route (D22) | C | done |
 | Q9 | ~~AI-assisted code declaration?~~ Resolved: permitted (D22). Third-party licences still need a human check | C | done |
 | Q10 | ~~Where is this project version-controlled?~~ Resolved: own repo in this folder | all | done |
-| Q11 | Peak demand exceeds any plausible boiler rating (D27). How does the dispatcher treat boiler capacity? | A | Nov 14 |
-| Q12 | Proposed D26: accept the dispatcher electrifying ~91% of bath heat, or cap it (PLAN R1) | A | Nov 15 |
+| Q11 | ~~How does the dispatcher treat boiler capacity?~~ Resolved: D28 | A | done |
+| Q12 | ~~Accept the dispatcher's larger electrification, or cap it?~~ Resolved: D26 | A | done |
+| Q13 | Recipes cover 52.3 GJ/day of the plant's assumed 66.3 GJ/day useful heat. Model the other 14 GJ (dryers, stenters, losses) as boiler-only load in the dispatcher? | A | Nov 15 |

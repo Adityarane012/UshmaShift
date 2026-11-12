@@ -121,7 +121,8 @@ Valued(value, unit, provenance, source?)     ← every number the API returns is
 ## 9. Demo script (6 min) — build toward this from day 1
 1. **Hook:** "This dye house burns 6.4 t of coal a day. Half that heat only needs to be under 90 °C." Recipe Compiler band chart.
 2. **Clock flip:** ₹581 noon vs ₹872 at 8 PM vs coal ₹737 — chart animates across the 24 h dial.
-3. **Dispatcher:** tank charges 09–17, discharges overnight; boiler only for >90 °C; kVA under cap.
+3. **Dispatcher:** heat pump always on in solar hours, never in the evening peak; the tank carries 17:00–24:00;
+   boiler only for heat above 80 °C. "Night is marginal" — drop coal to ₹8 and the night running stops (D26).
 4. **Disruption:** drag 3 batches 3 h later → re-plan in < 20 s.
 5. **Auto-Pinch:** composite curves; "40 GJ/day theoretical, we bank 1/6."
 6. **Health:** fouling trend → "cleaning pays from day X" [simulated].

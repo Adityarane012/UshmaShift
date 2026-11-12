@@ -67,6 +67,7 @@ uvicorn api.main:app --reload --port 8000          # API at http://localhost:800
 cd web ; npm run dev                                # UI at http://localhost:3000
 python -m ushma.scenarios report                    # print the compiled reference day
 python -m ushma.scenarios batch-plan --seed N       # regenerate config/batch_plan_reference.yaml
+python -m ushma.scenarios dispatch --delay B01,B02 --by 180   # plan vs baselines, optional disruption
 python -m ushma.scenarios build                     # regenerate data/scenarios/*.json (phase 3)
 ```
 
