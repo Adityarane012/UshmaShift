@@ -1,0 +1,8 @@
+# Test-only flat tariff: no time-of-day signal. The dispatcher must find ~zero time-shift value here.
+id: flat_test
+billing_basis: kvah
+energy_rs_per_kvah: 8.44
+windows: [{name: flat, start: "00:00", end: "24:00"}]
+multipliers: {annual_average: {flat: 1.0}}
+provenance: assumption
+verified: true

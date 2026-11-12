@@ -1,0 +1,78 @@
+# Reference process house "Plant T" — SIMULATED. Values mirror reference/golden.py.
+# Every number is a mapping {value, provenance, source?} (D21, D25). provenance is one of
+#   measured | simulated | estimated | benchmark | assumption
+# config.py refuses a bare number. Change values here, never in code.
+id: plant-t
+name: Plant T (reference, simulated)
+cluster: Tarapur-Boisar, Maharashtra
+tariff_id: msedcl_ht1
+provenance: simulated
+
+production:
+  fabric_t_per_day: {value: 8.0, provenance: assumption}
+  operating_days_per_year: {value: 330, provenance: assumption}
+  fibre_mix: {cotton: 0.8, polyester: 0.2}   # assumption — not read by the engine yet
+
+fuel:
+  type: coal_indian                  # coal_indian | coal_imported | biomass
+  price_rs_per_kg: {value: 9.0, provenance: assumption, source: "sensitivity 7–12; a 2022 Tiruppur audit paid 11 (imported)"}
+  gcv_kcal_per_kg: {value: 4500, provenance: assumption, source: "replace with plant lab report"}
+  intensity_mj_per_kg_fabric: {value: 15.0, provenance: benchmark, source: "Vasudha Foundation 2025, range 10–23 MJ/kg"}
+
+boiler:
+  efficiency_base: {value: 0.65, provenance: assumption, source: "sources report 39–70% for small units"}
+  efficiency_after_fixes: {value: 0.72, provenance: assumption}
+  distribution_eff_base: {value: 0.85, provenance: assumption}
+  distribution_eff_after_fixes: {value: 0.90, provenance: assumption}
+  # P0 dispatcher reports slots below min turndown, does not enforce it (D19)
+  min_turndown_frac: {value: 0.30, provenance: assumption}
+  # TODO verify sizing (was 2500; oversized, D19)
+  rated_output_kw_th: {value: 1500, provenance: assumption}
+
+heat_demand:
+  # share of useful heat deliverable at <=90 C incl. preheat; top-down planner input (D18)
+  low_temp_share: {value: 0.50, provenance: assumption}
+
+stage2_recovery:
+  share_of_low_temp_demand: {value: 0.20, provenance: assumption, source: "~1/6 of pinch-theoretical (DECISIONS D12)"}
+  dt_min_k: {value: 10, provenance: assumption}
+
+stage3_heat_pump:
+  # fixed P0 value; per-slot COP later
+  cop: {value: 3.5, provenance: assumption, source: "Energy Innovation uses 3.7 for <100 C"}
+  eta_carnot_fraction: {value: 0.50, provenance: assumption, source: "range 0.45–0.55"}
+  max_delivery_temp_c: {value: 90, provenance: assumption, source: "hard limit, DECISIONS D5"}
+  share_of_remaining_low: {value: 0.70, provenance: assumption}
+  run_window: solar                  # 09–17
+  # the next two come from the planner's sizing (golden 644.6 kW_th, 73.9 m3); a test keeps them within 2% (D18)
+  hp_kw_th_max: {value: 645, provenance: assumption, source: "planner sizing"}
+  tank_m3: {value: 74, provenance: assumption, source: "planner sizing"}
+  tank_delta_t_k: {value: 40, provenance: assumption, source: "90 -> 50 C (D16)"}
+  tank_loss_per_day: {value: 0.03, provenance: assumption}
+  pv_rs_per_kwh: {value: 4.0, provenance: assumption, source: "effective cost of rooftop / open-access solar"}
+
+planner:
+  payback_target_years: {value: 4, provenance: assumption, source: "owner's target; UI slider default"}
+
+electricity:
+  plant_kwh_per_kg_fabric: {value: 0.15, provenance: benchmark, source: "Vasudha Foundation 2025, top of 0.04–0.15; a real audited plant used ~0.48"}
+  contract_kva: {value: 600, provenance: assumption}          # TODO verify
+  pf: {value: 0.95, provenance: assumption}
+  md_interval_min: {value: 15, provenance: assumption}        # TODO verify (15 or 30) — DECISIONS Q3
+
+emission_factors:
+  grid_t_per_mwh: {value: 0.675, provenance: benchmark, source: "CEA CO2 Baseline Database v22 (Aug 2026), FY 2025-26 weighted avg"}
+  coal_indian_t_per_gj: {value: 0.0906, provenance: benchmark, source: "CEA v22 Appendix B, GCV basis incl. oxidation"}
+  coal_imported_t_per_gj: {value: 0.0852, provenance: benchmark, source: "CEA v22 Appendix B"}
+
+machines:                            # representative jet / soft-flow fleet — assumption
+  - {id: J1, type: soft_flow, capacity_kg: 1000, liquor_ratio: 8, mass_kg: 4000, max_ramp_c_per_min: 3.0}
+  - {id: J2, type: soft_flow, capacity_kg: 1000, liquor_ratio: 8, mass_kg: 4000, max_ramp_c_per_min: 3.0}
+  - {id: J3, type: soft_flow, capacity_kg: 800,  liquor_ratio: 8, mass_kg: 3500, max_ramp_c_per_min: 3.0}
+  - {id: J4, type: soft_flow, capacity_kg: 800,  liquor_ratio: 8, mass_kg: 3500, max_ramp_c_per_min: 3.0}
+  - {id: J5, type: jet,       capacity_kg: 600,  liquor_ratio: 6, mass_kg: 3000, max_ramp_c_per_min: 2.5}
+  - {id: J6, type: jet,       capacity_kg: 600,  liquor_ratio: 6, mass_kg: 3000, max_ramp_c_per_min: 2.5}
+  - {id: H1, type: htht,      capacity_kg: 500,  liquor_ratio: 8, mass_kg: 3500, max_ramp_c_per_min: 2.0}
+  - {id: H2, type: htht,      capacity_kg: 500,  liquor_ratio: 8, mass_kg: 3500, max_ramp_c_per_min: 2.0}
+  - {id: W1, type: winch,     capacity_kg: 400,  liquor_ratio: 10, mass_kg: 2000, max_ramp_c_per_min: 1.5}
+  - {id: W2, type: winch,     capacity_kg: 400,  liquor_ratio: 10, mass_kg: 2000, max_ramp_c_per_min: 1.5}

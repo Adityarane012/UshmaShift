@@ -1,0 +1,31 @@
+# REPRESENTATIVE dyeing recipes — assumption, not measured. Replace with a partner plant's recipe cards.
+# Temperatures are typical textbook ranges; ramp/hold are illustrative. band is derived by E1, not stored.
+recipes:
+  - id: cotton_reactive_medium
+    fibre: cotton
+    steps:
+      - {seq: 1, name: scour_bleach, fill_temp_c: 30, target_temp_c: 98, ramp_c_per_min: 2.0, hold_min: 45, drain_temp_c: 95}
+      - {seq: 2, name: hot_rinse,    fill_temp_c: 30, target_temp_c: 70, ramp_c_per_min: 2.5, hold_min: 10, drain_temp_c: 65}
+      - {seq: 3, name: dye,          fill_temp_c: 30, target_temp_c: 60, ramp_c_per_min: 1.0, hold_min: 60, drain_temp_c: 60}
+      - {seq: 4, name: soap,         fill_temp_c: 30, target_temp_c: 95, ramp_c_per_min: 2.0, hold_min: 15, drain_temp_c: 90}
+      - {seq: 5, name: cold_rinse,   fill_temp_c: 30, target_temp_c: 30, ramp_c_per_min: 0,   hold_min: 10, drain_temp_c: 30}
+  - id: cotton_reactive_light
+    fibre: cotton
+    steps:
+      - {seq: 1, name: scour_bleach, fill_temp_c: 30, target_temp_c: 95, ramp_c_per_min: 2.0, hold_min: 40, drain_temp_c: 92}
+      - {seq: 2, name: dye,          fill_temp_c: 30, target_temp_c: 60, ramp_c_per_min: 1.0, hold_min: 45, drain_temp_c: 60}
+      - {seq: 3, name: soap,         fill_temp_c: 30, target_temp_c: 90, ramp_c_per_min: 2.0, hold_min: 10, drain_temp_c: 85}
+  - id: polyester_disperse_ht
+    fibre: polyester
+    steps:
+      - {seq: 1, name: scour,        fill_temp_c: 30, target_temp_c: 80,  ramp_c_per_min: 2.5, hold_min: 20, drain_temp_c: 75}
+      - {seq: 2, name: dye_htht,     fill_temp_c: 30, target_temp_c: 130, ramp_c_per_min: 1.5, hold_min: 45, drain_temp_c: 80}   # steam only
+      - {seq: 3, name: reduction_clear, fill_temp_c: 30, target_temp_c: 80, ramp_c_per_min: 2.5, hold_min: 20, drain_temp_c: 75}
+
+golden_sanity_case:      # SPEC_MODELS §9 — water only, 8 t/day, liquor 1:8
+  fabric_kg: 8000
+  liquor_ratio: 8
+  baths: [[scour_bleach, 30, 98], [dye, 30, 60], [soap, 30, 95], [hot_rinse, 30, 70]]
+  drain_temps_c: [95, 60, 90, 65]      # same order as baths; mirrors reference/golden.py pinch case
+  effluent_target_temp_c: 40           # assumption — hot streams cooled to this before ETP
+  expected_total_gj: 54.4

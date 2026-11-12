@@ -1,0 +1,19 @@
+# MSEDCL HT-I (industrial) — simplified ToD. SECONDARY SOURCES; verify against MERC order text (DECISIONS Q2/Q3).
+id: msedcl_ht1
+utility: MSEDCL (Maharashtra)
+category: HT-I Industry
+regulator_reference: "MERC MYT order, Case 217 of 2024; review Case 75 of 2025; post-remand order 25 Mar 2026"
+billing_basis: kvah
+energy_rs_per_kvah: 8.44          # secondary source (pwrnxt summary) — VERIFY
+demand_rs_per_kva_month: null     # UNKNOWN — VERIFY
+windows:                          # local time, [start, end)
+  - {name: normal, start: "00:00", end: "09:00"}
+  - {name: solar,  start: "09:00", end: "17:00"}
+  - {name: peak,   start: "17:00", end: "24:00"}
+multipliers:
+  annual_average: {normal: 1.00, solar: 0.80, peak: 1.20}   # used by golden tests
+  seasonal:                                                   # VERIFY exact %
+    apr_sep: {normal: 1.00, solar: 0.85, peak: 1.20}
+    oct_mar: {normal: 1.00, solar: 0.75, peak: 1.20}
+provenance: benchmark
+verified: false
