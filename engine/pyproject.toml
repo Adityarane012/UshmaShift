@@ -9,6 +9,7 @@ description = "UshmaShift engine: recipe heat, pinch, heat-pump planning and dis
 requires-python = ">=3.11"
 dependencies = [
     "pyyaml>=6.0",
+    "pulp>=2.7,<4",      # bundled CBC solver; 4.0 removes PULP_CBC_CMD
 ]
 
 [project.optional-dependencies]
@@ -19,3 +20,4 @@ packages = ["ushma"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:pulp.*"]

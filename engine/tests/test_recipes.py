@@ -108,6 +108,25 @@ def test_partial_load_scales_liquor_and_fabric_but_not_steel(lab_plant):
     assert half.liquor_m3 == 5
 
 
+# ------------------------------------------------------------------ the 80 °C preheat cap (D26)
+def test_preheat_cap_sits_below_the_delivery_limit(lab_plant):
+    """Tank at 90 °C, credited into a bath only up to 80 °C; chart bands still split at 60 and 90."""
+    capped = dataclasses.replace(lab_plant, max_preheat_temp_c=80.0)
+    _, hot = one(capped, make_step(fill=30, target=98, hold=60))
+    assert hot.eligible_heating_kwh_th / hot.heating_kwh_th == pytest.approx(50 / 68)
+    _, at_90 = one(capped, make_step(fill=30, target=90, hold=60))
+    assert at_90.band == "mid"                                    # chart band unchanged
+    assert at_90.eligible_heating_kwh_th / at_90.heating_kwh_th == pytest.approx(50 / 60)
+    assert at_90.boiler_only_kwh_th == pytest.approx(C_LAB * 10 * KWH + at_90.hold_loss_kwh_th)   # held above 80
+    day, at_80 = one(capped, make_step(fill=30, target=80, hold=60))
+    assert at_80.boiler_only_kwh_th == pytest.approx(0, abs=1e-9)   # heating and hold both eligible
+    assert day.boiler_only_kwh_th == pytest.approx(0, abs=1e-9)
+
+
+def test_reference_plant_uses_the_cap(plant):
+    assert plant.max_preheat_temp_c == 80 and plant.max_preheat_temp_c <= plant.hp_max_delivery_temp_c
+
+
 # ------------------------------------------------------------------ placement in time
 def test_eligible_heat_comes_first_then_boiler_tops_up(lab_plant):
     """30 → 98 °C at 2 °C/min from 00:00: below 90 °C until minute 30, boiler-only for minutes 30–34."""

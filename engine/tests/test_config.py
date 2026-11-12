@@ -69,6 +69,17 @@ def test_every_plant_number_is_tagged(plant):
                                                     "sensitivity 7–12; a 2022 Tiruppur audit paid 11 (imported)")
 
 
+def test_preheat_cap_above_delivery_limit_rejected(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="max_preheat_temp_c is above"):
+        _plant_with(tmp_path, monkeypatch, "max_preheat_temp_c: {value: 80,", "max_preheat_temp_c: {value: 95,")
+
+
+def test_base_load_shape(plant, tmp_path, monkeypatch):
+    assert len(plant.base_load_shape) == 24 and sum(plant.base_load_shape) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="24 non-negative"):
+        _plant_with(tmp_path, monkeypatch, "hourly_weights: [1, 1, 1,", "hourly_weights: [1, 1,")
+
+
 def test_machine_types_reach_the_machines(plant):
     by_id = {m.id: m for m in plant.machines}
     assert by_id["H1"].recipe_ids == ("polyester_disperse_ht",)

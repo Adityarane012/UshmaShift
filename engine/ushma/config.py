@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from ushma.types import (Batch, BatchPlan, Machine, Plant, Recipe, RecipeStep, Tariff,
+from ushma.types import (PROVENANCES, Batch, BatchPlan, Machine, Plant, Recipe, RecipeStep, Tariff,
                          TariffWindow, Valued)
 from ushma.units import MINUTES_PER_DAY
 
@@ -56,6 +56,7 @@ _PLANT_NUMBERS: dict[str, tuple[str, str, str]] = {
     "hp_cop": ("stage3_heat_pump", "cop", "-"),
     "hp_eta_carnot_fraction": ("stage3_heat_pump", "eta_carnot_fraction", "fraction"),
     "hp_max_delivery_temp_c": ("stage3_heat_pump", "max_delivery_temp_c", "°C"),
+    "max_preheat_temp_c": ("stage3_heat_pump", "max_preheat_temp_c", "°C"),
     "hp_share_of_remaining_low": ("stage3_heat_pump", "share_of_remaining_low", "fraction"),
     "hp_kw_th_max": ("stage3_heat_pump", "hp_kw_th_max", "kW_th"),
     "tank_m3": ("stage3_heat_pump", "tank_m3", "m³"),
@@ -114,7 +115,18 @@ def load_plant(name: str = "plant_reference") -> Plant:
         raise ValueError(f"{path}: heat pump max_delivery_temp_c "
                          f"{inputs['hp_max_delivery_temp_c'].value} > 90 °C (D5)")
 
+    if inputs["max_preheat_temp_c"].value > inputs["hp_max_delivery_temp_c"].value:
+        raise ValueError(f"{path}: max_preheat_temp_c is above the heat pump's max_delivery_temp_c")
+
     numbers = {f: (int(v.value) if f in _INT_FIELDS else v.value) for f, v in inputs.items()}
+
+    shape = d["electricity"]["base_load_shape"]
+    weights = [float(w) for w in shape.get("hourly_weights", [])]
+    if shape.get("provenance") not in PROVENANCES:
+        raise ValueError(f"{path}: electricity.base_load_shape needs a provenance")
+    if len(weights) != 24 or min(weights) < 0 or sum(weights) <= 0:
+        raise ValueError(f"{path}: electricity.base_load_shape.hourly_weights must be 24 non-negative numbers, not all zero")
+    base_load_shape = tuple(w / sum(weights) for w in weights)        # shares of the day's kWh per hour
 
     # fibre mix: tagged shares that must sum to 1
     fibre_mix: dict[str, float] = {}
@@ -154,6 +166,7 @@ def load_plant(name: str = "plant_reference") -> Plant:
         fuel_type=fuel_type,
         hp_run_window=d["stage3_heat_pump"]["run_window"],
         fibre_mix=fibre_mix,
+        base_load_shape=base_load_shape,
         machines=tuple(machines),
         inputs=inputs,
         **numbers,

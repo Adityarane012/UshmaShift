@@ -54,7 +54,8 @@ def make_recipe(*steps, id="r", fibre="cotton"):
 @pytest.fixture(scope="session")
 def lab_plant(plant):
     """One-fibre test plant. M1/M2: 1000 kg, liquor 1:10, 2 t steel, UA 0.5 kW/K, fast ramp.
-    SLOW: same but limited to 1 °C/min. BARE: no steel, no loss (water + fabric only)."""
+    SLOW: same but limited to 1 °C/min. BARE: no steel, no loss (water + fabric only).
+    Preheat limit set equal to the 90 °C delivery limit so hand numbers split at 90."""
     def m(id, **kw):
         base = dict(type="lab", capacity_kg=1000, liquor_ratio=10, mass_kg=2000,
                     max_ramp_c_per_min=5.0, ua_kw_per_k=0.5, recipe_ids=())
@@ -62,5 +63,5 @@ def lab_plant(plant):
     return dataclasses.replace(
         plant, machines=(m("M1"), m("M2"), m("SLOW", max_ramp_c_per_min=1.0), m("BARE", mass_kg=0, ua_kw_per_k=0.0)),
         step_changeover_min=0.0, ambient_temp_c=30.0, cp_steel_kj_per_kg_k=0.5, cp_fabric_kj_per_kg_k=1.3,
-        hp_max_delivery_temp_c=90.0, fibre_mix={"cotton": 1.0},
+        hp_max_delivery_temp_c=90.0, max_preheat_temp_c=90.0, fibre_mix={"cotton": 1.0},
     )

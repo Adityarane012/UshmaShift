@@ -33,10 +33,10 @@ boiler:
   efficiency_after_fixes: {value: 0.72, provenance: assumption}
   distribution_eff_base: {value: 0.85, provenance: assumption}
   distribution_eff_after_fixes: {value: 0.90, provenance: assumption}
-  # P0 dispatcher reports slots below min turndown, does not enforce it (D19)
+  # P0 dispatcher reports slots below min turndown and above the rating; it enforces neither (D19, D28)
   min_turndown_frac: {value: 0.30, provenance: assumption}
-  # TODO verify sizing (was 2500; oversized, D19)
-  rated_output_kw_th: {value: 1500, provenance: assumption}
+  # ~4 TPH of steam (1 TPH ~ 627 kW); sized for peaks, so it idles at 25-30% load (D28). TODO verify
+  rated_output_kw_th: {value: 2500, provenance: assumption, source: "3-4 TPH boilers reported for Surat process houses"}
 
 heat_demand:
   # share of useful heat deliverable at <=90 C incl. preheat; top-down planner input (D18)
@@ -51,6 +51,8 @@ stage3_heat_pump:
   cop: {value: 3.5, provenance: assumption, source: "Energy Innovation uses 3.7 for <100 C"}
   eta_carnot_fraction: {value: 0.50, provenance: assumption, source: "range 0.45–0.55"}
   max_delivery_temp_c: {value: 90, provenance: assumption, source: "hard limit, DECISIONS D5"}
+  # a 90 C tank cannot bring a bath to 90 C through a heat exchanger; heat-pump heat is credited up to this (D26)
+  max_preheat_temp_c: {value: 80, provenance: assumption, source: "10 K heat-exchanger approach below the tank, D26"}
   share_of_remaining_low: {value: 0.70, provenance: assumption}
   run_window: solar                  # 09–17
   # the next two come from the planner's sizing (golden 644.6 kW_th, 73.9 m3); a test keeps them within 2% (D18)
@@ -67,6 +69,9 @@ electricity:
   plant_kwh_per_kg_fabric: {value: 0.15, provenance: benchmark, source: "Vasudha Foundation 2025, top of 0.04–0.15; a real audited plant used ~0.48"}
   contract_kva: {value: 600, provenance: assumption}          # TODO verify
   pf: {value: 0.95, provenance: assumption}
+  # how the plant's own electrical load is spread over the day: 24 hourly weights, any scale.
+  # Flat until a real meter profile exists. TODO replace with a measured load curve
+  base_load_shape: {provenance: assumption, hourly_weights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}
   md_interval_min: {value: 15, provenance: assumption}        # TODO verify (15 or 30) — DECISIONS Q3
 
 emission_factors:

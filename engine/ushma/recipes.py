@@ -11,7 +11,7 @@ Simplifications, all stated in SPEC §5:
 - Each bath heats liquor, machine steel and fabric from the fill temperature. In reality steel and
   fabric start warmer after a hot bath, so this slightly overstates heat.
 - Heat loss is counted during the hold only, at the hold temperature.
-- A 90 °C tank is credited with heating a bath up to 90 °C (no heat-exchanger approach).
+- Heat-pump heat is credited up to max_preheat_temp_c (80 °C), a fixed approach below the 90 °C tank (D26).
 """
 from __future__ import annotations
 
@@ -87,8 +87,9 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
 
         Q_heat  = C × (T_target − T_fill)                      C from heat_capacity_mj_per_k
         Q_loss  = UA × (T_target − T_ambient) × hold time      never negative
-        eligible share of Q_heat = (min(T_target, T_hp_max) − T_fill) / (T_target − T_fill), within [0, 1]
-        Q_loss is eligible if T_target ≤ T_hp_max, else boiler-only
+        eligible share of Q_heat = (min(T_target, T_preheat) − T_fill) / (T_target − T_fill), within [0, 1]
+        Q_loss is eligible if T_target ≤ T_preheat, else boiler-only
+        T_preheat = max_preheat_temp_c (80 °C, D26): what a 90 °C tank can deliver into a bath
 
     All heat in kWh_th. Raises ValueError for a batch the machine cannot run.
     """
@@ -102,7 +103,7 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
     if not 0 <= batch.planned_start_min < MINUTES_PER_DAY:
         raise ValueError(f"batch {batch.id!r}: planned_start_min {batch.planned_start_min} is outside the day")
 
-    limit_c = plant.hp_max_delivery_temp_c
+    limit_c = plant.max_preheat_temp_c
     capacity_mj_per_k = heat_capacity_mj_per_k(batch.kg_fabric, machine,
                                                plant.cp_steel_kj_per_kg_k, plant.cp_fabric_kj_per_kg_k)
     liquor_m3 = liquor_t(batch.kg_fabric, machine.liquor_ratio)    # 1 t water ≈ 1 m³
@@ -126,7 +127,7 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
         eligible_kwh = eligible_heating_kwh + (hold_loss_kwh if hold_eligible else 0.0)
         steps.append(StepHeat(
             batch_id=batch.id, seq=step.seq, name=step.name,
-            band=band_of(step.target_temp_c, limit_c),
+            band=band_of(step.target_temp_c, plant.hp_max_delivery_temp_c),
             heat_start_min=clock, heat_min=ramp_min, hold_min=step.hold_min,
             drain_min=clock + ramp_min + step.hold_min,
             heating_kwh_th=heating_kwh, hold_loss_kwh_th=hold_loss_kwh,
@@ -173,7 +174,7 @@ def compile_day(batches: Sequence[Batch], plant: Plant, recipes: Mapping[str, Re
     """Compile a day's batches into slot demand and effluent (SPEC §5, D17).
 
     Heat is placed at constant power: the ramp's eligible part while the bath is below the
-    heat-pump limit, its boiler-only part after, hold loss across the hold. A batch running past
+    preheat limit, its boiler-only part after, hold loss across the hold. A batch running past
     24:00 wraps to the start of the same cyclic day, matching the dispatcher's soc_0 = soc_96.
 
     Raises ValueError (naming the batch) for unknown machines or recipes, duplicate ids,
@@ -215,7 +216,7 @@ def compile_day(batches: Sequence[Batch], plant: Plant, recipes: Mapping[str, Re
             if st.heating_kwh_th > 0:
                 eligible_heating = st.eligible_heating_kwh_th
                 boiler_heating = st.heating_kwh_th - eligible_heating
-                # the bath crosses the heat-pump limit this far into the ramp
+                # the bath crosses the preheat limit this far into the ramp
                 cross = st.heat_start_min + st.heat_min * (eligible_heating / st.heating_kwh_th)
                 if eligible_heating > 0:
                     _spread(eligible, st.heat_start_min, cross, eligible_heating, slots_per_day)
@@ -223,8 +224,9 @@ def compile_day(batches: Sequence[Batch], plant: Plant, recipes: Mapping[str, Re
                     _spread(boiler_only, cross, heat_end, boiler_heating, slots_per_day)
                 _spread(bands[st.band], st.heat_start_min, heat_end, st.heating_kwh_th, slots_per_day)
             if st.hold_loss_kwh_th > 0:
-                target = boiler_only if st.band == "high" else eligible     # high ⇔ held above the limit
-                _spread(target, heat_end, st.drain_min, st.hold_loss_kwh_th, slots_per_day)
+                hold_is_eligible = st.eligible_kwh_th - st.eligible_heating_kwh_th > 0
+                _spread(eligible if hold_is_eligible else boiler_only, heat_end, st.drain_min,
+                        st.hold_loss_kwh_th, slots_per_day)
                 _spread(bands[st.band], heat_end, st.drain_min, st.hold_loss_kwh_th, slots_per_day)
             effluent.append(EffluentSlot(
                 slot=int(st.drain_min // slot_min) % slots_per_day,

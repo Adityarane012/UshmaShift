@@ -2,6 +2,8 @@
 
     python -m ushma.scenarios batch-plan --seed 20261112     # writes config/batch_plan_reference.yaml
     python -m ushma.scenarios report                         # prints the compiled reference day
+    python -m ushma.scenarios dispatch [--delay B01,B02 --by 180] [--coal 9.0] [--month 11]
+                                                             # plan vs both baselines, optional disruption
 
 `build` (data/scenarios/*.json) arrives with PLAN phase 3.
 """
@@ -10,8 +12,10 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ushma import config, recipes, simulate
-from ushma.types import BatchPlan, CompiledDay, Plant
+import dataclasses
+
+from ushma import config, dispatch, planner, recipes, simulate, tariff as tariff_mod
+from ushma.types import BatchPlan, CompiledDay, DispatchPlan, Plant, Tariff
 from ushma.units import KWH_PER_GJ
 
 REFERENCE_PLAN = "batch_plan_reference"
@@ -66,21 +70,90 @@ def day_report(plant: Plant, plan: BatchPlan, day: CompiledDay) -> str:
     return "\n".join(lines)
 
 
+def run_dispatch(plant: Plant, tariff: Tariff, day: CompiledDay,
+                 season: str = tariff_mod.ANNUAL_AVERAGE) -> tuple[DispatchPlan, DispatchPlan, DispatchPlan]:
+    """The dispatcher and both baselines on one compiled day, with Stage 2 recovery from the planner (D18)."""
+    recovered = planner.staged(plant, tariff, season).recovered_gj_per_day
+    inp = dispatch.build_input(plant, tariff, day, recovered, season)
+    return dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp)
+
+
+def dispatch_report(tariff: Tariff, plans: tuple[DispatchPlan, ...]) -> str:
+    """Plain-text plan vs baselines. Rupees, fuel and electricity stay in separate columns (invariant 2)."""
+    best = plans[0]
+    lines = ["strategy        cost Rs/day   fuel GJ  HP elec kWh  HP heat GJ  CO2 t  peak kVA  peak boiler kW_th"]
+    for p in plans:
+        if p.totals is None:
+            lines.append(f"{p.strategy:<15} {p.status}: {p.message}")
+            continue
+        t = p.totals
+        lines.append(f"{p.strategy:<15} {t.cost_rs:>11,.0f} {t.fuel_gj:>9.1f} {t.hp_elec_kwh:>12,.0f} "
+                     f"{t.hp_heat_kwh_th / KWH_PER_GJ:>11.1f} {t.co2_t:>6.2f} {t.peak_kva:>9.0f} "
+                     f"{t.peak_boiler_output_kw_th:>18,.0f}")
+    if best.totals is None:
+        return "\n".join(lines)
+    for other in plans[1:]:
+        if other.totals is not None:
+            lines.append(f"  vs {other.strategy}: {other.totals.cost_rs - best.totals.cost_rs:+,.0f} Rs/day saved")
+    by_window: dict[str, float] = {}
+    for s in best.slots:
+        w = tariff_mod.window_at(tariff, round(s.slot * 1440 / len(best.slots)))
+        by_window[w] = by_window.get(w, 0.0) + s.hp_kw_th * 24 / len(best.slots) / KWH_PER_GJ
+    lines.append("heat-pump heat by tariff window: " + ", ".join(f"{w} {gj:.1f} GJ" for w, gj in by_window.items()))
+    lines.append("hourly heat pump kW_th: " + " ".join(
+        f"{sum(s.hp_kw_th for s in best.slots[h * 4:h * 4 + 4]) / 4:.0f}" for h in range(24)))
+    lines.append("tank at start of each hour, kWh_th: " + " ".join(
+        f"{best.slots[h * 4].tank_soc_kwh_th:.0f}" for h in range(24)))
+    lines += [f"binding: {b}" for b in best.binding] + [f"warning: {w}" for w in best.warnings]
+    if best.message:
+        lines.append(f"note: {best.message}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ushma.scenarios")
     sub = parser.add_subparsers(dest="command", required=True)
     bp = sub.add_parser("batch-plan", help="generate config/batch_plan_reference.yaml from a seed")
     bp.add_argument("--seed", type=int, required=True)
     sub.add_parser("report", help="print the compiled reference day")
+    dp = sub.add_parser("dispatch", help="solve the reference day and compare with both baselines")
+    dp.add_argument("--delay", default="", help="comma-separated batch ids to start later, e.g. B01,B02,B03")
+    dp.add_argument("--by", type=int, default=180, help="delay in minutes (default 180)")
+    dp.add_argument("--coal", type=float, help="coal price in Rs/kg, overriding config")
+    dp.add_argument("--month", type=int, help="calendar month for seasonal tariff multipliers")
     args = parser.parse_args(argv)
 
     plant = config.load_plant()
     if args.command == "batch-plan":
         write_batch_plan(args.seed)
     plan = config.load_batch_plan(REFERENCE_PLAN)
-    day = recipes.compile_day(plan.batches, plant, config.load_recipes())
+    book = config.load_recipes()
     sys.stdout.reconfigure(encoding="utf-8")
-    print(day_report(plant, plan, day))
+    if args.command != "dispatch":
+        print(day_report(plant, plan, recipes.compile_day(plan.batches, plant, book)))
+        return 0
+
+    if args.coal is not None:
+        plant = dataclasses.replace(plant, coal_rs_per_kg=args.coal)
+    tariff = config.load_tariff(plant.tariff_id)
+    season = tariff_mod.ANNUAL_AVERAGE if args.month is None else tariff_mod.season_for_month(tariff, args.month)
+    base = run_dispatch(plant, tariff, recipes.compile_day(plan.batches, plant, book), season)
+    print(f"Reference day, coal Rs {plant.coal_rs_per_kg:g}/kg, tariff {tariff.id} ({season})")
+    print(dispatch_report(tariff, base))
+    ids = [i.strip() for i in args.delay.split(",") if i.strip()]
+    if ids:
+        try:
+            late = recipes.compile_day(simulate.delay_batches(plan.batches, ids, args.by), plant, book)
+        except ValueError as e:
+            print(f"\nCannot apply that delay: {e}")
+            return 1
+        new = run_dispatch(plant, tariff, late, season)
+        print(f"\nAfter delaying {', '.join(ids)} by {args.by} min:")
+        print(dispatch_report(tariff, new))
+        if base[0].totals and new[0].totals:
+            d = dispatch.diff_plans(base[0], new[0])
+            print(f"changed slots: {len(d.changed_slots)} | cost {d.cost_rs:+,.0f} Rs | fuel {d.fuel_gj:+.2f} GJ | "
+                  f"heat-pump electricity {d.hp_elec_kwh:+,.1f} kWh")
     return 0
 
 

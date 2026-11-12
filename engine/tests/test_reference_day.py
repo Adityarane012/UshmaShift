@@ -51,8 +51,8 @@ def test_compiled_heat_sits_inside_the_published_range(plant, plan, ref_day):
 def test_reference_day_pins(ref_day):
     total, eligible = ref_day.total_kwh_th / KWH_PER_GJ, ref_day.eligible_kwh_th / KWH_PER_GJ
     assert total == pytest.approx(52.3, abs=0.1)
-    assert eligible == pytest.approx(47.8, abs=0.1)
-    assert eligible / total == pytest.approx(0.91, abs=0.01)           # feeds PLAN R1 / proposed D26
+    assert eligible == pytest.approx(42.4, abs=0.1)                    # 47.8 before the 80 °C preheat cap (D26)
+    assert eligible / total == pytest.approx(0.81, abs=0.01)
     assert len(ref_day.batches) == 14
 
 

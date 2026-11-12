@@ -72,6 +72,7 @@ class Plant:
     hp_cop: float
     hp_eta_carnot_fraction: float
     hp_max_delivery_temp_c: float
+    max_preheat_temp_c: float        # heat-pump heat is credited to a bath only up to here (D26)
     hp_share_of_remaining_low: float
     hp_run_window: str
     hp_kw_th_max: float
@@ -94,6 +95,7 @@ class Plant:
     cp_steel_kj_per_kg_k: float
     cp_fabric_kj_per_kg_k: float
     fibre_mix: Mapping[str, float] = field(default_factory=dict)   # fibre -> share of daily fabric
+    base_load_shape: tuple[float, ...] = ()                        # 24 hourly shares of the plant's own kWh
     machines: tuple[Machine, ...] = ()
     # field name -> the tagged value as loaded from config (unit, provenance, source). For the API.
     # Describes the file: a copy made with dataclasses.replace keeps the original tags.
@@ -203,8 +205,8 @@ class StepHeat:
     drain_min: float                 # when the bath is drained = end of hold
     heating_kwh_th: float
     hold_loss_kwh_th: float
-    eligible_heating_kwh_th: float   # the part of heating_kwh_th below the heat-pump limit
-    eligible_kwh_th: float           # eligible heating, plus the hold loss when target ≤ the limit
+    eligible_heating_kwh_th: float   # the part of heating_kwh_th below the preheat limit
+    eligible_kwh_th: float           # eligible heating, plus the hold loss when target ≤ the preheat limit
     boiler_only_kwh_th: float
     liquor_m3: float
     drain_temp_c: float
@@ -301,14 +303,93 @@ class PinchResult:
 
 # ---------------------------------------------------------------- dispatch and events
 @dataclass(frozen=True)
+class DispatchInput:
+    """Everything the dispatcher needs for one day, per slot and as plant limits (SPEC §8).
+    Built by dispatch.build_input; tests vary single fields with dataclasses.replace."""
+    eligible_kwh_th: tuple[float, ...]        # E1: heat the heat pump may serve (D17, D26)
+    boiler_only_kwh_th: tuple[float, ...]     # E1: heat only the boiler can serve
+    recovered_kwh_th: tuple[float, ...]       # Stage 2 effluent recovery, taken off eligible demand (D18)
+    price_rs_per_kwh: tuple[float, ...]       # electricity, already per kWh (kVAh billing folded in)
+    base_kva: tuple[float, ...]               # the plant's own load, before the heat pump
+    slot_h: float
+    cop: float
+    hp_kw_th_max: float
+    tank_capacity_kwh_th: float
+    tank_loss_per_slot: float
+    contract_kva: float
+    pf: float
+    boiler_rs_per_kwh_th: float               # coal cost of one useful kWh_th from the boiler
+    boiler_eff: float                         # boiler × distribution, fraction
+    distribution_eff: float
+    boiler_rated_kw_th: float
+    boiler_min_turndown_frac: float
+    fuel_ef_t_per_gj: float
+    grid_ef_t_per_mwh: float
+
+    @property
+    def n_slots(self) -> int:
+        return len(self.eligible_kwh_th)
+
+
+@dataclass(frozen=True)
 class DispatchSlot:
+    """One slot of a plan. Powers are slot averages. Heat balance, every slot:
+    demand_eligible − recovered = hp_to_process + tank_to_process + boiler_eligible."""
     slot: int
     price_rs_per_kwh: float
+    demand_eligible_kw_th: float
+    demand_boiler_only_kw_th: float
+    recovered_kw_th: float
     hp_kw_e: float
-    hp_kw_th: float
-    tank_soc_kwh_th: float
-    boiler_kw_th: float
+    hp_kw_th: float                 # = hp_to_process + hp_to_tank
+    hp_to_process_kw_th: float
+    hp_to_tank_kw_th: float
+    tank_to_process_kw_th: float
+    tank_soc_kwh_th: float          # at the start of the slot
+    boiler_eligible_kw_th: float    # boiler covering heat the heat pump could have served
+    boiler_only_kw_th: float
+    boiler_kw_th: float             # useful heat from the boiler = boiler_eligible + boiler_only
+    boiler_output_kw_th: float      # at the boiler, before distribution loss; compared with the rating
     plant_kva: float
+
+
+@dataclass(frozen=True)
+class DispatchTotals:
+    """A day's totals. Rupees, fuel and electricity are separate on purpose (invariant 2)."""
+    cost_rs: float
+    fuel_cost_rs: float
+    electricity_cost_rs: float      # heat pump only
+    fuel_gj: float
+    hp_elec_kwh: float
+    hp_heat_kwh_th: float
+    boiler_heat_kwh_th: float       # useful
+    recovered_kwh_th: float
+    tank_loss_kwh_th: float
+    co2_t: float                    # fuel + heat-pump electricity at the grid factor (location-based)
+    peak_kva: float
+    peak_boiler_output_kw_th: float
+
+
+@dataclass(frozen=True)
+class DispatchPlan:
+    """status: optimal | fallback (solver gave no answer; the run-on-demand plan is returned) | infeasible.
+    An infeasible plan has no slots; `message` says which limit failed and when, in plain words."""
+    strategy: str                   # dispatch | no_heat_pump | run_on_demand
+    status: str
+    message: str
+    slots: tuple[DispatchSlot, ...]
+    totals: DispatchTotals | None
+    warnings: tuple[str, ...] = ()
+    binding: tuple[str, ...] = ()   # limits the plan runs into, plain words
+
+
+@dataclass(frozen=True)
+class PlanDiff:
+    """What changed between two plans. Three separate deltas, never one 'energy saved' (invariant 2)."""
+    changed_slots: tuple[int, ...]
+    cost_rs: float
+    fuel_gj: float
+    hp_elec_kwh: float
 
 
 @dataclass(frozen=True)

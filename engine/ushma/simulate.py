@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Mapping
+from typing import Mapping, Sequence
 
 from ushma import recipes as recipes_mod
 from ushma.types import Batch, BatchPlan, Plant, Recipe
@@ -100,3 +100,23 @@ def generate_batch_plan(plant: Plant, recipes: Mapping[str, Recipe], seed: int,
                            kg_fabric=b.kg_fabric, planned_start_min=b.planned_start_min)
                      for i, b in enumerate(batches, start=1))
     return BatchPlan(id=plan_id, provenance="simulated", batches=numbered, seed=seed)
+
+
+def delay_batches(batches: Sequence[Batch], batch_ids: Sequence[str], delay_min: int) -> tuple[Batch, ...]:
+    """A disruption: the named batches start delay_min later; nothing else about them changes.
+
+    A start pushed past 24:00 wraps into the same cyclic day. Whether the delayed plan is still
+    workable (no two batches on one machine) is checked by recipes.compile_day, not here.
+    """
+    known = {b.id for b in batches}
+    missing = [i for i in batch_ids if i not in known]
+    if missing:
+        raise ValueError(f"cannot delay unknown batch ids {missing}")
+    if delay_min < 0:
+        raise ValueError("delay_min must not be negative: the dispatcher never starts a batch early")
+    moved = set(batch_ids)
+    return tuple(
+        Batch(id=b.id, machine_id=b.machine_id, recipe_id=b.recipe_id, kg_fabric=b.kg_fabric,
+              planned_start_min=(b.planned_start_min + delay_min) % MINUTES_PER_DAY, flexible=b.flexible)
+        if b.id in moved else b
+        for b in batches)
