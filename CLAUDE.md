@@ -65,7 +65,9 @@ python .\reference\golden.py                       # print the golden numbers
 pytest .\engine\tests -q                            # must be green before any push
 uvicorn api.main:app --reload --port 8000          # API at http://localhost:8000/docs
 cd web ; npm run dev                                # UI at http://localhost:3000
-python -m ushma.scenarios build                     # regenerate data/scenarios/*.json
+python -m ushma.scenarios report                    # print the compiled reference day
+python -m ushma.scenarios batch-plan --seed N       # regenerate config/batch_plan_reference.yaml
+python -m ushma.scenarios build                     # regenerate data/scenarios/*.json (phase 3)
 ```
 
 ## Coding conventions

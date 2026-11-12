@@ -9,7 +9,7 @@ ushmashift/
 ├─ CLAUDE.md                  # invariants + commands (short; loaded every agent session)
 ├─ PROJECT.md  DECISIONS.md  THIRD_PARTY.md  README.md
 ├─ docs/                      # SPEC_MODELS.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
-├─ config/                    # plant_reference.yaml  recipes.yaml  tariffs/*.yaml — YAML only
+├─ config/                    # plant_reference.yaml  recipes.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
 │  ├─ CLAUDE.md               # engine-only rules
@@ -34,6 +34,7 @@ ushmashift/
 │  └─ tests/
 │     ├─ test_golden.py       # one test per row of SPEC §9
 │     ├─ test_reference_parity.py  # engine vs reference/golden.py to float precision
+│     ├─ test_reference_day.py     # end to end on the committed plan: YAML → compiled day → report
 │     ├─ test_<module>.py     # mirrors ushma/ one-to-one
 │     └─ oracle/              # optional cross-checks (e.g. OpenPinch) — never imported by ushma/
 ├─ api/

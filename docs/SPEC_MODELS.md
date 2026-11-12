@@ -66,6 +66,22 @@ drain events → EffluentSlot(slot, temp_c = drain_temp_c, volume_m3 = m_liquor_
 - c_p steel 0.50 kJ/(kg·K), cotton ~1.30 kJ/(kg·K) — assumptions, config.
 - Golden sanity case uses **water only** (no machine mass, no losses) — see §9.
 
+**As built (D27):**
+```
+timeline of one bath:  fill (instant) → ramp → hold → drain → changeover (step_changeover_min)
+ramp used  = min(recipe ramp, machine max_ramp_c_per_min)        same energy, longer time, warning recorded
+Q_loss     = UA_machine × max(T_target − T_ambient, 0) × hold_min / 60        kWh_th, hold only
+placement  : constant power. Within a ramp the eligible heat comes first (bath below 90 °C),
+             the boiler-only heat after the bath crosses 90 °C. Hold loss is spread over the hold.
+past 24:00 : heat wraps to the start of the same cyclic day (matches soc_0 = soc_96 in §8)
+effluent   : one EffluentSlot per bath at the end of its hold, volume = liquor, including cold drains
+```
+- Each bath heats liquor, steel and fabric from the fill temperature. Steel and fabric are really warmer
+  after a hot bath, so this slightly overstates heat.
+- UA per machine type, ambient temperature and changeover time are assumptions in `config/`.
+- Bath heat only: dryers, stenters and distribution losses are not in the recipes. On the reference day
+  the compiler gives 52.3 GJ/day against the plant's assumed 66.3 GJ/day of useful heat.
+
 ## 6. Auto-Pinch (E3) — problem table algorithm (Linnhoff)
 ```
 inputs: hot streams (effluent drains: T_supply → T_target_ETP, CP), cold streams (fills: T_inlet → T_bath, CP)

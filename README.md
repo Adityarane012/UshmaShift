@@ -19,8 +19,10 @@ pytest .\engine\tests -q          # the engine reproduces them
 |---|---|
 | `config/` | reference plant, recipes, MSEDCL HT-I tariff (unverified), flat test tariff |
 | `engine/ushma/` | config, tariff, boiler heat cost, heat pump, storage, carbon, planner (E4 staged plan), pinch problem table, water-only recipe heat |
-| `engine/tests/` | every SPEC §9 row, plus parity with `reference/golden.py` |
-| E1 compiler, E5 dispatcher, SIM, `api/`, `web/` | not built yet |
+| E1 recipe-to-heat compiler | batch plan → 96 slots of eligible and boiler-only heat, chart bands, effluent drains |
+| Reference day | `config/batch_plan_reference.yaml`, seeded; `python -m ushma.scenarios report` prints it |
+| `engine/tests/` | every SPEC §9 row, parity with `reference/golden.py`, E1 edge cases, end-to-end reference day |
+| E5 dispatcher, boiler simulator, `api/`, `web/` | not built yet |
 
 ## Where to read
 `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·

@@ -112,7 +112,17 @@ model, pinch problem table, water-only recipe heat. 68 tests: every SPEC §9 row
 
 ---
 
-## Phase 1 — Heat forecast: batch plan + E1 compiler · 12–13 Nov · P0
+## Phase 1 — Heat forecast: batch plan + E1 compiler · ✔ done 12 Nov · P0
+
+**Result (D27):** 14 batches, 8,000 kg, 52.3 GJ/day of bath heat, 91% heat-pump eligible. Peak demand
+2,344 kW_th against a 605 kW_th average — see R5 below. Drains are emitted for every bath, cold ones included.
+
+**R5 — peak demand exceeds the boiler rating (found in Phase 1, blocks Phase 2).** Every one of 200 seeded
+days peaks above the 1,500 kW_th rating. A hard boiler-capacity constraint would make the "no heat pump"
+baseline infeasible on every day. Options: (1) **recommended** — no boiler-capacity constraint in P0;
+report "demand above boiler rating in N slots" as a warning next to the low-load warning; the tank
+shaving these peaks then becomes a visible benefit. (2) Raise the rating until it fits (hides the
+problem). (3) Limit ramps to available steam, which lengthens batches — a simulator feature, not P0.
 
 **Goal:** one committed reference day of batches, compiled into 96 slots of heat demand and effluent.
 
