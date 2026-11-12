@@ -10,7 +10,8 @@ from typing import Any
 
 import yaml
 
-from ushma.types import Machine, Plant, Recipe, RecipeStep, Tariff, TariffWindow, Valued
+from ushma.types import (Batch, BatchPlan, Machine, Plant, Recipe, RecipeStep, Tariff,
+                         TariffWindow, Valued)
 from ushma.units import MINUTES_PER_DAY
 
 
@@ -67,6 +68,10 @@ _PLANT_NUMBERS: dict[str, tuple[str, str, str]] = {
     "pf": ("electricity", "pf", "-"),
     "md_interval_min": ("electricity", "md_interval_min", "min"),
     "grid_ef_t_per_mwh": ("emission_factors", "grid_t_per_mwh", "tCO₂/MWh"),
+    "step_changeover_min": ("production", "step_changeover_min", "min"),
+    "ambient_temp_c": ("thermal", "ambient_temp_c", "°C"),
+    "cp_steel_kj_per_kg_k": ("thermal", "cp_steel_kj_per_kg_k", "kJ/(kg·K)"),
+    "cp_fabric_kj_per_kg_k": ("thermal", "cp_fabric_kj_per_kg_k", "kJ/(kg·K)"),
 }
 _INT_FIELDS = {"operating_days_per_year", "md_interval_min"}
 
@@ -110,12 +115,46 @@ def load_plant(name: str = "plant_reference") -> Plant:
                          f"{inputs['hp_max_delivery_temp_c'].value} > 90 °C (D5)")
 
     numbers = {f: (int(v.value) if f in _INT_FIELDS else v.value) for f, v in inputs.items()}
+
+    # fibre mix: tagged shares that must sum to 1
+    fibre_mix: dict[str, float] = {}
+    for fibre, raw in d["production"]["fibre_mix"].items():
+        v = _valued(raw, "fraction", f"{path.name}: production.fibre_mix.{fibre}")
+        if v.value < 0:
+            raise ValueError(f"{path}: fibre_mix.{fibre} is negative")
+        inputs[f"fibre_mix.{fibre}"] = v
+        fibre_mix[fibre] = v.value
+    if abs(sum(fibre_mix.values()) - 1.0) > 1e-9:
+        raise ValueError(f"{path}: production.fibre_mix sums to {sum(fibre_mix.values())}, not 1")
+
+    # machine types carry the heat-loss coefficient and the recipes a machine can run
+    type_ua: dict[str, float] = {}
+    type_recipes: dict[str, tuple[str, ...]] = {}
+    for type_name, spec in d.get("machine_types", {}).items():
+        v = _valued(spec["ua_kw_per_k"], "kW/K", f"{path.name}: machine_types.{type_name}.ua_kw_per_k")
+        if v.value < 0:
+            raise ValueError(f"{path}: machine_types.{type_name}.ua_kw_per_k is negative")
+        inputs[f"ua_kw_per_k.{type_name}"] = v
+        type_ua[type_name] = v.value
+        type_recipes[type_name] = tuple(spec.get("recipe_ids", ()))
+
+    machines = []
+    seen: set[str] = set()
+    for m in d.get("machines", []):
+        if m["id"] in seen:
+            raise ValueError(f"{path}: duplicate machine id {m['id']!r}")
+        seen.add(m["id"])
+        if m["type"] not in type_ua:
+            raise ValueError(f"{path}: machine {m['id']!r} has type {m['type']!r} with no machine_types entry")
+        machines.append(Machine(**m, ua_kw_per_k=type_ua[m["type"]], recipe_ids=type_recipes[m["type"]]))
+
     return Plant(
         id=d["id"], name=d["name"], cluster=d["cluster"], tariff_id=d["tariff_id"],
         provenance=d["provenance"],
         fuel_type=fuel_type,
         hp_run_window=d["stage3_heat_pump"]["run_window"],
-        machines=tuple(Machine(**m) for m in d.get("machines", [])),
+        fibre_mix=fibre_mix,
+        machines=tuple(machines),
         inputs=inputs,
         **numbers,
     )
@@ -166,6 +205,47 @@ def load_recipes() -> dict[str, Recipe]:
         )
         for r in d["recipes"]
     }
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def load_batch_plan(name: str = "batch_plan_reference") -> BatchPlan:
+    """Load config/<name>.yaml. Start times are 'HH:MM' within the day; ids must be unique."""
+    path = config_dir() / f"{name}.yaml"
+    d = _read(path)
+    batches = []
+    seen: set[str] = set()
+    for b in d.get("batches") or []:
+        if b["id"] in seen:
+            raise ValueError(f"{path}: duplicate batch id {b['id']!r}")
+        seen.add(b["id"])
+        start = _minutes(b["planned_start"])
+        if start >= MINUTES_PER_DAY:
+            raise ValueError(f"{path}: batch {b['id']!r} starts at 24:00; use 00:00")
+        batches.append(Batch(
+            id=b["id"], machine_id=b["machine_id"], recipe_id=b["recipe_id"],
+            kg_fabric=float(b["kg_fabric"]), planned_start_min=start,
+            flexible=bool(b.get("flexible", False)),
+        ))
+    seed = d.get("seed")
+    return BatchPlan(id=d["id"], provenance=d["provenance"], batches=tuple(batches),
+                     seed=None if seed is None else int(seed))
+
+
+def dump_batch_plan(plan: BatchPlan, header: str = "") -> str:
+    """Render a BatchPlan as the YAML text load_batch_plan reads. Returns text; writes nothing."""
+    lines = [f"# {line}" for line in header.splitlines()]
+    lines += [f"id: {plan.id}", f"provenance: {plan.provenance}",
+              f"seed: {'null' if plan.seed is None else plan.seed}", "batches:"]
+    for b in plan.batches:
+        kg = int(b.kg_fabric) if float(b.kg_fabric).is_integer() else b.kg_fabric
+        lines.append(
+            f"  - {{id: {b.id}, machine_id: {b.machine_id}, recipe_id: {b.recipe_id}, "
+            f"kg_fabric: {kg}, planned_start: \"{_hhmm(b.planned_start_min)}\", "
+            f"flexible: {'true' if b.flexible else 'false'}}}")
+    return "\n".join(lines) + "\n"
 
 
 def load_golden_sanity_case() -> dict[str, Any]:

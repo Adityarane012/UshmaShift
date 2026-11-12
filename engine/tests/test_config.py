@@ -54,14 +54,68 @@ def test_every_plant_number_is_tagged(plant):
     """Invariant 5: each numeric Plant field has a Valued with the same value, a unit and a provenance."""
     numeric = {f.name for f in dataclasses.fields(plant)
                if isinstance(getattr(plant, f.name), (int, float)) and not isinstance(getattr(plant, f.name), bool)}
-    assert numeric == set(plant.inputs)
-    for name, v in plant.inputs.items():
-        assert v.value == getattr(plant, name)
+    assert numeric <= set(plant.inputs)
+    for name in numeric:
+        assert plant.inputs[name].value == getattr(plant, name)
+    for v in plant.inputs.values():
         assert v.unit and v.provenance in PROVENANCES
+    # numbers held in mappings and on machines are tagged too
+    assert {f"fibre_mix.{f}" for f in plant.fibre_mix} <= set(plant.inputs)
+    assert {f"ua_kw_per_k.{m.type}" for m in plant.machines} <= set(plant.inputs)
+    assert all(m.ua_kw_per_k == plant.inputs[f"ua_kw_per_k.{m.type}"].value for m in plant.machines)
     assert plant.inputs["grid_ef_t_per_mwh"].provenance == "benchmark"
     assert "CEA" in plant.inputs["fuel_ef_t_per_gj"].source
     assert plant.inputs["coal_rs_per_kg"] == Valued(9.0, "₹/kg", "assumption",
                                                     "sensitivity 7–12; a 2022 Tiruppur audit paid 11 (imported)")
+
+
+def test_machine_types_reach_the_machines(plant):
+    by_id = {m.id: m for m in plant.machines}
+    assert by_id["H1"].recipe_ids == ("polyester_disperse_ht",)
+    assert "polyester_disperse_ht" not in by_id["J1"].recipe_ids
+    assert by_id["W1"].ua_kw_per_k > by_id["J1"].ua_kw_per_k          # open winch loses more than a closed vessel
+    assert sum(plant.fibre_mix.values()) == pytest.approx(1.0)
+
+
+def test_fibre_mix_must_sum_to_one(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="fibre_mix sums to"):
+        _plant_with(tmp_path, monkeypatch, "polyester: {value: 0.2, provenance: assumption}",
+                    "polyester: {value: 0.3, provenance: assumption}")
+
+
+def test_machine_with_unknown_type_rejected(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="W2.*no machine_types entry"):
+        _plant_with(tmp_path, monkeypatch, "{id: W2, type: winch,", "{id: W2, type: paddle,")
+
+
+def test_duplicate_machine_id_rejected(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="duplicate machine id 'W1'"):
+        _plant_with(tmp_path, monkeypatch, "{id: W2, type: winch,", "{id: W1, type: winch,")
+
+
+def test_batch_plan_loads(ref_plan):
+    assert ref_plan.id == "batch_plan_reference" and ref_plan.provenance == "simulated"
+    assert all(0 <= b.planned_start_min < 1440 for b in ref_plan.batches)
+    assert len({b.id for b in ref_plan.batches}) == len(ref_plan.batches)
+
+
+@pytest.mark.parametrize("body, message", [
+    ("  - {id: B1, machine_id: J1, recipe_id: r, kg_fabric: 100, planned_start: '06:00'}\n"
+     "  - {id: B1, machine_id: J2, recipe_id: r, kg_fabric: 100, planned_start: '07:00'}\n", "duplicate batch id"),
+    ("  - {id: B1, machine_id: J1, recipe_id: r, kg_fabric: 100, planned_start: '24:00'}\n", "starts at 24:00"),
+    ("  - {id: B1, machine_id: J1, recipe_id: r, kg_fabric: 100, planned_start: '25:10'}\n", "out of range"),
+])
+def test_bad_batch_plan_rejected(tmp_path, monkeypatch, body, message):
+    (tmp_path / "bad.yaml").write_text(f"id: bad\nprovenance: simulated\nseed: null\nbatches:\n{body}", encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+    with pytest.raises(ValueError, match=message):
+        config.load_batch_plan("bad")
+
+
+def test_empty_batch_plan_is_allowed(tmp_path, monkeypatch):
+    (tmp_path / "holiday.yaml").write_text("id: holiday\nprovenance: simulated\nseed: null\nbatches: []\n", encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+    assert config.load_batch_plan("holiday").batches == ()
 
 
 def test_untagged_number_rejected(tmp_path, monkeypatch):

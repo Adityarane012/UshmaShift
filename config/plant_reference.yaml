@@ -11,7 +11,16 @@ provenance: simulated
 production:
   fabric_t_per_day: {value: 8.0, provenance: assumption}
   operating_days_per_year: {value: 330, provenance: assumption}
-  fibre_mix: {cotton: 0.8, polyester: 0.2}   # assumption — not read by the engine yet
+  fibre_mix:                         # shares of daily fabric by fibre; must sum to 1
+    cotton: {value: 0.8, provenance: assumption}
+    polyester: {value: 0.2, provenance: assumption}
+  # drain + refill time between two baths of a batch, and after the last bath. TODO verify
+  step_changeover_min: {value: 10, provenance: assumption}
+
+thermal:                             # inputs to the recipe-to-heat compiler (SPEC §5)
+  ambient_temp_c: {value: 30, provenance: assumption}                  # TODO verify per site/season
+  cp_steel_kj_per_kg_k: {value: 0.50, provenance: assumption, source: "SPEC §5"}
+  cp_fabric_kj_per_kg_k: {value: 1.30, provenance: assumption, source: "SPEC §5, cotton; used for all fibres"}
 
 fuel:
   type: coal_indian                  # coal_indian | coal_imported | biomass
@@ -64,6 +73,23 @@ emission_factors:
   grid_t_per_mwh: {value: 0.675, provenance: benchmark, source: "CEA CO2 Baseline Database v22 (Aug 2026), FY 2025-26 weighted avg"}
   coal_indian_t_per_gj: {value: 0.0906, provenance: benchmark, source: "CEA v22 Appendix B, GCV basis incl. oxidation"}
   coal_imported_t_per_gj: {value: 0.0852, provenance: benchmark, source: "CEA v22 Appendix B"}
+
+# Per machine type: heat-loss coefficient while a bath is held hot (loss = UA × (T_bath − T_ambient)),
+# and which recipes the type can run. UA values are order-of-magnitude guesses for insulated closed
+# vessels (winch: open, higher). TODO verify against a measured cool-down curve.
+machine_types:
+  soft_flow:
+    ua_kw_per_k: {value: 0.15, provenance: assumption}
+    recipe_ids: [cotton_reactive_medium, cotton_reactive_light]
+  jet:
+    ua_kw_per_k: {value: 0.12, provenance: assumption}
+    recipe_ids: [cotton_reactive_medium, cotton_reactive_light]
+  htht:
+    ua_kw_per_k: {value: 0.10, provenance: assumption}
+    recipe_ids: [polyester_disperse_ht]
+  winch:
+    ua_kw_per_k: {value: 0.40, provenance: assumption}
+    recipe_ids: [cotton_reactive_medium, cotton_reactive_light]
 
 machines:                            # representative jet / soft-flow fleet — assumption
   - {id: J1, type: soft_flow, capacity_kg: 1000, liquor_ratio: 8, mass_kg: 4000, max_ramp_c_per_min: 3.0}

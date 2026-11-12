@@ -36,6 +36,8 @@ class Machine:
     liquor_ratio: float
     mass_kg: float
     max_ramp_c_per_min: float
+    ua_kw_per_k: float = 0.0                 # heat-loss coefficient while holding, from machine_types
+    recipe_ids: tuple[str, ...] = ()         # recipes this machine can run, from machine_types
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,12 @@ class Plant:
     # emission factors (CEA v22, D7)
     grid_ef_t_per_mwh: float
     fuel_ef_t_per_gj: float
+    # recipe-to-heat compiler inputs (SPEC §5)
+    step_changeover_min: float
+    ambient_temp_c: float
+    cp_steel_kj_per_kg_k: float
+    cp_fabric_kj_per_kg_k: float
+    fibre_mix: Mapping[str, float] = field(default_factory=dict)   # fibre -> share of daily fabric
     machines: tuple[Machine, ...] = ()
     # field name -> the tagged value as loaded from config (unit, provenance, source). For the API.
     # Describes the file: a copy made with dataclasses.replace keeps the original tags.
@@ -153,17 +161,123 @@ class Batch:
 
 
 @dataclass(frozen=True)
+class BatchPlan:
+    """One day's batches. planned_start_min of every batch is within [0, 1440)."""
+    id: str
+    provenance: Provenance
+    batches: tuple[Batch, ...]
+    seed: int | None = None          # set when the plan came from simulate.generate_batch_plan
+
+
+Band = Literal["low", "mid", "high"]
+
+
+@dataclass(frozen=True)
 class HeatSlot:
     slot: int
-    band: Literal["low", "mid", "high"]
+    band: Band
     demand_kwh_th: float
 
 
 @dataclass(frozen=True)
 class EffluentSlot:
+    """One bath drained to effluent. slot is within the cyclic day."""
     slot: int
     temp_c: float
     volume_m3: float
+    batch_id: str = ""
+    step_name: str = ""
+
+
+@dataclass(frozen=True)
+class StepHeat:
+    """Heat for one bath of one batch (SPEC §5, D17). Minutes count from the plan day's midnight
+    and may exceed 1440 when the batch runs past midnight; slots wrap, these do not."""
+    batch_id: str
+    seq: int
+    name: str
+    band: Band
+    heat_start_min: float
+    heat_min: float                  # ramp duration after any clamp to the machine's limit
+    hold_min: float
+    drain_min: float                 # when the bath is drained = end of hold
+    heating_kwh_th: float
+    hold_loss_kwh_th: float
+    eligible_heating_kwh_th: float   # the part of heating_kwh_th below the heat-pump limit
+    eligible_kwh_th: float           # eligible heating, plus the hold loss when target ≤ the limit
+    boiler_only_kwh_th: float
+    liquor_m3: float
+    drain_temp_c: float
+    ramp_clamped: bool
+
+    @property
+    def total_kwh_th(self) -> float:
+        return self.heating_kwh_th + self.hold_loss_kwh_th
+
+
+@dataclass(frozen=True)
+class BatchHeat:
+    batch_id: str
+    machine_id: str
+    recipe_id: str
+    kg_fabric: float
+    start_min: float
+    end_min: float                   # machine free again (after the last changeover); may exceed 1440
+    steps: tuple[StepHeat, ...]
+    wraps_midnight: bool
+
+    @property
+    def total_kwh_th(self) -> float:
+        return sum(s.total_kwh_th for s in self.steps)
+
+    @property
+    def eligible_kwh_th(self) -> float:
+        return sum(s.eligible_kwh_th for s in self.steps)
+
+    @property
+    def boiler_only_kwh_th(self) -> float:
+        return sum(s.boiler_only_kwh_th for s in self.steps)
+
+
+@dataclass(frozen=True)
+class DemandSlot:
+    """Heat demand in one slot. Two views of the same heat:
+    eligible + boiler_only (what the dispatcher uses, D17) = low + mid + high (chart bands)."""
+    slot: int
+    eligible_kwh_th: float
+    boiler_only_kwh_th: float
+    low_kwh_th: float
+    mid_kwh_th: float
+    high_kwh_th: float
+
+    @property
+    def total_kwh_th(self) -> float:
+        return self.eligible_kwh_th + self.boiler_only_kwh_th
+
+
+@dataclass(frozen=True)
+class CompiledDay:
+    """E1 output: one day's heat demand and effluent, from a batch plan."""
+    slots: tuple[DemandSlot, ...]
+    effluent: tuple[EffluentSlot, ...]
+    batches: tuple[BatchHeat, ...]
+    warnings: tuple[str, ...]
+
+    @property
+    def total_kwh_th(self) -> float:
+        return sum(s.total_kwh_th for s in self.slots)
+
+    @property
+    def eligible_kwh_th(self) -> float:
+        return sum(s.eligible_kwh_th for s in self.slots)
+
+    @property
+    def boiler_only_kwh_th(self) -> float:
+        return sum(s.boiler_only_kwh_th for s in self.slots)
+
+    @property
+    def kg_fabric(self) -> float:
+        return sum(b.kg_fabric for b in self.batches)
 
 
 # ---------------------------------------------------------------- pinch
