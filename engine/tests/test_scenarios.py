@@ -61,7 +61,8 @@ def test_build_is_deterministic():
     first = {name: scenarios.dump_json(p) for name, p in scenarios.build_payloads().items()}
     second = {name: scenarios.dump_json(p) for name, p in scenarios.build_payloads().items()}
     assert first == second
-    assert set(first) == {"reference_day.json", "delay_3h.json", "kva_tight.json", "planner_grid.json"}
+    assert set(first) == {"reference_day.json", "delay_3h.json", "kva_tight.json", "contract_too_small.json",
+                          "planner_grid.json"}
 
 
 def test_committed_files_are_fresh():

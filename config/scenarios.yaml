@@ -18,6 +18,11 @@ scenarios:
     # areas; SoP 2014-2017 documents), so HT-I still applies. TODO verify against the MERC Supply Code 2021 (D33).
     overrides:
       contract_kva: {value: 200, provenance: assumption, source: "what-if: contract demand low enough to bind"}
+  contract_too_small:
+    title: "What-if: contract demand of 10 kVA"
+    description: "Not a real case. The plant's own load exceeds a 10 kVA contract, so no plan is possible; exists to show the infeasible state."
+    overrides:
+      contract_kva: {value: 10, provenance: assumption, source: "what-if: below the plant's own load, to show an infeasible plan"}
 
 # Precomputed so the Planner's sliders work with the API down (UI may not calculate).
 planner_grid:

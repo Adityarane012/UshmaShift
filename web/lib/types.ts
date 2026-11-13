@@ -149,6 +149,14 @@ export interface PlanSlots {
   boiler_kw_th: ValuedSeries;
   boiler_output_kw_th: ValuedSeries;
   plant_kva: ValuedSeries;
+  demand_total_kw_th: ValuedSeries;
+}
+
+export interface Check {
+  id: string;
+  status: "ok" | "warning" | "fail";
+  message: string;
+  margin: Valued | null;
 }
 
 export interface PlanOut {
@@ -159,6 +167,7 @@ export interface PlanOut {
   binding: string[];
   totals: PlanTotals | null;
   slots: PlanSlots | null;
+  checks: Check[];
 }
 
 export interface Baselines {
@@ -183,6 +192,7 @@ export interface DispatchSection {
   baselines: Baselines;
   comparison: Comparisons;
   hp_heat_gj_by_window: Record<string, Valued> | null;
+  tank_capacity_kwh_th: Valued;
 }
 
 export interface ClockFlipItem {

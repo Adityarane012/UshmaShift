@@ -397,6 +397,13 @@ class DispatchSlot:
     boiler_output_kw_th: float      # at the boiler, before distribution loss; compared with the rating
     plant_kva: float
 
+    @property
+    def demand_total_kw_th(self) -> float:
+        """Heat the plan must deliver in this slot: eligible − recovered + boiler-only + non-recipe   [kW_th].
+        Equals hp_to_process + tank_to_process + boiler_kw_th in every feasible plan."""
+        return (self.demand_eligible_kw_th - self.recovered_kw_th + self.demand_boiler_only_kw_th
+                + self.demand_non_recipe_kw_th)
+
 
 @dataclass(frozen=True)
 class DispatchTotals:

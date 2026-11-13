@@ -14,7 +14,7 @@ from ushma import payloads
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "scenarios"
 TYPES_TS = ROOT / "web" / "lib" / "types.ts"
-SCENARIOS = ("reference_day", "delay_3h", "kva_tight")
+SCENARIOS = ("reference_day", "delay_3h", "kva_tight", "contract_too_small")
 
 
 @pytest.fixture(scope="module")

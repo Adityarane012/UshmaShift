@@ -36,7 +36,7 @@ def test_openapi_lists_every_route(client):
 
 def test_scenario_list(client):
     ids = [s["id"] for s in client.get("/scenarios").json()["scenarios"]]
-    assert ids == ["reference_day", "delay_3h", "kva_tight"]
+    assert ids == ["reference_day", "delay_3h", "kva_tight", "contract_too_small"]
 
 
 @pytest.mark.parametrize("path", ["/scenarios/nope", "/overview?scenario=nope", "/dispatch?scenario=nope",

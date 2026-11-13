@@ -159,6 +159,14 @@ class PlanSlots(Model):
     boiler_kw_th: ValuedSeries
     boiler_output_kw_th: ValuedSeries
     plant_kva: ValuedSeries
+    demand_total_kw_th: ValuedSeries
+
+
+class Check(Model):
+    id: str
+    status: Literal["ok", "warning", "fail"]
+    message: str
+    margin: Valued | None
 
 
 class PlanOut(Model):
@@ -169,6 +177,7 @@ class PlanOut(Model):
     binding: list[str]
     totals: PlanTotals | None
     slots: PlanSlots | None
+    checks: list[Check]
 
 
 class Baselines(Model):
@@ -193,6 +202,7 @@ class DispatchSection(Model):
     baselines: Baselines
     comparison: Comparisons
     hp_heat_gj_by_window: dict[str, Valued] | None
+    tank_capacity_kwh_th: Valued
 
 
 class ClockFlipItem(Model):

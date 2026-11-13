@@ -17,7 +17,7 @@ import math
 from typing import Any, Iterable, Mapping, Sequence
 
 from ushma import boiler, config as config_keys, dispatch, heatpump, planner, recipes as recipes_mod
-from ushma import simulate, tariff as tariff_mod
+from ushma import simulate, storage, tariff as tariff_mod
 from ushma.types import (BatchPlan, CompiledDay, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Tariff,
                          Valued, ValuedSeries, derive_provenance)
 from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY
@@ -242,6 +242,7 @@ _SLOT_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("boiler_kw_th", "kW_th", "plan"),
     ("boiler_output_kw_th", "kW_th", "plan"),
     ("plant_kva", "kVA", "plan"),
+    ("demand_total_kw_th", "kW_th", "plan"),
 )
 
 _TOTAL_FIELDS: tuple[tuple[str, str, str, float], ...] = (
@@ -266,16 +267,55 @@ def _groups(t: Tagger) -> dict[str, tuple[str, ...]]:
             "recovered": t.day + RECOVERY, "plan": t.dispatch_deps}
 
 
-def plan_section(t: Tagger, p: DispatchPlan) -> dict[str, Any]:
+def plan_section(t: Tagger, p: DispatchPlan, kg_planned: float | None = None,
+                 kg_compiled: float | None = None) -> dict[str, Any]:
     groups = _groups(t)
     out: dict[str, Any] = {"strategy": p.strategy, "status": p.status, "message": p.message,
-                           "warnings": list(p.warnings), "binding": list(p.binding), "totals": None, "slots": None}
+                           "warnings": list(p.warnings), "binding": list(p.binding), "totals": None, "slots": None,
+                           "checks": checks_section(t, p, kg_planned, kg_compiled)}
     if p.totals is not None:
         out["totals"] = {key: t.derived(getattr(p.totals, field) * scale, unit,
                                         t.dispatch_deps + (EMISSIONS if key.startswith("co2") else ()))
                          for key, field, unit, scale in _TOTAL_FIELDS}
         out["slots"] = {field: t.series((getattr(s, field) for s in p.slots), unit, groups[group])
                         for field, unit, group in _SLOT_FIELDS}
+    return out
+
+
+def checks_section(t: Tagger, p: DispatchPlan, kg_planned: float | None, kg_compiled: float | None) -> list[dict[str, Any]]:
+    """The constraint list the Dispatcher shows, decided here so the UI only renders it.
+
+    status: ok | warning | fail. A margin is a tagged number when there is one to show.
+    """
+    if p.status == "infeasible":
+        return [{"id": "feasible", "status": "fail", "message": p.message, "margin": None}]
+    out: list[dict[str, Any]] = []
+    gap = max(abs(s.hp_to_process_kw_th + s.tank_to_process_kw_th + s.boiler_kw_th - s.demand_total_kw_th)
+              for s in p.slots)
+    out.append({"id": "demand_met", "status": "ok" if gap < 1e-3 else "fail",
+                "message": ("Every slot gets its heat on time; no batch is moved and no bath is cooler"
+                            if gap < 1e-3 else "A slot's heat demand is not met"), "margin": None})
+    if kg_planned is not None and kg_compiled is not None:
+        same = abs(kg_planned - kg_compiled) < 1e-6
+        out.append({"id": "throughput", "status": "ok" if same else "fail",
+                    "message": "Fabric processed equals the plan" if same else "Fabric processed differs from the plan",
+                    "margin": t.derived(kg_compiled, "kg/day", BATCH)})
+    limit_ok = t.plant.hp_max_delivery_temp_c <= 90
+    out.append({"id": "hp_temperature", "status": "ok" if limit_ok else "fail",
+                "message": "Heat pump serves water only up to its limit; hotter heat and all steam stay on the boiler",
+                "margin": t.raw("hp_max_delivery_temp_c")})
+    contract = t.plant.contract_kva
+    headroom = (contract - p.totals.peak_kva) / contract * 100 if contract > 0 else 0.0
+    out.append({"id": "contract_headroom", "status": "ok" if headroom > 1 else "warning",
+                "message": "Contract demand headroom at the plan's peak" if headroom > 1
+                           else "Plan peak is at the contract demand",
+                "margin": t.derived(headroom, "%", t.dispatch_deps)})
+    if p.status == "fallback":
+        out.append({"id": "fallback", "status": "warning", "message": p.message, "margin": None})
+    out += [{"id": f"binding_{i}", "status": "warning", "message": b, "margin": None}
+            for i, b in enumerate(p.binding, start=1)]
+    out += [{"id": f"warning_{i}", "status": "warning", "message": w, "margin": None}
+            for i, w in enumerate(p.warnings, start=1)]
     return out
 
 
@@ -292,7 +332,8 @@ def comparison(t: Tagger, plan: DispatchPlan, baseline: DispatchPlan) -> dict[st
 
 
 def dispatch_section(t: Tagger, tariff: Tariff, season: str,
-                     plans: tuple[DispatchPlan, DispatchPlan, DispatchPlan]) -> dict[str, Any]:
+                     plans: tuple[DispatchPlan, DispatchPlan, DispatchPlan],
+                     kg_planned: float | None = None, kg_compiled: float | None = None) -> dict[str, Any]:
     best, none, on_demand = plans
     by_window: dict[str, float] = {w: 0.0 for w in _window_names(tariff)}
     for s in best.slots:
@@ -300,8 +341,11 @@ def dispatch_section(t: Tagger, tariff: Tariff, season: str,
         by_window[w] += s.hp_kw_th * 24 / len(best.slots) / KWH_PER_GJ
     return {
         "season": season,
-        "plan": plan_section(t, best),
-        "baselines": {"no_heat_pump": plan_section(t, none), "run_on_demand": plan_section(t, on_demand)},
+        "plan": plan_section(t, best, kg_planned, kg_compiled),
+        "baselines": {"no_heat_pump": plan_section(t, none, kg_planned, kg_compiled),
+                      "run_on_demand": plan_section(t, on_demand, kg_planned, kg_compiled)},
+        "tank_capacity_kwh_th": t.derived(storage.capacity_kwh_th(t.plant.tank_m3, t.plant.tank_delta_t_k),
+                                         "kWh_th", ("tank_m3", "tank_delta_t_k")),
         "comparison": {"vs_no_heat_pump": comparison(t, best, none),
                        "vs_run_on_demand": comparison(t, best, on_demand)},
         "hp_heat_gj_by_window": ({w: t.derived(v, "GJ/day", t.dispatch_deps) for w, v in by_window.items()}
@@ -484,7 +528,8 @@ def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, ta
     day, plans = run_day(run_plant, tariff, recipe_book, batches, season)
     staged = planner.staged(run_plant, tariff, season)
     planner_part = planner_section(t, tariff, season, staged)
-    dispatch_part = dispatch_section(t, tariff, season, plans)
+    dispatch_part = dispatch_section(t, tariff, season, plans,
+                                     kg_planned=sum(b.kg_fabric for b in batches), kg_compiled=day.kg_fabric)
     disruption = None
     if delays:
         _, base_plans = run_day(run_plant, tariff, recipe_book, plan.batches, season)

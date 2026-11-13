@@ -153,6 +153,9 @@ def outputs(built, plant, tariff):
     raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
     raw |= {id(p["planner"]["payback_target_years"]) for p in everything.values() if "planner" in p}
     raw |= {id(r["decision"]["quote_rs"]) for r in requests.values() if r["decision"]["quote_rs"]}
+    raw |= {id(c["margin"]) for p in built.values() if "dispatch" in p
+            for plan in [p["dispatch"]["plan"], *p["dispatch"]["baselines"].values()]
+            for c in plan["checks"] if c["id"] == "hp_temperature"}      # the config limit itself
     return [(name, path, t) for name, payload in everything.items() for path, t in walk_tagged(payload)
             if id(t) not in raw and not (t["source"] or "").startswith("recipes.")]
 
@@ -330,3 +333,59 @@ def test_plan_request_rejects_unknown_window(plant, tariff):
     with pytest.raises(ValueError, match="run_window must be one of"):
         payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
                                       run_window="midnight")
+
+
+# ---------------------------------------------------------------- Phase 4 contract additions (D34)
+def _plans(payload):
+    d = payload["dispatch"]
+    return [d["plan"], d["baselines"]["no_heat_pump"], d["baselines"]["run_on_demand"]]
+
+
+def test_supply_meets_demand_total_in_every_slot(built):
+    """The UI stacks hp→process + tank→process + boiler and draws demand_total over it; they must meet."""
+    for name, payload in built.items():
+        if name == "planner_grid":
+            continue
+        for plan in _plans(payload):
+            if plan["slots"] is None:
+                continue
+            s = plan["slots"]
+            for i in range(96):
+                supply = (s["hp_to_process_kw_th"]["values"][i] + s["tank_to_process_kw_th"]["values"][i]
+                          + s["boiler_kw_th"]["values"][i])
+                assert supply == pytest.approx(s["demand_total_kw_th"]["values"][i], abs=1e-3), (name, plan["strategy"], i)
+
+
+def test_demand_total_is_the_same_for_every_strategy(ref):
+    totals = [p["slots"]["demand_total_kw_th"]["values"] for p in _plans(ref)]
+    assert totals[1] == pytest.approx(totals[0]) and totals[2] == pytest.approx(totals[0])
+
+
+def test_checks_cover_the_invariants(ref, built):
+    checks = {c["id"]: c for c in ref["dispatch"]["plan"]["checks"]}
+    assert {"demand_met", "throughput", "hp_temperature", "contract_headroom"} <= set(checks)
+    assert all(checks[k]["status"] == "ok" for k in ("demand_met", "throughput", "hp_temperature", "contract_headroom"))
+    assert checks["throughput"]["margin"]["value"] == 8000 and checks["throughput"]["margin"]["provenance"] == "simulated"
+    assert checks["contract_headroom"]["margin"]["unit"] == "%"
+    assert checks["contract_headroom"]["margin"]["value"] == pytest.approx(
+        (600 - ref["dispatch"]["plan"]["totals"]["peak_kva"]["value"]) / 6, abs=1e-6)
+    plan = ref["dispatch"]["plan"]
+    assert [c["message"] for c in plan["checks"] if c["id"].startswith("binding_")] == plan["binding"]
+    assert [c["message"] for c in plan["checks"] if c["id"].startswith("warning_")] == plan["warnings"]
+    tight = {c["id"]: c for c in built["kva_tight"]["dispatch"]["plan"]["checks"]}
+    assert tight["contract_headroom"]["status"] == "warning"
+
+
+def test_infeasible_scenario_has_one_failing_check(built):
+    d = built["contract_too_small"]["dispatch"]
+    assert d["plan"]["status"] == "infeasible" and d["plan"]["slots"] is None
+    assert d["plan"]["checks"] == [{"id": "feasible", "status": "fail", "message": d["plan"]["message"], "margin": None}]
+    assert "Contract demand" in d["plan"]["message"]
+    assert d["baselines"]["no_heat_pump"]["status"] == "optimal"
+
+
+def test_tank_capacity_is_published(ref, plant):
+    from ushma import storage
+    cap = ref["dispatch"]["tank_capacity_kwh_th"]
+    assert cap["value"] == pytest.approx(storage.capacity_kwh_th(plant.tank_m3, plant.tank_delta_t_k))
+    assert cap["provenance"] == "estimated" and cap["unit"] == "kWh_th"
