@@ -8,6 +8,7 @@ those layers. It is designed so a coding agent (or a tired teammate) can find th
 ushmashift/
 ├─ CLAUDE.md                  # invariants + commands (short; loaded every agent session)
 ├─ PROJECT.md  DECISIONS.md  THIRD_PARTY.md  README.md
+├─ pytest.ini  requirements.lock    # one test config; exact versions the tests passed on
 ├─ docs/                      # SPEC_MODELS.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
 ├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it

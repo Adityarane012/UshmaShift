@@ -300,6 +300,31 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - `web/lib/types.ts` is hand-written; a test fails if any interface drifts from `api/schemas.py`. It has not
   been type-checked with `tsc` yet; that comes with the web toolchain in Phase 4.
 
+## D33. Phase 3 review follow-ups — Accepted (13 Nov)
+- **Run-hours provenance bug, fixed.** Heat-pump run hours came out `benchmark` because their source list named
+  only the tariff. They also depend on `stage3_heat_pump.run_window`, a choice now stored as a tagged value
+  (`{value: solar, provenance: assumption}`). Run hours, heat-pump size, tank size and the Overview's heat-pump
+  action now list it and are `estimated`; a request's own run window is `request.run_window`. The dispatcher's
+  equivalent output (heat-pump heat by window) already lists coal price, COP and tank loss, so it is `simulated`.
+- **Guards against the same bug elsewhere** (`test_payloads.py`):
+  1. an assumption among the listed sources rules out measured and benchmark;
+  2. every tag is recomputed from its listed sources and must match;
+  3. no computed number may be measured or benchmark unless named in `STRONG_DERIVED_ALLOWED` (empty).
+  Only (3) catches a *missing* input: putting the old bug back fails (3) while (1) and (2) still pass.
+- **Tight-contract scenario** is labelled "What-if: contract demand reduced to 200 kVA", not the plant's contract.
+  MSEDCL's LT limits found so far are 100 kVA outside and 187 kVA inside municipal-corporation areas
+  (SoP 2014–2017 documents; Tarapur-Boisar is outside one), so 200 kVA still takes HT-I supply.
+  **TODO verify** against the MERC Supply Code 2021 text, which the search did not reach. If it is wrong, keep
+  600 kVA and model the tight case as higher existing load instead.
+- **File size:** scenario files stay self-contained (each number carries its own sources, for hover tooltips).
+  Gzipped they are 21–24 KB, the grid 5 KB. The API now gzips responses over 1 KB (Starlette's built-in
+  middleware, no new dependency); before this it sent ~350 KB plain.
+- **Q14 (httpx2):** kept the filter, added no package. Warning filters now match single exact messages and
+  classes; Starlette's warning is a `UserWarning` subclass, not a `DeprecationWarning`.
+- **Pins:** there is no `uv.lock` because the repo installs with `uv pip`, not as a uv project. Instead
+  `requirements.lock` holds the exact versions the tests passed on (fastapi 0.162.5, starlette 1.10.0,
+  httpx 0.28.1, pulp 3.3.2, …), and a test fails if the installed versions differ.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -318,4 +343,5 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q11 | ~~How does the dispatcher treat boiler capacity?~~ Resolved: D28 | A | done |
 | Q12 | ~~Accept the dispatcher's larger electrification, or cap it?~~ Resolved: D26 | A | done |
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
-| Q14 | Starlette's test client asks for `httpx2` instead of `httpx` (deprecation warning, filtered in pytest.ini). Switch when it becomes required? | A | Phase 4 |
+| Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
+| Q15 | MSEDCL LT/HT threshold under the MERC Supply Code 2021: is 200 kVA still HT-I? (D33) | A | Dec 4 |

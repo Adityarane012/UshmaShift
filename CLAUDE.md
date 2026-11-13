@@ -57,7 +57,7 @@ reference/         golden.py — frozen reference calculator; never edit
 ```powershell
 # one-time
 uv venv --python 3.11 .venv ; .\.venv\Scripts\Activate.ps1     # uv fetches 3.11 if missing (D22)
-uv pip install -e ".\engine[dev]" ; uv pip install -r .\api\requirements.txt
+uv pip install -r requirements.lock -e ".\engine[dev]"       # exact tested versions (D33)
 cd web ; npm install ; cd ..
 
 # daily

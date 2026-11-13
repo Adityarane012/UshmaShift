@@ -9,7 +9,7 @@ Every number is simulated or estimated from stated assumptions. Nothing here is 
 ## Run it (Windows, PowerShell)
 ```powershell
 uv venv --python 3.11 .venv ; .\.venv\Scripts\Activate.ps1
-uv pip install -e ".\engine[dev]" ; uv pip install -r .\api\requirements.txt
+uv pip install -r requirements.lock -e ".\engine[dev]"
 python .\reference\golden.py      # the reference numbers
 pytest -q                         # engine and API tests
 uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
