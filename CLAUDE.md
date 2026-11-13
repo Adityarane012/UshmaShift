@@ -57,18 +57,18 @@ reference/         golden.py — frozen reference calculator; never edit
 ```powershell
 # one-time
 uv venv --python 3.11 .venv ; .\.venv\Scripts\Activate.ps1     # uv fetches 3.11 if missing (D22)
-uv pip install -e ".\engine[dev]"                              # + uv pip install -r .\api\requirements.txt once api/ exists
+uv pip install -e ".\engine[dev]" ; uv pip install -r .\api\requirements.txt
 cd web ; npm install ; cd ..
 
 # daily
 python .\reference\golden.py                       # print the golden numbers
-pytest .\engine\tests -q                            # must be green before any push
+pytest -q                                           # engine + API tests (pytest.ini); green before any push
 uvicorn api.main:app --reload --port 8000          # API at http://localhost:8000/docs
 cd web ; npm run dev                                # UI at http://localhost:3000
 python -m ushma.scenarios report                    # print the compiled reference day
 python -m ushma.scenarios batch-plan --seed N       # regenerate config/batch_plan_reference.yaml
 python -m ushma.scenarios dispatch --delay B01,B02 --by 180   # plan vs baselines, optional disruption
-python -m ushma.scenarios build                     # regenerate data/scenarios/*.json (phase 3)
+python -m ushma.scenarios build                     # regenerate data/scenarios/*.json, then commit them
 ```
 
 ## Coding conventions

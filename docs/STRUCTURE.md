@@ -9,7 +9,7 @@ ushmashift/
 ├─ CLAUDE.md                  # invariants + commands (short; loaded every agent session)
 ├─ PROJECT.md  DECISIONS.md  THIRD_PARTY.md  README.md
 ├─ docs/                      # SPEC_MODELS.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
-├─ config/                    # plant_reference.yaml  recipes.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
+├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
 │  ├─ CLAUDE.md               # engine-only rules
@@ -30,19 +30,25 @@ ushmashift/
 │  │  ├─ mv.py                # M&V baseline regression — SPEC §10
 │  │  ├─ carbon.py            # Scope 1/2 per kg fabric
 │  │  ├─ simulate.py          # SIM process-house simulator + fault injection hooks
+│  │  ├─ payloads.py          # engine results → tagged JSON; shared by scenario files and the API (D32)
 │  │  └─ scenarios.py         # `python -m ushma.scenarios build` → data/scenarios/*.json
 │  └─ tests/
 │     ├─ test_golden.py       # one test per row of SPEC §9
 │     ├─ test_reference_parity.py  # engine vs reference/golden.py to float precision
 │     ├─ test_reference_day.py     # end to end on the committed plan: YAML → compiled day → report
-│     ├─ test_scenarios.py         # the command line, end to end
+│     ├─ test_scenarios.py         # the command line, end to end; generated files fresh and repeatable
+│     ├─ test_payloads.py          # every number tagged, tags and sources right
+│     ├─ test_types.py             # the provenance rule (D31)
 │     ├─ test_<module>.py     # mirrors ushma/ one-to-one
 │     └─ oracle/              # optional cross-checks (e.g. OpenPinch) — never imported by ushma/
 ├─ api/
-│  ├─ main.py                 # app + router registration only
-│  ├─ schemas.py              # pydantic response models = the contract with web/
+│  ├─ main.py                 # app + router registration + CORS only
+│  ├─ schemas.py              # pydantic models = the contract with web/ (extra="forbid")
+│  ├─ context.py              # config loaded once, payloads cached; a dependency tests can override
+│  ├─ limits.py               # request limits from config/scenarios.yaml → 422 with the reason
 │  ├─ requirements.txt
-│  └─ routes/                 # one file per screen: overview.py dispatch.py planner.py recipes.py health.py
+│  ├─ routes/                 # one file per screen: status scenarios overview dispatch planner recipes
+│  └─ tests/                  # test_api_contract.py, test_api_routes.py — no conftest.py (name clash)
 ├─ web/
 │  ├─ CLAUDE.md               # web-only rules
 │  ├─ app/

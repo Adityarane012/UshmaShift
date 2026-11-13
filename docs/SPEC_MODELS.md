@@ -142,6 +142,9 @@ warnings, not constraints (D28): boiler output = useful ÷ η_distribution, 15-m
    0 < … < min_turndown_frac × rated → "Boiler below 30% load in N slots"
 ```
 Baselines: (a) boiler only; (b) `q_t = min(eligible_t − recovered_t, limit_t)`, no tank.
+Heat outside the recipes (D30): `non_recipe_kwh_th = non_recipe_heat_gj_per_day × 277.78 / 96` per slot, served
+by the boiler in every strategy; it adds equal rupees to all three and changes no decision.
+Outputs are published through `ushma/payloads.py` with provenance from `types.derive_provenance` (D31, D32).
 Totals report ₹, fuel GJ and heat-pump kWh separately, plus tank loss. As built: D29.
 The full MILP stays as the P1/stretch target.
 

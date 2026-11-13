@@ -9,9 +9,10 @@ Every number is simulated or estimated from stated assumptions. Nothing here is 
 ## Run it (Windows, PowerShell)
 ```powershell
 uv venv --python 3.11 .venv ; .\.venv\Scripts\Activate.ps1
-uv pip install -e ".\engine[dev]"
+uv pip install -e ".\engine[dev]" ; uv pip install -r .\api\requirements.txt
 python .\reference\golden.py      # the reference numbers
-pytest .\engine\tests -q          # the engine reproduces them
+pytest -q                         # engine and API tests
+uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 ```
 
 ## What exists today
@@ -23,7 +24,10 @@ pytest .\engine\tests -q          # the engine reproduces them
 | Reference day | `config/batch_plan_reference.yaml`, seeded; `python -m ushma.scenarios report` prints it |
 | `engine/tests/` | every SPEC §9 row, parity with `reference/golden.py`, E1 edge cases, end-to-end reference day |
 | E5 dispatcher | daily LP with two baselines and re-plan after a delay; `python -m ushma.scenarios dispatch` |
-| Boiler simulator, `api/`, `web/` | not built yet |
+| Scenario files | `data/scenarios/*.json`, every number tagged; `python -m ushma.scenarios build` regenerates them |
+| `api/` | FastAPI: overview, dispatch, re-plan, planner, recipes; same data as the scenario files |
+| `web/lib/types.ts` | TypeScript mirror of the API contract, checked by a test |
+| Boiler simulator, `web/` app | not built yet |
 
 ## Where to read
 `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·

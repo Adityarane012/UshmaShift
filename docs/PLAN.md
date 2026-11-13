@@ -231,7 +231,11 @@ total kg and total heat unchanged, and the diff is non-empty.
 
 ---
 
-## Phase 3 — Scenario JSON + API · 15–16 Nov · P0
+## Phase 3 — Scenario JSON + API · ✔ done 13 Nov · P0
+
+**Result (D30–D32):** four generated files in `data/scenarios/`, nine routes, `web/lib/types.ts`; 302 tests
+(237 engine, 65 API). Live responses equal the committed files; every number is tagged; nothing writes.
+Not done: `tsc` check of `types.ts` (needs the Phase 4 web toolchain).
 
 **Goal:** the contract between engine and UI is frozen, and the UI can run with the server off.
 
@@ -253,7 +257,8 @@ calculate. The UI snaps to the nearest grid point offline and labels it "offline
 - Provenance is never upgraded: an output computed from any `assumption` input cannot be `measured`.
 - Regenerating scenarios twice is byte-identical (sorted keys, fixed float rounding, no timestamps inside the data).
 - Committed JSON equals regenerated JSON (freshness test) — stops a stale demo file.
-- `POST /dispatch/replan` with a batch moved off the end of the day, onto an occupied machine, or with an unknown id → 422 with the reason; never a 500.
+- `POST /dispatch/replan` onto an occupied machine, with an unknown id, or outside the delay limits → 422 with the
+  reason; never a 500. A batch delayed past midnight is accepted with a warning (D27).
 - Infeasible plans return 200 with `status: infeasible` and the plain-words reason.
 - `POST /plan` outside slider ranges → 422. Coal price 0 → 422.
 - CORS allows only the local web origin. No endpoint writes anything (invariant 9).

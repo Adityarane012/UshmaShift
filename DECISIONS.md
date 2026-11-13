@@ -250,6 +250,56 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   ₹3,524–3,831 (median ₹3,728). It never loses to either. These are a quick check, not the Phase 7 evaluation
   (no batch slips yet).
 
+## D30. Heat outside the recipes is a fixed, flat boiler-only load — Accepted (13 Nov)
+- `heat_demand.non_recipe_heat_gj_per_day: 14.0` (assumption), fixed once from the reference day: the planner's
+  66.3 GJ/day useful heat minus 52.3 GJ/day compiled bath heat. It is not recomputed per day.
+- It stands for non-bath steam users (dryers, stenters and similar) only. Distribution losses are not in it:
+  η_distribution already covers them.
+- The dispatcher adds it as a flat boiler-only load in every slot. It changes no heat-pump or tank decision and
+  adds the same rupees to every strategy, so savings are unchanged (₹3,660 and ₹2,853/day on the reference day).
+- Reference-day costs become ₹40,334 (plan), ₹43,994 (no heat pump), ₹43,187 (run on demand).
+- **Agreement with the planner is partly by construction.** The no-heat-pump fuel (92.1 GJ/day) now equals the
+  planner's Stage 1–2 figure because the 14.0 was chosen to make the totals meet. The real comparison between
+  the two models is the eligible share and the timing, not total fuel.
+- A test keeps compiled bath heat ≤ the planner's useful heat over 200 seeded days.
+
+## D31. Provenance of computed numbers — Accepted (13 Nov)
+- One function decides it: `types.derive_provenance`. Precedence measured > benchmark > simulated > estimated,
+  applied so that nothing is upgraded:
+  measured only if every input is measured; benchmark only if every input is benchmark; simulated if any input
+  comes from the simulator or a simulated batch plan; estimated otherwise.
+  (A plain "strongest" or "weakest" rule would tag planner outputs `benchmark` or dispatcher outputs
+  `estimated`, against the stated intent.)
+- Results: everything computed from the reference day (compiled heat, plan, baselines) is `simulated`; the
+  top-down planner is `estimated`; electricity prices (tariff × power factor) are `estimated`; heat-pump run
+  hours, which depend on the tariff windows alone, are `benchmark`. Raw config values keep their own tag and
+  citation. Values typed into a request are `assumption`.
+- Routes and builders never set a tag by hand. Every derived number's `source` lists the config keys it depends
+  on (`plant.<section>.<key>`, `tariffs/<id>`, `recipes`, `plant.machines`, the batch plan id,
+  `scenarios.<id>.overrides.<key>`, `request.<field>`). A test resolves every key against the YAML files.
+
+## D32. Scenario files and API, as built — Accepted (13 Nov)
+- `ushma/payloads.py` is the one builder. `python -m ushma.scenarios build` writes its output to
+  `data/scenarios/*.json`; the API returns the same dicts live. A test checks `GET /scenarios/<id>` equals the
+  committed file, and another fails when the committed files are stale.
+- Shapes: `Valued {value, unit, provenance, source}` for single numbers and `ValuedSeries {values, …}` for one
+  quantity over 96 slots. Bare numbers are allowed only for structural keys (`slot`, `seq`, `rank`,
+  `schema_version`, `slot_minutes`, `changed_slots`, any key ending `_min`). Floats are stored to 9
+  significant digits.
+- Files: `reference_day`, `delay_3h` (B01–B03 +180 min), `kva_tight` (contract demand 200 kVA; 250 would not
+  bind, the plan peaks at 247), `planner_grid` (coal ₹7–12 by 0.5 × payback 2–6 years × four run windows).
+  Scenario definitions and request limits live in `config/scenarios.yaml`, not in code.
+- About 420 KB per scenario file, mostly the repeated `source` lists. Acceptable for a local demo; revisit if the
+  web app loads too slowly.
+- Routes: `/status`, `/scenarios`, `/scenarios/{id}`, `/planner/grid`, `/overview`, `/dispatch`,
+  `POST /dispatch/replan`, `POST /plan`, `/recipes`. No boiler-health route until its engine exists (Phase 6).
+- Bad requests are 422 with the reason; an infeasible plan is a 200 with `status: infeasible`; a delay past
+  midnight is accepted with a warning (D27). CORS allows only the local web app. No route writes a file.
+- Offline, the Planner can show breakeven from the grid but not payback for a typed quote: that is a division
+  the UI may not do. The quote field says it needs the live engine.
+- `web/lib/types.ts` is hand-written; a test fails if any interface drifts from `api/schemas.py`. It has not
+  been type-checked with `tsc` yet; that comes with the web toolchain in Phase 4.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -267,4 +317,5 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q10 | ~~Where is this project version-controlled?~~ Resolved: own repo in this folder | all | done |
 | Q11 | ~~How does the dispatcher treat boiler capacity?~~ Resolved: D28 | A | done |
 | Q12 | ~~Accept the dispatcher's larger electrification, or cap it?~~ Resolved: D26 | A | done |
-| Q13 | Recipes cover 52.3 GJ/day of the plant's assumed 66.3 GJ/day useful heat. Model the other 14 GJ (dryers, stenters, losses) as boiler-only load in the dispatcher? | A | Nov 15 |
+| Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
+| Q14 | Starlette's test client asks for `httpx2` instead of `httpx` (deprecation warning, filtered in pytest.ini). Switch when it becomes required? | A | Phase 4 |
