@@ -114,6 +114,7 @@ class Plant:
     max_preheat_temp_c: float        # heat-pump heat is credited to a bath only up to here (D26)
     hp_share_of_remaining_low: float
     hp_run_window: str
+    hp_run_window_provenance: str        # the planner's run window is a choice (D33)
     hp_kw_th_max: float
     tank_m3: float
     tank_delta_t_k: float

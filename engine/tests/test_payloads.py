@@ -78,9 +78,7 @@ def test_day_based_outputs_are_simulated(ref):
 def test_planner_and_prices_are_estimated(ref):
     p = ref["planner"]
     tagged = dict(walk_tagged({k: v for k, v in p.items() if k != "payback_target_years"}))
-    run_hours = tagged.pop("$.sizing.hp_run_h")
-    assert run_hours["provenance"] == "benchmark"              # from the published tariff windows alone
-    assert tagged and {t["provenance"] for t in tagged.values()} == {"estimated"}
+    assert tagged and {t["provenance"] for t in tagged.values()} == {"estimated"}   # run hours too (D33)
     assert ref["dispatch"]["plan"]["slots"]["price_rs_per_kwh"]["provenance"] == "estimated"
     assert ref["tariff"]["windows"][0]["price_rs_per_kwh"]["provenance"] == "estimated"
     assert ref["dispatch"]["plan"]["slots"]["demand_non_recipe_kw_th"]["provenance"] == "estimated"
@@ -141,24 +139,96 @@ def test_benchmark_inputs_cite_a_source(ref):
             assert i["value"]["source"], i["field"]
 
 
-def test_every_source_names_real_config_keys(built, recipe_book, ref_plan):
-    """D31: each derived number says which config keys it depends on, and those keys exist.
-    Raw config values carry their citation instead (possibly none), and are not checked here."""
+@pytest.fixture(scope="module")
+def outputs(built, plant, tariff):
+    """Every derived (not raw) tagged number: scenario files, planner grid and request payloads."""
+    requests = {
+        "plan_solar": payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9,
+                                                    payback_target_years=4, run_window="solar", quote_rs=3e6),
+        "plan_pv": payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=12,
+                                                 payback_target_years=6, run_window="pv", month=11),
+    }
+    everything = {**built, **requests}
     raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
     raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
-    raw |= {id(p["planner"]["payback_target_years"]) for p in built.values() if "planner" in p}
+    raw |= {id(p["planner"]["payback_target_years"]) for p in everything.values() if "planner" in p}
+    raw |= {id(r["decision"]["quote_rs"]) for r in requests.values() if r["decision"]["quote_rs"]}
+    return [(name, path, t) for name, payload in everything.items() for path, t in walk_tagged(payload)
+            if id(t) not in raw and not (t["source"] or "").startswith("recipes.")]
+
+
+@pytest.fixture(scope="module")
+def key_tags(plant, tariff, ref_plan):
+    """The tag behind every source key a derived number may name."""
+    tags = {config.config_key(f): v.provenance for f, v in plant.inputs.items() if f != "fuel_ef_t_per_gj"}
+    tags[f"plant.emission_factors.{plant.fuel_type}_t_per_gj"] = plant.inputs["fuel_ef_t_per_gj"].provenance
+    tags["plant.stage3_heat_pump.run_window"] = plant.hp_run_window_provenance
+    tags["plant.machines"] = plant.machines_provenance
+    tags["plant.electricity.base_load_shape"] = plant.base_load_shape_provenance
+    tags[f"tariffs/{tariff.id}"] = tariff.provenance
+    tags["recipes"] = config.recipes_provenance()
+    tags[ref_plan.id] = ref_plan.provenance
+    scenario_tag = yaml.safe_load((CONFIG / "scenarios.yaml").read_text(encoding="utf-8"))["provenance"]
+
+    def lookup(key: str) -> str:
+        if key.startswith("scenarios."):
+            return scenario_tag
+        if key.startswith("request."):
+            return "assumption"                      # typed by the user
+        return tags[key]
+    return lookup
+
+
+def test_every_source_names_real_config_keys(outputs, recipe_book, ref_plan):
+    """D31: each derived number says which config keys it depends on, and those keys exist.
+    Raw config values carry their citation instead (possibly none), and are not checked here."""
     checked = set()
-    for name, payload in built.items():
-        for path, t in walk_tagged(payload):
-            if id(t) in raw or t["source"] and t["source"].startswith("recipes."):
-                continue
-            assert t["source"], f"{name}{path} has no source"
-            for k in t["source"].split(", "):
-                if k not in checked:
-                    assert _resolves(k, recipe_book, ref_plan), f"{name}{path}: {k!r} is not a config key"
-                    checked.add(k)
+    for name, path, t in outputs:
+        assert t["source"], f"{name}{path} has no source"
+        for k in t["source"].split(", "):
+            if k not in checked and not k.startswith("request."):
+                assert _resolves(k, recipe_book, ref_plan), f"{name}{path}: {k!r} is not a config key"
+                checked.add(k)
     assert "plant.emission_factors.coal_indian_t_per_gj" in checked
     assert "batch_plan_reference" in checked and "tariffs/msedcl_ht1" in checked
+
+
+def test_an_assumption_in_the_sources_rules_out_measured_and_benchmark(outputs, key_tags):
+    """D33: if any listed input is an assumption, the number cannot be measured or benchmark."""
+    for name, path, t in outputs:
+        if any(key_tags(k) == "assumption" for k in t["source"].split(", ")):
+            assert t["provenance"] not in ("measured", "benchmark"), f"{name}{path}"
+
+
+def test_every_tag_follows_from_its_listed_sources(outputs, key_tags):
+    """The tag and the source list cannot disagree: recompute the tag from the listed keys."""
+    from ushma.types import derive_provenance
+    for name, path, t in outputs:
+        expected = derive_provenance(key_tags(k) for k in t["source"].split(", "))
+        assert t["provenance"] == expected, f"{name}{path}: tagged {t['provenance']}, sources say {expected}"
+
+
+# A computed number can only be measured or benchmark if every input is, which almost never happens here.
+# A missing input makes a tag look stronger, so any such result must be listed and justified by hand.
+STRONG_DERIVED_ALLOWED: set[str] = set()
+
+
+def test_no_computed_number_is_measured_or_benchmark_unless_listed(outputs):
+    """Catches a missing input, which the two tests above cannot see (D33: heat-pump run hours were
+    tagged benchmark because the run-window key was left out of their source list)."""
+    strong = {path for _, path, t in outputs if t["provenance"] in ("measured", "benchmark")}
+    assert strong <= STRONG_DERIVED_ALLOWED, f"justify or fix: {sorted(strong - STRONG_DERIVED_ALLOWED)[:5]}"
+
+
+def test_run_hours_depend_on_the_chosen_window(ref, plant, tariff):
+    s = ref["planner"]["sizing"]["hp_run_h"]
+    assert s["provenance"] == "estimated" and "plant.stage3_heat_pump.run_window" in s["source"]
+    for field in ("hp_kw_th", "hp_kw_e", "tank_m3"):
+        assert "plant.stage3_heat_pump.run_window" in ref["planner"]["sizing"][field]["source"]
+    d = payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
+                                      run_window="normal")
+    assert "request.run_window" in d["planner"]["sizing"]["hp_run_h"]["source"]
+    assert "request.run_window" in d["decision"]["net_rs_per_year"]["source"]
 
 
 def test_tagger_refuses_unknown_inputs(plant, tariff):

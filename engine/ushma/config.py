@@ -141,6 +141,10 @@ def load_plant(name: str = "plant_reference") -> Plant:
 
     numbers = {f: (int(v.value) if f in _INT_FIELDS else v.value) for f, v in inputs.items()}
 
+    run_window = d["stage3_heat_pump"]["run_window"]
+    if not isinstance(run_window, dict) or not isinstance(run_window.get("value"), str):
+        raise ValueError(f"{path}: stage3_heat_pump.run_window must be {{value: <window name>, provenance: ...}}")
+
     shape = d["electricity"]["base_load_shape"]
     weights = [float(w) for w in shape.get("hourly_weights", [])]
     if shape.get("provenance") not in PROVENANCES:
@@ -185,7 +189,9 @@ def load_plant(name: str = "plant_reference") -> Plant:
         id=d["id"], name=d["name"], cluster=d["cluster"], tariff_id=d["tariff_id"],
         provenance=d["provenance"],
         fuel_type=fuel_type,
-        hp_run_window=d["stage3_heat_pump"]["run_window"],
+        hp_run_window=run_window["value"],
+        hp_run_window_provenance=_provenance(run_window.get("provenance"),
+                                             f"{path.name}: stage3_heat_pump.run_window.provenance"),
         fibre_mix=fibre_mix,
         base_load_shape=base_load_shape,
         base_load_shape_provenance=shape["provenance"],

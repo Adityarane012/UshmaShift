@@ -215,3 +215,27 @@ def test_no_endpoint_writes_to_disk(client):
     assert replan(client, ("B01", 240)).status_code == 422
     assert plan(client, quote_rs=3_000_000).status_code == 200
     assert _tree_hash() == before
+
+
+# ---------------------------------------------------------------- transport and environment (D33)
+def test_large_responses_are_gzipped(client):
+    r = client.get("/scenarios/reference_day", headers={"Accept-Encoding": "gzip"})
+    assert r.headers.get("content-encoding") == "gzip"
+    assert int(r.headers["content-length"]) < 60_000                 # ~21 KB on the wire, not ~350 KB
+    assert r.json()["scenario"]["id"] == "reference_day"              # the client decodes it transparently
+    small = client.get("/status", headers={"Accept-Encoding": "gzip"})
+    assert "content-encoding" not in small.headers                    # below minimum_size: sent plain
+
+
+def test_installed_versions_match_the_lock():
+    """requirements.lock pins what the tests passed on, so an upgrade cannot change behaviour mid-build."""
+    from importlib.metadata import version
+    pins = {}
+    for line in (ROOT / "requirements.lock").read_text(encoding="utf-8").splitlines():
+        if "==" in line and not line.startswith("#"):
+            name, ver = line.strip().split("==")
+            pins[name.lower()] = ver
+    for package in ("fastapi", "starlette", "httpx", "pydantic", "uvicorn", "pulp", "pyyaml", "pytest"):
+        assert package in pins, f"{package} is not pinned in requirements.lock"
+        assert version(package) == pins[package], \
+            f"{package} {version(package)} installed, lock says {pins[package]}: run uv pip install -r requirements.lock"

@@ -12,8 +12,10 @@ scenarios:
     delays:
       - {batch_ids: [B01, B02, B03], delay_min: 180}
   kva_tight:
-    title: "Tight contract demand"
-    description: "Contract demand cut to 200 kVA so the cap limits the heat pump. Shows the kVA constraint working."
+    title: "What-if: contract demand reduced to 200 kVA"
+    description: "Not the plant's contract (600 kVA). A what-if with the contract demand reduced to 200 kVA, so the cap limits the heat pump."
+    # 200 kVA stays above MSEDCL's LT limits found so far (100 kVA outside, 187 kVA inside municipal-corporation
+    # areas; SoP 2014-2017 documents), so HT-I still applies. TODO verify against the MERC Supply Code 2021 (D33).
     overrides:
       contract_kva: {value: 200, provenance: assumption, source: "what-if: contract demand low enough to bind"}
 

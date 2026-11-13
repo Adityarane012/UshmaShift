@@ -58,7 +58,8 @@ stage3_heat_pump:
   # a 90 C tank cannot bring a bath to 90 C through a heat exchanger; heat-pump heat is credited up to this (D26)
   max_preheat_temp_c: {value: 80, provenance: assumption, source: "10 K heat-exchanger approach below the tank, D26"}
   share_of_remaining_low: {value: 0.70, provenance: assumption}
-  run_window: solar                  # 09–17
+  # which tariff window the planner assumes the heat pump runs in (09-17). A choice, not a fact (D33)
+  run_window: {value: solar, provenance: assumption}
   # the next two come from the planner's sizing (golden 644.6 kW_th, 73.9 m3); a test keeps them within 2% (D18)
   hp_kw_th_max: {value: 645, provenance: assumption, source: "planner sizing"}
   tank_m3: {value: 74, provenance: assumption, source: "planner sizing"}
