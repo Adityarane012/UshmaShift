@@ -1,5 +1,6 @@
 # REPRESENTATIVE dyeing recipes — assumption, not measured. Replace with a partner plant's recipe cards.
 # Temperatures are typical textbook ranges; ramp/hold are illustrative. band is derived by E1, not stored.
+provenance: assumption
 recipes:
   - id: cotton_reactive_medium
     fibre: cotton

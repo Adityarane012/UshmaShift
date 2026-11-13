@@ -1,0 +1,6 @@
+# API layer. The engine is installed separately: uv pip install -e ".\engine[dev]"
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+pydantic>=2.7,<3
+# tests only: FastAPI's TestClient needs httpx
+httpx>=0.27,<1

@@ -1,0 +1,30 @@
+# Named what-if scenarios. `python -m ushma.scenarios build` turns each into data/scenarios/<id>.json,
+# and the API serves the same payloads live. The values here are demo choices, not plant data.
+provenance: assumption
+
+scenarios:
+  reference_day:
+    title: "Reference day"
+    description: "The seeded reference batch plan at configured prices."
+  delay_3h:
+    title: "Three batches start 3 h late"
+    description: "B01, B02 and B03 start 180 minutes late; the dispatcher re-plans. Demo step 4."
+    delays:
+      - {batch_ids: [B01, B02, B03], delay_min: 180}
+  kva_tight:
+    title: "Tight contract demand"
+    description: "Contract demand cut to 200 kVA so the cap limits the heat pump. Shows the kVA constraint working."
+    overrides:
+      contract_kva: {value: 200, provenance: assumption, source: "what-if: contract demand low enough to bind"}
+
+# Precomputed so the Planner's sliders work with the API down (UI may not calculate).
+planner_grid:
+  coal_rs_per_kg: {min: 7.0, max: 12.0, step: 0.5}
+  payback_target_years: {min: 2, max: 6, step: 1}
+
+# What POST /dispatch/replan and POST /plan accept.
+request_limits:
+  delay_min: {min: 15, max: 360, step: 15}
+  coal_rs_per_kg: {min: 7.0, max: 12.0}
+  payback_target_years: {min: 2, max: 6}
+  quote_rs: {min: 1, max: 1000000000}

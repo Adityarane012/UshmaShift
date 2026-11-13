@@ -70,6 +70,7 @@ _PLANT_NUMBERS: dict[str, tuple[str, str, str]] = {
     "md_interval_min": ("electricity", "md_interval_min", "min"),
     "grid_ef_t_per_mwh": ("emission_factors", "grid_t_per_mwh", "tCO₂/MWh"),
     "step_changeover_min": ("production", "step_changeover_min", "min"),
+    "non_recipe_heat_gj_per_day": ("heat_demand", "non_recipe_heat_gj_per_day", "GJ/day"),
     "ambient_temp_c": ("thermal", "ambient_temp_c", "°C"),
     "cp_steel_kj_per_kg_k": ("thermal", "cp_steel_kj_per_kg_k", "kJ/(kg·K)"),
     "cp_fabric_kj_per_kg_k": ("thermal", "cp_fabric_kj_per_kg_k", "kJ/(kg·K)"),
@@ -90,6 +91,26 @@ def _valued(raw: Any, unit: str, where: str) -> Valued:
         return Valued(float(raw["value"]), unit, raw["provenance"], raw.get("source"))
     except ValueError as e:
         raise ValueError(f"{where}: {e}") from None
+
+
+def _provenance(raw: Any, where: str) -> str:
+    if raw not in PROVENANCES:
+        raise ValueError(f"{where}: provenance must be one of {PROVENANCES}, got {raw!r}")
+    return raw
+
+
+def config_key(field: str) -> str:
+    """The YAML path behind a Plant.inputs key: 'coal_rs_per_kg' -> 'plant.fuel.price_rs_per_kg'."""
+    if field in _PLANT_NUMBERS:
+        section, key, _ = _PLANT_NUMBERS[field]
+        return f"plant.{section}.{key}"
+    if field == "fuel_ef_t_per_gj":
+        return "plant.emission_factors.<fuel type>_t_per_gj"
+    if field.startswith("fibre_mix."):
+        return f"plant.production.{field}"
+    if field.startswith("ua_kw_per_k."):
+        return f"plant.machine_types.{field.split('.', 1)[1]}.ua_kw_per_k"
+    raise KeyError(f"no config key for plant input {field!r}")
 
 
 def load_plant(name: str = "plant_reference") -> Plant:
@@ -167,6 +188,8 @@ def load_plant(name: str = "plant_reference") -> Plant:
         hp_run_window=d["stage3_heat_pump"]["run_window"],
         fibre_mix=fibre_mix,
         base_load_shape=base_load_shape,
+        base_load_shape_provenance=shape["provenance"],
+        machines_provenance=_provenance(d.get("machines_provenance"), f"{path.name}: machines_provenance"),
         machines=tuple(machines),
         inputs=inputs,
         **numbers,
@@ -207,6 +230,11 @@ def load_tariff(tariff_id: str) -> Tariff:
     )
 
 
+def recipes_provenance() -> str:
+    """The tag on config/recipes.yaml as a whole (representative recipes: an assumption)."""
+    return _provenance(_read(config_dir() / "recipes.yaml").get("provenance"), "recipes.yaml: provenance")
+
+
 def load_recipes() -> dict[str, Recipe]:
     """Load config/recipes.yaml -> {recipe_id: Recipe}."""
     d = _read(config_dir() / "recipes.yaml")
@@ -218,6 +246,33 @@ def load_recipes() -> dict[str, Recipe]:
         )
         for r in d["recipes"]
     }
+
+
+def load_scenario_config() -> dict[str, Any]:
+    """config/scenarios.yaml: named what-if scenarios, the planner grid axes and request limits.
+
+    Returned as plain data; validated here so a typo fails at load, not mid-demo.
+    """
+    path = config_dir() / "scenarios.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    scenarios = d.get("scenarios") or {}
+    if "reference_day" not in scenarios:
+        raise ValueError(f"{path}: a 'reference_day' scenario is required")
+    for sid, spec in scenarios.items():
+        if not str(sid).replace("_", "").isalnum():
+            raise ValueError(f"{path}: scenario id {sid!r} must be letters, digits and underscores")
+        for key in spec.get("overrides", {}):
+            if key not in _PLANT_NUMBERS:
+                raise ValueError(f"{path}: scenario {sid!r} overrides unknown plant input {key!r}")
+        for delay in spec.get("delays", []):
+            if not delay.get("batch_ids") or int(delay.get("delay_min", 0)) <= 0:
+                raise ValueError(f"{path}: scenario {sid!r} has a delay without batch_ids or a positive delay_min")
+    for axis in ("coal_rs_per_kg", "payback_target_years"):
+        a = d["planner_grid"][axis]
+        if not 0 < a["min"] <= a["max"] or a["step"] <= 0:
+            raise ValueError(f"{path}: planner_grid.{axis} needs 0 < min <= max and a positive step")
+    return d
 
 
 def _hhmm(minutes: int) -> str:

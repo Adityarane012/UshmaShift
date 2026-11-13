@@ -1,0 +1,361 @@
+"""The API contract (pydantic). CONTRACT FILE: change together with engine/ushma/types.py and
+web/lib/types.ts, in one commit. A test fails if web/lib/types.ts drifts from these models.
+
+Every number is a Valued or a ValuedSeries, except structural integers (slots, ranks, minutes).
+extra="forbid" everywhere, so a payload key the schema does not know is an error, not a silent drop.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Provenance = Literal["measured", "simulated", "estimated", "benchmark", "assumption"]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------- numbers
+class Valued(Model):
+    value: float
+    unit: str
+    provenance: Provenance
+    source: str | None
+
+
+class ValuedSeries(Model):
+    values: list[float]
+    unit: str
+    provenance: Provenance
+    source: str | None
+
+
+# ---------------------------------------------------------------- scenario sections
+class ScenarioInfo(Model):
+    id: str
+    title: str
+    description: str
+
+
+class PlantInput(Model):
+    field: str
+    key: str
+    value: Valued
+
+
+class PlantSection(Model):
+    id: str
+    name: str
+    cluster: str
+    inputs: list[PlantInput]
+
+
+class TariffWindow(Model):
+    name: str
+    start_min: int
+    end_min: int
+    price_rs_per_kwh: Valued
+
+
+class TariffSection(Model):
+    id: str
+    billing_basis: str
+    verified: bool
+    season: str
+    windows: list[TariffWindow]
+
+
+class BatchStep(Model):
+    seq: int
+    name: str
+    band: Literal["low", "mid", "high"]
+    heat_start_min: float
+    heat_min: float
+    hold_min: float
+    drain_min: float
+    fill_temp_c: Valued
+    target_temp_c: Valued
+    heating_kwh_th: Valued
+    hold_loss_kwh_th: Valued
+    eligible_kwh_th: Valued
+    boiler_only_kwh_th: Valued
+    ramp_clamped: bool
+
+
+class BatchOut(Model):
+    id: str
+    machine_id: str
+    recipe_id: str
+    fibre: str
+    kg_fabric: Valued
+    start_min: float
+    end_min: float
+    wraps_midnight: bool
+    heat_kwh_th: Valued
+    eligible_kwh_th: Valued
+    boiler_only_kwh_th: Valued
+    steps: list[BatchStep]
+
+
+class EffluentDrain(Model):
+    slot: int
+    batch_id: str
+    step_name: str
+    temp_c: Valued
+    volume_m3: Valued
+
+
+class DemandTotals(Model):
+    bath_heat_gj_per_day: Valued
+    eligible_gj_per_day: Valued
+    boiler_only_gj_per_day: Valued
+    eligible_share: Valued
+    bath_heat_mj_per_kg_fabric: Valued
+    kg_fabric: Valued
+
+
+class DemandSection(Model):
+    slot_minutes: int
+    eligible_kw_th: ValuedSeries
+    boiler_only_kw_th: ValuedSeries
+    low_kw_th: ValuedSeries
+    mid_kw_th: ValuedSeries
+    high_kw_th: ValuedSeries
+    totals: DemandTotals
+    warnings: list[str]
+
+
+class PlanTotals(Model):
+    cost_rs_per_day: Valued
+    fuel_cost_rs_per_day: Valued
+    electricity_cost_rs_per_day: Valued
+    fuel_gj_per_day: Valued
+    hp_elec_kwh_per_day: Valued
+    hp_heat_gj_per_day: Valued
+    boiler_heat_gj_per_day: Valued
+    recovered_gj_per_day: Valued
+    tank_loss_kwh_th_per_day: Valued
+    co2_t_per_day: Valued
+    peak_kva: Valued
+    peak_boiler_output_kw_th: Valued
+
+
+class PlanSlots(Model):
+    price_rs_per_kwh: ValuedSeries
+    demand_eligible_kw_th: ValuedSeries
+    demand_boiler_only_kw_th: ValuedSeries
+    demand_non_recipe_kw_th: ValuedSeries
+    recovered_kw_th: ValuedSeries
+    hp_kw_e: ValuedSeries
+    hp_kw_th: ValuedSeries
+    hp_to_process_kw_th: ValuedSeries
+    hp_to_tank_kw_th: ValuedSeries
+    tank_to_process_kw_th: ValuedSeries
+    tank_soc_kwh_th: ValuedSeries
+    boiler_eligible_kw_th: ValuedSeries
+    boiler_only_kw_th: ValuedSeries
+    boiler_kw_th: ValuedSeries
+    boiler_output_kw_th: ValuedSeries
+    plant_kva: ValuedSeries
+
+
+class PlanOut(Model):
+    strategy: Literal["dispatch", "no_heat_pump", "run_on_demand"]
+    status: Literal["optimal", "fallback", "infeasible"]
+    message: str
+    warnings: list[str]
+    binding: list[str]
+    totals: PlanTotals | None
+    slots: PlanSlots | None
+
+
+class Baselines(Model):
+    no_heat_pump: PlanOut
+    run_on_demand: PlanOut
+
+
+class Comparison(Model):
+    saving_rs_per_day: Valued
+    fuel_saved_gj_per_day: Valued
+    electricity_added_kwh_per_day: Valued
+
+
+class Comparisons(Model):
+    vs_no_heat_pump: Comparison | None
+    vs_run_on_demand: Comparison | None
+
+
+class DispatchSection(Model):
+    season: str
+    plan: PlanOut
+    baselines: Baselines
+    comparison: Comparisons
+    hp_heat_gj_by_window: dict[str, Valued] | None
+
+
+class ClockFlipItem(Model):
+    id: str
+    rs_per_gj_useful: Valued
+
+
+class Sizing(Model):
+    hp_kw_th: Valued
+    hp_kw_e: Valued
+    tank_m3: Valued
+    hp_elec_kwh_per_day: Valued
+    hp_run_h: Valued
+
+
+class PlannerSection(Model):
+    season: str
+    run_window: str
+    payback_target_years: Valued
+    useful_gj_per_day: Valued
+    low_temp_gj_per_day: Valued
+    recovered_gj_per_day: Valued
+    hp_heat_gj_per_day: Valued
+    fuel_gj_per_day: dict[str, Valued]
+    coal_t_per_day_base: Valued
+    fuel_cost_rs_per_year_base: Valued
+    saving_rs_per_year: dict[str, Valued]
+    s3_net_rs_per_year: dict[str, Valued]
+    breakeven_capex_rs: dict[str, Valued]
+    sec_mj_per_kg: dict[str, Valued]
+    co2_t_per_year: dict[str, Valued]
+    co2_kg_per_kg_fabric: dict[str, Valued]
+    sizing: Sizing
+    clock_flip: list[ClockFlipItem]
+
+
+class Kpi(Model):
+    id: str
+    value: Valued
+
+
+class Action(Model):
+    rank: int
+    id: str
+    net_rs_per_year: Valued
+    needs: str
+    screen: str
+
+
+class OverviewSection(Model):
+    kpis: list[Kpi]
+    actions: list[Action]
+    sec_mj_per_kg: dict[str, Valued]
+
+
+class DelayGroup(Model):
+    batch_ids: list[str]
+    delay_min: int
+
+
+class PlanDiffOut(Model):
+    changed_slots: list[int]
+    cost_rs_per_day: Valued
+    fuel_gj_per_day: Valued
+    hp_elec_kwh_per_day: Valued
+
+
+class Disruption(Model):
+    delays: list[DelayGroup]
+    diff: PlanDiffOut | None
+
+
+class ScenarioPayload(Model):
+    schema_version: int
+    scenario: ScenarioInfo
+    plant: PlantSection
+    tariff: TariffSection
+    batches: list[BatchOut]
+    effluent: list[EffluentDrain]
+    demand: DemandSection
+    dispatch: DispatchSection
+    planner: PlannerSection
+    overview: OverviewSection
+    disruption: Disruption | None
+
+
+class GridPoint(Model):
+    coal_rs_per_kg: Valued
+    payback_target_years: Valued
+    s3_net_rs_per_year: dict[str, Valued]
+    breakeven_capex_rs: dict[str, Valued]
+
+
+class PlannerGrid(Model):
+    schema_version: int
+    season: str
+    windows: list[str]
+    points: list[GridPoint]
+
+
+# ---------------------------------------------------------------- requests and responses
+class Status(Model):
+    status: Literal["ok"]
+    schema_version: int
+
+
+class ScenarioList(Model):
+    scenarios: list[ScenarioInfo]
+
+
+class OverviewResponse(Model):
+    scenario_id: str
+    overview: OverviewSection
+
+
+class DispatchResponse(Model):
+    scenario_id: str
+    tariff: TariffSection
+    dispatch: DispatchSection
+
+
+class RecipesResponse(Model):
+    scenario_id: str
+    batches: list[BatchOut]
+    effluent: list[EffluentDrain]
+    demand: DemandSection
+
+
+class ReplanDelay(Model):
+    batch_id: str = Field(min_length=1)
+    delay_min: int
+
+
+class ReplanRequest(Model):
+    scenario: str = "reference_day"
+    delays: list[ReplanDelay] = Field(min_length=1)
+
+
+class ReplanResponse(Model):
+    scenario_id: str
+    batches: list[BatchOut]
+    demand: DemandSection
+    dispatch: DispatchSection
+    disruption: Disruption | None
+
+
+class PlanRequest(Model):
+    coal_rs_per_kg: float
+    run_window: str
+    payback_target_years: float
+    quote_rs: float | None = None
+    month: int | None = None
+
+
+class Decision(Model):
+    run_window: str
+    net_rs_per_year: Valued
+    breakeven_capex_rs: Valued
+    quote_rs: Valued | None
+    payback_years: Valued | None
+    payback_note: str | None
+
+
+class PlanResponse(Model):
+    planner: PlannerSection
+    decision: Decision

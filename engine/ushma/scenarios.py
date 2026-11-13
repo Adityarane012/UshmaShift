@@ -4,17 +4,18 @@
     python -m ushma.scenarios report                         # prints the compiled reference day
     python -m ushma.scenarios dispatch [--delay B01,B02 --by 180] [--coal 9.0] [--month 11]
                                                              # plan vs both baselines, optional disruption
-
-`build` (data/scenarios/*.json) arrives with PLAN phase 3.
+    python -m ushma.scenarios build                          # writes data/scenarios/*.json (PLAN phase 3)
 """
 from __future__ import annotations
 
 import argparse
-import sys
-
 import dataclasses
+import json
+import os
+import sys
+from pathlib import Path
 
-from ushma import config, dispatch, planner, recipes, simulate, tariff as tariff_mod
+from ushma import config, dispatch, payloads, planner, recipes, simulate, tariff as tariff_mod
 from ushma.types import BatchPlan, CompiledDay, DispatchPlan, Plant, Tariff
 from ushma.units import KWH_PER_GJ
 
@@ -110,12 +111,50 @@ def dispatch_report(tariff: Tariff, plans: tuple[DispatchPlan, ...]) -> str:
     return "\n".join(lines)
 
 
+def data_dir() -> Path:
+    """Where generated scenario files live: $USHMA_DATA_DIR if set, else <repo>/data/scenarios."""
+    env = os.environ.get("USHMA_DATA_DIR")
+    return Path(env) if env else Path(__file__).resolve().parents[2] / "data" / "scenarios"
+
+
+def dump_json(payload: dict) -> str:
+    """Stable text for a payload: sorted keys, UTF-8 symbols kept, LF line ends, trailing newline."""
+    return json.dumps(payload, sort_keys=True, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def build_payloads() -> dict[str, dict]:
+    """Every generated file's content, keyed by file name. Reads config; writes nothing."""
+    plant = config.load_plant()
+    tariff = config.load_tariff(plant.tariff_id)
+    book = config.load_recipes()
+    tag = config.recipes_provenance()
+    plan = config.load_batch_plan(REFERENCE_PLAN)
+    spec = config.load_scenario_config()
+    out = {f"{sid}.json": payloads.scenario_payload(sid, s, plant, tariff, book, tag, plan)
+           for sid, s in spec["scenarios"].items()}
+    out["planner_grid.json"] = payloads.planner_grid_payload(spec["planner_grid"], plant, tariff, tag)
+    return out
+
+
+def build(target: Path | None = None) -> dict[str, int]:
+    """Write data/scenarios/*.json. Returns file name -> size in bytes. Removes no other file."""
+    target = target or data_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    sizes = {}
+    for name, payload in build_payloads().items():
+        text = dump_json(payload)
+        (target / name).write_text(text, encoding="utf-8", newline="\n")
+        sizes[name] = len(text.encode("utf-8"))
+    return sizes
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ushma.scenarios")
     sub = parser.add_subparsers(dest="command", required=True)
     bp = sub.add_parser("batch-plan", help="generate config/batch_plan_reference.yaml from a seed")
     bp.add_argument("--seed", type=int, required=True)
     sub.add_parser("report", help="print the compiled reference day")
+    sub.add_parser("build", help="regenerate data/scenarios/*.json")
     dp = sub.add_parser("dispatch", help="solve the reference day and compare with both baselines")
     dp.add_argument("--delay", default="", help="comma-separated batch ids to start later, e.g. B01,B02,B03")
     dp.add_argument("--by", type=int, default=180, help="delay in minutes (default 180)")
@@ -129,6 +168,10 @@ def main(argv: list[str] | None = None) -> int:
     plan = config.load_batch_plan(REFERENCE_PLAN)
     book = config.load_recipes()
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.command == "build":
+        for name, size in build().items():
+            print(f"{name:<22} {size / 1024:7.1f} KB")
+        return 0
     if args.command != "dispatch":
         print(day_report(plant, plan, recipes.compile_day(plan.batches, plant, book)))
         return 0

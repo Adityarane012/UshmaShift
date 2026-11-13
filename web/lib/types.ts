@@ -1,0 +1,352 @@
+// The API contract for the web app. CONTRACT FILE: hand-written mirror of api/schemas.py.
+// Change it in the same commit as api/schemas.py and engine/ushma/types.py.
+// api/tests/test_api_contract.py fails if an interface here drifts from its pydantic model.
+//
+// Every number is a Valued or a ValuedSeries, except structural integers (slots, ranks, minutes).
+// Render numbers only through components/ui/Valued.tsx.
+
+export type Provenance = "measured" | "simulated" | "estimated" | "benchmark" | "assumption";
+
+// ---------------------------------------------------------------- numbers
+export interface Valued {
+  value: number;
+  unit: string;
+  provenance: Provenance;
+  source: string | null;
+}
+
+export interface ValuedSeries {
+  values: number[];
+  unit: string;
+  provenance: Provenance;
+  source: string | null;
+}
+
+// ---------------------------------------------------------------- scenario sections
+export interface ScenarioInfo {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface PlantInput {
+  field: string;
+  key: string;
+  value: Valued;
+}
+
+export interface PlantSection {
+  id: string;
+  name: string;
+  cluster: string;
+  inputs: PlantInput[];
+}
+
+export interface TariffWindow {
+  name: string;
+  start_min: number;
+  end_min: number;
+  price_rs_per_kwh: Valued;
+}
+
+export interface TariffSection {
+  id: string;
+  billing_basis: string;
+  verified: boolean;
+  season: string;
+  windows: TariffWindow[];
+}
+
+export interface BatchStep {
+  seq: number;
+  name: string;
+  band: "low" | "mid" | "high";
+  heat_start_min: number;
+  heat_min: number;
+  hold_min: number;
+  drain_min: number;
+  fill_temp_c: Valued;
+  target_temp_c: Valued;
+  heating_kwh_th: Valued;
+  hold_loss_kwh_th: Valued;
+  eligible_kwh_th: Valued;
+  boiler_only_kwh_th: Valued;
+  ramp_clamped: boolean;
+}
+
+export interface BatchOut {
+  id: string;
+  machine_id: string;
+  recipe_id: string;
+  fibre: string;
+  kg_fabric: Valued;
+  start_min: number;
+  end_min: number;
+  wraps_midnight: boolean;
+  heat_kwh_th: Valued;
+  eligible_kwh_th: Valued;
+  boiler_only_kwh_th: Valued;
+  steps: BatchStep[];
+}
+
+export interface EffluentDrain {
+  slot: number;
+  batch_id: string;
+  step_name: string;
+  temp_c: Valued;
+  volume_m3: Valued;
+}
+
+export interface DemandTotals {
+  bath_heat_gj_per_day: Valued;
+  eligible_gj_per_day: Valued;
+  boiler_only_gj_per_day: Valued;
+  eligible_share: Valued;
+  bath_heat_mj_per_kg_fabric: Valued;
+  kg_fabric: Valued;
+}
+
+export interface DemandSection {
+  slot_minutes: number;
+  eligible_kw_th: ValuedSeries;
+  boiler_only_kw_th: ValuedSeries;
+  low_kw_th: ValuedSeries;
+  mid_kw_th: ValuedSeries;
+  high_kw_th: ValuedSeries;
+  totals: DemandTotals;
+  warnings: string[];
+}
+
+export interface PlanTotals {
+  cost_rs_per_day: Valued;
+  fuel_cost_rs_per_day: Valued;
+  electricity_cost_rs_per_day: Valued;
+  fuel_gj_per_day: Valued;
+  hp_elec_kwh_per_day: Valued;
+  hp_heat_gj_per_day: Valued;
+  boiler_heat_gj_per_day: Valued;
+  recovered_gj_per_day: Valued;
+  tank_loss_kwh_th_per_day: Valued;
+  co2_t_per_day: Valued;
+  peak_kva: Valued;
+  peak_boiler_output_kw_th: Valued;
+}
+
+export interface PlanSlots {
+  price_rs_per_kwh: ValuedSeries;
+  demand_eligible_kw_th: ValuedSeries;
+  demand_boiler_only_kw_th: ValuedSeries;
+  demand_non_recipe_kw_th: ValuedSeries;
+  recovered_kw_th: ValuedSeries;
+  hp_kw_e: ValuedSeries;
+  hp_kw_th: ValuedSeries;
+  hp_to_process_kw_th: ValuedSeries;
+  hp_to_tank_kw_th: ValuedSeries;
+  tank_to_process_kw_th: ValuedSeries;
+  tank_soc_kwh_th: ValuedSeries;
+  boiler_eligible_kw_th: ValuedSeries;
+  boiler_only_kw_th: ValuedSeries;
+  boiler_kw_th: ValuedSeries;
+  boiler_output_kw_th: ValuedSeries;
+  plant_kva: ValuedSeries;
+}
+
+export interface PlanOut {
+  strategy: "dispatch" | "no_heat_pump" | "run_on_demand";
+  status: "optimal" | "fallback" | "infeasible";
+  message: string;
+  warnings: string[];
+  binding: string[];
+  totals: PlanTotals | null;
+  slots: PlanSlots | null;
+}
+
+export interface Baselines {
+  no_heat_pump: PlanOut;
+  run_on_demand: PlanOut;
+}
+
+export interface Comparison {
+  saving_rs_per_day: Valued;
+  fuel_saved_gj_per_day: Valued;
+  electricity_added_kwh_per_day: Valued;
+}
+
+export interface Comparisons {
+  vs_no_heat_pump: Comparison | null;
+  vs_run_on_demand: Comparison | null;
+}
+
+export interface DispatchSection {
+  season: string;
+  plan: PlanOut;
+  baselines: Baselines;
+  comparison: Comparisons;
+  hp_heat_gj_by_window: Record<string, Valued> | null;
+}
+
+export interface ClockFlipItem {
+  id: string;
+  rs_per_gj_useful: Valued;
+}
+
+export interface Sizing {
+  hp_kw_th: Valued;
+  hp_kw_e: Valued;
+  tank_m3: Valued;
+  hp_elec_kwh_per_day: Valued;
+  hp_run_h: Valued;
+}
+
+export interface PlannerSection {
+  season: string;
+  run_window: string;
+  payback_target_years: Valued;
+  useful_gj_per_day: Valued;
+  low_temp_gj_per_day: Valued;
+  recovered_gj_per_day: Valued;
+  hp_heat_gj_per_day: Valued;
+  fuel_gj_per_day: Record<string, Valued>;
+  coal_t_per_day_base: Valued;
+  fuel_cost_rs_per_year_base: Valued;
+  saving_rs_per_year: Record<string, Valued>;
+  s3_net_rs_per_year: Record<string, Valued>;
+  breakeven_capex_rs: Record<string, Valued>;
+  sec_mj_per_kg: Record<string, Valued>;
+  co2_t_per_year: Record<string, Valued>;
+  co2_kg_per_kg_fabric: Record<string, Valued>;
+  sizing: Sizing;
+  clock_flip: ClockFlipItem[];
+}
+
+export interface Kpi {
+  id: string;
+  value: Valued;
+}
+
+export interface Action {
+  rank: number;
+  id: string;
+  net_rs_per_year: Valued;
+  needs: string;
+  screen: string;
+}
+
+export interface OverviewSection {
+  kpis: Kpi[];
+  actions: Action[];
+  sec_mj_per_kg: Record<string, Valued>;
+}
+
+export interface DelayGroup {
+  batch_ids: string[];
+  delay_min: number;
+}
+
+export interface PlanDiffOut {
+  changed_slots: number[];
+  cost_rs_per_day: Valued;
+  fuel_gj_per_day: Valued;
+  hp_elec_kwh_per_day: Valued;
+}
+
+export interface Disruption {
+  delays: DelayGroup[];
+  diff: PlanDiffOut | null;
+}
+
+export interface ScenarioPayload {
+  schema_version: number;
+  scenario: ScenarioInfo;
+  plant: PlantSection;
+  tariff: TariffSection;
+  batches: BatchOut[];
+  effluent: EffluentDrain[];
+  demand: DemandSection;
+  dispatch: DispatchSection;
+  planner: PlannerSection;
+  overview: OverviewSection;
+  disruption: Disruption | null;
+}
+
+export interface GridPoint {
+  coal_rs_per_kg: Valued;
+  payback_target_years: Valued;
+  s3_net_rs_per_year: Record<string, Valued>;
+  breakeven_capex_rs: Record<string, Valued>;
+}
+
+export interface PlannerGrid {
+  schema_version: number;
+  season: string;
+  windows: string[];
+  points: GridPoint[];
+}
+
+// ---------------------------------------------------------------- requests and responses
+export interface Status {
+  status: "ok";
+  schema_version: number;
+}
+
+export interface ScenarioList {
+  scenarios: ScenarioInfo[];
+}
+
+export interface OverviewResponse {
+  scenario_id: string;
+  overview: OverviewSection;
+}
+
+export interface DispatchResponse {
+  scenario_id: string;
+  tariff: TariffSection;
+  dispatch: DispatchSection;
+}
+
+export interface RecipesResponse {
+  scenario_id: string;
+  batches: BatchOut[];
+  effluent: EffluentDrain[];
+  demand: DemandSection;
+}
+
+export interface ReplanDelay {
+  batch_id: string;
+  delay_min: number;
+}
+
+export interface ReplanRequest {
+  scenario?: string;
+  delays: ReplanDelay[];
+}
+
+export interface ReplanResponse {
+  scenario_id: string;
+  batches: BatchOut[];
+  demand: DemandSection;
+  dispatch: DispatchSection;
+  disruption: Disruption | null;
+}
+
+export interface PlanRequest {
+  coal_rs_per_kg: number;
+  run_window: string;
+  payback_target_years: number;
+  quote_rs?: number | null;
+  month?: number | null;
+}
+
+export interface Decision {
+  run_window: string;
+  net_rs_per_year: Valued;
+  breakeven_capex_rs: Valued;
+  quote_rs: Valued | null;
+  payback_years: Valued | null;
+  payback_note: string | null;
+}
+
+export interface PlanResponse {
+  planner: PlannerSection;
+  decision: Decision;
+}

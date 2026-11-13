@@ -8,7 +8,7 @@ Units live in field names: `_th` thermal, `_e` electric, `_c` °C, `_k` kelvin.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, Mapping
+from typing import Iterable, Literal, Mapping
 
 Provenance = Literal["measured", "simulated", "estimated", "benchmark", "assumption"]
 PROVENANCES: tuple[str, ...] = ("measured", "simulated", "estimated", "benchmark", "assumption")
@@ -25,6 +25,45 @@ class Valued:
     def __post_init__(self) -> None:
         if self.provenance not in PROVENANCES:
             raise ValueError(f"unknown provenance {self.provenance!r}; use one of {PROVENANCES}")
+
+
+@dataclass(frozen=True)
+class ValuedSeries:
+    """A run of numbers sharing one unit, provenance and source — e.g. 96 slot values of one quantity."""
+    values: tuple[float, ...]
+    unit: str
+    provenance: Provenance
+    source: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.provenance not in PROVENANCES:
+            raise ValueError(f"unknown provenance {self.provenance!r}; use one of {PROVENANCES}")
+
+
+def derive_provenance(input_tags: Iterable[str]) -> Provenance:
+    """The tag of a number the engine computes from inputs carrying `input_tags`. The only place
+    provenance is decided for an output; routes and builders never set an output tag by hand.
+
+    Precedence measured > benchmark > simulated > estimated, applied so that nothing is upgraded:
+      - measured  only if every input is measured
+      - benchmark only if every input is benchmark (a unit conversion of a published figure)
+      - simulated if any input came from the simulator or a simulated batch plan
+      - estimated otherwise: the engine's own estimate from assumptions and benchmarks
+    A raw config value passed through unchanged keeps its own tag and does not come through here.
+    """
+    tags = set(input_tags)
+    if not tags:
+        raise ValueError("an output needs at least one input to take its provenance from")
+    unknown = tags - set(PROVENANCES)
+    if unknown:
+        raise ValueError(f"unknown provenance {sorted(unknown)}; use one of {PROVENANCES}")
+    if tags == {"measured"}:
+        return "measured"
+    if tags == {"benchmark"}:
+        return "benchmark"
+    if "simulated" in tags:
+        return "simulated"
+    return "estimated"
 
 
 # ---------------------------------------------------------------- plant
@@ -94,8 +133,11 @@ class Plant:
     ambient_temp_c: float
     cp_steel_kj_per_kg_k: float
     cp_fabric_kj_per_kg_k: float
+    non_recipe_heat_gj_per_day: float    # flat boiler-only load outside the recipes (D30)
     fibre_mix: Mapping[str, float] = field(default_factory=dict)   # fibre -> share of daily fabric
     base_load_shape: tuple[float, ...] = ()                        # 24 hourly shares of the plant's own kWh
+    base_load_shape_provenance: str = "assumption"
+    machines_provenance: str = "assumption"                         # one tag for the whole fleet
     machines: tuple[Machine, ...] = ()
     # field name -> the tagged value as loaded from config (unit, provenance, source). For the API.
     # Describes the file: a copy made with dataclasses.replace keeps the original tags.
@@ -325,6 +367,7 @@ class DispatchInput:
     boiler_min_turndown_frac: float
     fuel_ef_t_per_gj: float
     grid_ef_t_per_mwh: float
+    non_recipe_kwh_th: tuple[float, ...] = ()  # flat boiler-only heat outside the recipes (D30); empty = none
 
     @property
     def n_slots(self) -> int:
@@ -339,6 +382,7 @@ class DispatchSlot:
     price_rs_per_kwh: float
     demand_eligible_kw_th: float
     demand_boiler_only_kw_th: float
+    demand_non_recipe_kw_th: float  # dryers, stenters: boiler-only, not in the recipes (D30)
     recovered_kw_th: float
     hp_kw_e: float
     hp_kw_th: float                 # = hp_to_process + hp_to_tank
@@ -347,8 +391,8 @@ class DispatchSlot:
     tank_to_process_kw_th: float
     tank_soc_kwh_th: float          # at the start of the slot
     boiler_eligible_kw_th: float    # boiler covering heat the heat pump could have served
-    boiler_only_kw_th: float
-    boiler_kw_th: float             # useful heat from the boiler = boiler_eligible + boiler_only
+    boiler_only_kw_th: float        # recipe heat above the preheat limit
+    boiler_kw_th: float             # useful heat from the boiler = boiler_eligible + boiler_only + non-recipe
     boiler_output_kw_th: float      # at the boiler, before distribution loss; compared with the rating
     plant_kva: float
 

@@ -1,0 +1,217 @@
+"""Route behaviour and edge cases: bad requests are 422 with a reason, nothing crashes, nothing writes."""
+import dataclasses
+import hashlib
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api import context
+from api.main import app
+from ushma import config
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="module")
+def client():
+    return TestClient(app)
+
+
+def detail(r) -> str:
+    return str(r.json()["detail"])
+
+
+# ---------------------------------------------------------------- basics
+def test_status(client):
+    assert client.get("/status").json() == {"status": "ok", "schema_version": 1}
+
+
+def test_openapi_lists_every_route(client):
+    paths = set(client.get("/openapi.json").json()["paths"])
+    assert paths == {"/status", "/scenarios", "/scenarios/{scenario_id}", "/planner/grid", "/overview",
+                     "/dispatch", "/dispatch/replan", "/plan", "/recipes"}
+    assert client.get("/docs").status_code == 200
+
+
+def test_scenario_list(client):
+    ids = [s["id"] for s in client.get("/scenarios").json()["scenarios"]]
+    assert ids == ["reference_day", "delay_3h", "kva_tight"]
+
+
+@pytest.mark.parametrize("path", ["/scenarios/nope", "/overview?scenario=nope", "/dispatch?scenario=nope",
+                                  "/recipes?scenario=nope"])
+def test_unknown_scenario_is_404(client, path):
+    r = client.get(path)
+    assert r.status_code == 404 and "nope" in detail(r)
+
+
+def test_kva_tight_shows_the_contract_demand_binding(client):
+    plan = client.get("/dispatch?scenario=kva_tight").json()["dispatch"]["plan"]
+    assert any("Contract demand (200 kVA) limits the heat pump" in b for b in plan["binding"])
+    assert plan["totals"]["peak_kva"]["value"] <= 200 + 1e-6
+
+
+# ---------------------------------------------------------------- re-plan
+def replan(client, *delays, **extra):
+    return client.post("/dispatch/replan", json={"delays": [{"batch_id": b, "delay_min": m} for b, m in delays], **extra})
+
+
+def test_replan_matches_demo_step_4(client):
+    r = replan(client, ("B01", 180), ("B02", 180), ("B03", 180))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["dispatch"]["plan"]["status"] == "optimal"
+    assert body["demand"]["totals"]["kg_fabric"]["value"] == 8000                 # invariant 3: throughput kept
+    assert len(body["disruption"]["diff"]["changed_slots"]) == 46
+    assert body["disruption"]["diff"]["cost_rs_per_day"]["value"] == pytest.approx(21.5, abs=0.5)
+
+
+@pytest.mark.parametrize("delays, message", [
+    ((("B99", 60),), "unknown batch ids"),
+    ((("B01", 240),), "overlap on machine 'H2'"),       # 04:00–07:52 runs into B06 at 07:45
+    ((("B01", 0),), "delay_min must be between 15 and 360"),
+    ((("B01", 375),), "delay_min must be between 15 and 360"),
+    ((("B01", 20),), "multiple of 15"),
+    ((("B01", 60), ("B01", 60)), "only once"),
+])
+def test_bad_replan_is_422_with_the_reason(client, delays, message):
+    r = replan(client, *delays)
+    assert r.status_code == 422 and message in detail(r)
+
+
+def test_replan_request_shape_is_enforced(client):
+    assert client.post("/dispatch/replan", json={"delays": []}).status_code == 422
+    assert client.post("/dispatch/replan", json={"delays": [{"batch_id": "B01"}]}).status_code == 422
+    assert replan(client, ("B01", 60), surprise=1).status_code == 422                # extra="forbid"
+    r = replan(client, ("B01", 60), scenario="ghost")
+    assert r.status_code == 422 and "unknown scenario" in detail(r)
+
+
+def test_delay_past_midnight_is_accepted_with_a_warning(client):
+    """D27: a delay that pushes a batch past 24:00 wraps into the same cyclic day and plans."""
+    r = replan(client, ("B14", 180))                               # 19:15 + 3 h → finishes after midnight
+    assert r.status_code == 200
+    body = r.json()
+    assert any(b["id"] == "B14" and b["wraps_midnight"] for b in body["batches"])
+    assert any("B14 runs past 24:00" in w for w in body["demand"]["warnings"])
+    assert body["dispatch"]["plan"]["status"] == "optimal"
+
+
+# ---------------------------------------------------------------- infeasible plans are answers, not errors
+@pytest.fixture
+def tiny_contract_client():
+    plant = dataclasses.replace(config.load_plant(), contract_kva=10.0)
+    ctx = context.load_context(plant)
+    app.dependency_overrides[context.get_context] = lambda: ctx
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_infeasible_plan_is_200_with_the_reason(tiny_contract_client):
+    r = tiny_contract_client.get("/dispatch")
+    assert r.status_code == 200
+    d = r.json()["dispatch"]
+    assert d["plan"]["status"] == "infeasible" and "Contract demand" in d["plan"]["message"]
+    assert d["plan"]["totals"] is None and d["plan"]["slots"] is None
+    assert d["comparison"] == {"vs_no_heat_pump": None, "vs_run_on_demand": None}
+    assert d["baselines"]["no_heat_pump"]["status"] == "optimal"             # nothing to schedule, so it runs
+
+
+def test_infeasible_replan_is_200_too(tiny_contract_client):
+    r = replan(tiny_contract_client, ("B01", 60))
+    assert r.status_code == 200
+    assert r.json()["dispatch"]["plan"]["status"] == "infeasible" and r.json()["disruption"]["diff"] is None
+    assert tiny_contract_client.get("/overview").status_code == 200
+
+
+# ---------------------------------------------------------------- planner
+def plan(client, **body):
+    base = {"coal_rs_per_kg": 9, "run_window": "solar", "payback_target_years": 4}
+    return client.post("/plan", json={**base, **body})
+
+
+@pytest.mark.parametrize("body, message", [
+    ({"coal_rs_per_kg": 0}, "coal_rs_per_kg must be between"),
+    ({"coal_rs_per_kg": 12.5}, "coal_rs_per_kg must be between"),
+    ({"payback_target_years": 1}, "payback_target_years must be between"),
+    ({"quote_rs": 0}, "quote_rs must be between"),
+    ({"quote_rs": -5}, "quote_rs must be between"),
+    ({"month": 13}, "month must be 1-12"),
+    ({"run_window": "midnight"}, "run_window must be one of"),
+])
+def test_bad_plan_request_is_422_with_the_reason(client, body, message):
+    r = plan(client, **body)
+    assert r.status_code == 422 and message in detail(r)
+
+
+def test_plan_request_shape_is_enforced(client):
+    assert client.post("/plan", json={"coal_rs_per_kg": 9}).status_code == 422
+    assert plan(client, coal_rs_per_kg="cheap").status_code == 422
+    assert plan(client, colour="red").status_code == 422
+
+
+def test_plan_matches_the_golden_breakeven(client):
+    d = plan(client).json()["decision"]
+    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)      # SPEC §9
+    assert d["quote_rs"] is None and d["payback_years"] is None
+
+
+def test_payback_with_a_quote(client):
+    d = plan(client, quote_rs=3_000_000).json()["decision"]
+    assert d["payback_years"]["value"] == pytest.approx(3_000_000 / d["net_rs_per_year"]["value"])
+    assert d["payback_note"] is None
+
+
+def test_payback_is_null_when_the_net_saving_is_not_positive(client):
+    for body in ({"run_window": "peak"}, {"coal_rs_per_kg": 7}):
+        d = plan(client, quote_rs=3_000_000, **body).json()["decision"]
+        assert d["net_rs_per_year"]["value"] <= 0
+        assert d["payback_years"] is None and "Never pays back" in d["payback_note"]
+
+
+def test_seasonal_month_changes_rupees(client):
+    winter = plan(client, month=11).json()
+    assert winter["planner"]["season"] == "oct_mar"
+    assert winter["decision"]["net_rs_per_year"]["value"] > plan(client).json()["decision"]["net_rs_per_year"]["value"]
+
+
+# ---------------------------------------------------------------- CORS and side effects
+def test_cors_allows_only_the_local_web_app(client):
+    pre = lambda origin: client.options("/plan", headers={"Origin": origin, "Access-Control-Request-Method": "POST",
+                                                          "Access-Control-Request-Headers": "content-type"})
+    ok = pre("http://localhost:3000")
+    assert ok.status_code == 200 and ok.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert pre("http://127.0.0.1:3000").headers["access-control-allow-origin"] == "http://127.0.0.1:3000"
+    for origin in ("https://evil.example", "http://localhost:3001", "null"):
+        assert "access-control-allow-origin" not in pre(origin).headers
+        assert "access-control-allow-origin" not in client.get("/status", headers={"Origin": origin}).headers
+
+
+def test_cors_refuses_other_methods(client):
+    r = client.options("/plan", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "DELETE"})
+    assert r.status_code == 400
+
+
+def _tree_hash() -> str:
+    h = hashlib.sha256()
+    for folder in ("config", "data"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if path.is_file():
+                h.update(str(path.relative_to(ROOT)).encode())
+                h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+def test_no_endpoint_writes_to_disk(client):
+    """Invariant 9 and D22: the API reads config and computes; it never writes a file."""
+    before = _tree_hash()
+    for path in ("/status", "/scenarios", "/overview", "/dispatch", "/recipes", "/planner/grid",
+                 "/scenarios/reference_day", "/scenarios/delay_3h", "/scenarios/kva_tight"):
+        assert client.get(path).status_code == 200
+    assert replan(client, ("B01", 180)).status_code == 200
+    assert replan(client, ("B01", 240)).status_code == 422
+    assert plan(client, quote_rs=3_000_000).status_code == 200
+    assert _tree_hash() == before

@@ -46,6 +46,8 @@ def test_compiled_heat_sits_inside_the_published_range(plant, plan, ref_day):
     assert 10 <= fuel_mj_per_kg <= 23
     assert fuel_mj_per_kg < plant.fuel_mj_per_kg_fabric
     assert useful_gj < plan.useful_gj_per_day
+    # D30: the non-recipe load was fixed from this day, so bath + non-recipe ≈ the planner's useful heat
+    assert useful_gj + plant.non_recipe_heat_gj_per_day == pytest.approx(plan.useful_gj_per_day, abs=0.1)
 
 
 def test_reference_day_pins(ref_day):

@@ -1,0 +1,262 @@
+"""Engine results → tagged JSON (invariant 5, D31). Uses the reference payload built once per session."""
+import math
+from pathlib import Path
+
+import pytest
+import yaml
+
+from ushma import config, payloads
+from ushma.types import Valued
+
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+
+
+@pytest.fixture(scope="module")
+def built(plant, tariff, recipe_book, ref_plan):
+    spec = config.load_scenario_config()
+    tag = config.recipes_provenance()
+    out = {sid: payloads.scenario_payload(sid, s, plant, tariff, recipe_book, tag, ref_plan)
+           for sid, s in spec["scenarios"].items()}
+    out["planner_grid"] = payloads.planner_grid_payload(spec["planner_grid"], plant, tariff, tag)
+    return out
+
+
+@pytest.fixture(scope="module")
+def ref(built):
+    return built["reference_day"]
+
+
+def walk_tagged(obj, path="$"):
+    """Yield (path, tagged dict) for every Valued / ValuedSeries in a payload."""
+    if isinstance(obj, dict):
+        if {"unit", "provenance", "source"} <= set(obj) and ("value" in obj or "values" in obj):
+            yield path, obj
+            return
+        for k, v in obj.items():
+            yield from walk_tagged(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from walk_tagged(v, f"{path}[{i}]")
+
+
+# ---------------------------------------------------------------- numbers
+def test_num_rounds_and_cleans():
+    assert payloads.num(1 / 3) == 0.333333333
+    assert payloads.num(18916595.012897678) == 18916595.0
+    assert payloads.num(-0.0) == 0.0 and math.copysign(1, payloads.num(-1e-30)) == -1   # tiny stays tiny
+    assert payloads.num(-0.0000000000) == 0 and str(payloads.num(-0.0)) == "0.0"
+    for bad in (float("nan"), float("inf"), -float("inf")):
+        with pytest.raises(ValueError, match="non-finite"):
+            payloads.num(bad)
+
+
+def test_every_number_is_tagged(built):
+    for name, payload in built.items():
+        assert payloads.untagged_numbers(payload) == [], name
+
+
+def test_untagged_checker_catches_bare_numbers():
+    tagged = {"value": 1.0, "unit": "x", "provenance": "estimated", "source": "s"}
+    assert payloads.untagged_numbers({"a": tagged, "slot": 4, "start_min": 30.5, "changed_slots": [1, 2]}) == []
+    assert payloads.untagged_numbers({"a": 1.5, "b": [tagged, 2], "c": {"value": 1}, "ok": True}) == \
+        ["$.a", "$.b[1]", "$.c.value"]
+    assert payloads.untagged_numbers({"changed_slots": [1.5]}) == ["$.changed_slots[0]"]
+
+
+# ---------------------------------------------------------------- which tag lands where
+def test_day_based_outputs_are_simulated(ref):
+    d = ref["dispatch"]
+    assert d["plan"]["totals"]["cost_rs_per_day"]["provenance"] == "simulated"
+    assert d["plan"]["slots"]["hp_kw_th"]["provenance"] == "simulated"
+    assert all(p["totals"]["fuel_gj_per_day"]["provenance"] == "simulated" for p in d["baselines"].values())
+    assert d["comparison"]["vs_run_on_demand"]["saving_rs_per_day"]["provenance"] == "simulated"
+    assert ref["demand"]["eligible_kw_th"]["provenance"] == "simulated"
+    assert ref["batches"][0]["kg_fabric"]["provenance"] == "simulated"
+    assert ref["batches"][0]["heat_kwh_th"]["provenance"] == "simulated"
+
+
+def test_planner_and_prices_are_estimated(ref):
+    p = ref["planner"]
+    tagged = dict(walk_tagged({k: v for k, v in p.items() if k != "payback_target_years"}))
+    run_hours = tagged.pop("$.sizing.hp_run_h")
+    assert run_hours["provenance"] == "benchmark"              # from the published tariff windows alone
+    assert tagged and {t["provenance"] for t in tagged.values()} == {"estimated"}
+    assert ref["dispatch"]["plan"]["slots"]["price_rs_per_kwh"]["provenance"] == "estimated"
+    assert ref["tariff"]["windows"][0]["price_rs_per_kwh"]["provenance"] == "estimated"
+    assert ref["dispatch"]["plan"]["slots"]["demand_non_recipe_kw_th"]["provenance"] == "estimated"
+
+
+def test_raw_config_keeps_its_own_tag(plant, ref):
+    by_field = {i["field"]: i for i in ref["plant"]["inputs"]}
+    assert set(by_field) == set(plant.inputs)
+    for field, v in plant.inputs.items():
+        out = by_field[field]["value"]
+        assert (out["provenance"], out["source"], out["unit"]) == (v.provenance, v.source, v.unit)
+    assert by_field["grid_ef_t_per_mwh"]["value"]["provenance"] == "benchmark"
+    assert ref["planner"]["payback_target_years"]["provenance"] == "assumption"
+    step = ref["batches"][0]["steps"][0]
+    assert step["target_temp_c"]["provenance"] == config.recipes_provenance()
+
+
+def test_overrides_carry_their_own_tag(built):
+    k = {i["field"]: i for i in built["kva_tight"]["plant"]["inputs"]}["contract_kva"]
+    assert k["key"] == "scenarios.kva_tight.overrides.contract_kva"
+    assert k["value"]["value"] == 200 and k["value"]["provenance"] == "assumption"
+    src = built["kva_tight"]["dispatch"]["plan"]["totals"]["cost_rs_per_day"]["source"]
+    assert "scenarios.kva_tight.overrides.contract_kva" in src and "plant.electricity.contract_kva" not in src
+
+
+def _resolves(key: str, recipe_book, ref_plan) -> bool:
+    """True if a source key names something that exists in config/."""
+    if key.startswith("plant."):
+        node = yaml.safe_load((CONFIG / "plant_reference.yaml").read_text(encoding="utf-8"))
+        parts = key.split(".")[1:]
+    elif key.startswith("scenarios."):
+        node = yaml.safe_load((CONFIG / "scenarios.yaml").read_text(encoding="utf-8"))
+        parts = key.split(".")[1:]
+        if parts[0] in node["scenarios"]:
+            node = node["scenarios"]
+    elif key.startswith("tariffs/"):
+        return (CONFIG / f"{key}.yaml").exists()
+    elif key == "recipes":
+        return (CONFIG / "recipes.yaml").exists()
+    elif key.startswith("recipes."):
+        _, rid, step, field = key.split(".")
+        return rid in recipe_book and any(s.name == step for s in recipe_book[rid].steps) and field.endswith("_c")
+    elif key == ref_plan.id:
+        return (CONFIG / f"{key}.yaml").exists()
+    else:
+        return False
+    for part in parts:
+        if not isinstance(node, dict) or part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+def test_benchmark_inputs_cite_a_source(ref):
+    """A benchmark chip shows its source on hover (UI_BRIEF §4), so every benchmark input needs one."""
+    for i in ref["plant"]["inputs"]:
+        if i["value"]["provenance"] == "benchmark":
+            assert i["value"]["source"], i["field"]
+
+
+def test_every_source_names_real_config_keys(built, recipe_book, ref_plan):
+    """D31: each derived number says which config keys it depends on, and those keys exist.
+    Raw config values carry their citation instead (possibly none), and are not checked here."""
+    raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
+    raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
+    raw |= {id(p["planner"]["payback_target_years"]) for p in built.values() if "planner" in p}
+    checked = set()
+    for name, payload in built.items():
+        for path, t in walk_tagged(payload):
+            if id(t) in raw or t["source"] and t["source"].startswith("recipes."):
+                continue
+            assert t["source"], f"{name}{path} has no source"
+            for k in t["source"].split(", "):
+                if k not in checked:
+                    assert _resolves(k, recipe_book, ref_plan), f"{name}{path}: {k!r} is not a config key"
+                    checked.add(k)
+    assert "plant.emission_factors.coal_indian_t_per_gj" in checked
+    assert "batch_plan_reference" in checked and "tariffs/msedcl_ht1" in checked
+
+
+def test_tagger_refuses_unknown_inputs(plant, tariff):
+    t = payloads.Tagger(plant, tariff, recipes_provenance="assumption")
+    with pytest.raises(KeyError, match="unknown inputs"):
+        t.derived(1.0, "x", ("no_such_input",))
+    with pytest.raises(KeyError, match="unknown inputs"):           # no batch plan given → day outputs refused
+        t.derived(1.0, "x", payloads.BATCH)
+    with pytest.raises(KeyError, match="cannot override"):
+        payloads.Tagger(plant, tariff, recipes_provenance="assumption",
+                        overrides={"ghost": (Valued(1.0, "x", "assumption"), "k")})
+
+
+# ---------------------------------------------------------------- content
+def test_reference_numbers_flow_through(ref, plan):
+    totals = ref["dispatch"]["plan"]["totals"]
+    assert totals["cost_rs_per_day"]["value"] == pytest.approx(40334, abs=1)
+    assert ref["dispatch"]["baselines"]["no_heat_pump"]["totals"]["cost_rs_per_day"]["value"] == pytest.approx(43994, abs=1)
+    flip = {c["id"]: c["rs_per_gj_useful"]["value"] for c in ref["planner"]["clock_flip"]}
+    assert flip == pytest.approx({"coal_today": 865, "coal_after_fixes": 737, "heat_pump_normal": 726,
+                                  "heat_pump_solar": 581, "heat_pump_peak": 872}, abs=1)       # SPEC §9
+    assert ref["planner"]["breakeven_capex_rs"]["solar"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)
+    assert ref["planner"]["fuel_gj_per_day"]["s3"]["value"] == pytest.approx(plan.fuel_s3_gj_per_day)
+
+
+def test_comparison_keeps_three_separate_figures(ref):
+    """Invariant 2: rupees saved, fuel saved, electricity added. Never 'energy saved'."""
+    c = ref["dispatch"]["comparison"]["vs_run_on_demand"]
+    assert set(c) == {"saving_rs_per_day", "fuel_saved_gj_per_day", "electricity_added_kwh_per_day"}
+    assert c["saving_rs_per_day"]["value"] > 0 and c["electricity_added_kwh_per_day"]["value"] > 0
+    assert c["saving_rs_per_day"]["value"] == pytest.approx(2853, abs=1)
+
+
+def test_heat_pump_heat_by_window(ref):
+    w = {k: v["value"] for k, v in ref["dispatch"]["hp_heat_gj_by_window"].items()}
+    assert w["peak"] == 0 and w["solar"] == pytest.approx(18.6, abs=0.1)
+    assert sum(w.values()) == pytest.approx(ref["dispatch"]["plan"]["totals"]["hp_heat_gj_per_day"]["value"], rel=1e-6)
+
+
+def test_overview_ranks_actions_by_net_rupees(ref):
+    actions = ref["overview"]["actions"]
+    assert [a["rank"] for a in actions] == [1, 2, 3]
+    values = [a["net_rs_per_year"]["value"] for a in actions]
+    assert values == sorted(values, reverse=True)
+    assert [a["id"] for a in actions] == ["boiler_fixes", "effluent_recovery", "heat_pump_and_tank"]
+
+
+def test_series_have_one_value_per_slot(ref):
+    for name, s in ref["dispatch"]["plan"]["slots"].items():
+        assert len(s["values"]) == 96, name
+    assert len(ref["demand"]["eligible_kw_th"]["values"]) == 96 and ref["demand"]["slot_minutes"] == 15
+
+
+def test_scenarios_differ_where_they_should(built, ref):
+    assert built["delay_3h"]["disruption"]["delays"] == [{"batch_ids": ["B01", "B02", "B03"], "delay_min": 180}]
+    assert len(built["delay_3h"]["disruption"]["diff"]["changed_slots"]) > 0
+    assert ref["disruption"] is None
+    assert any("Contract demand (200 kVA) limits the heat pump" in b
+               for b in built["kva_tight"]["dispatch"]["plan"]["binding"])
+    assert built["kva_tight"]["dispatch"]["plan"]["totals"]["peak_kva"]["value"] <= 200 + 1e-6
+
+
+def test_planner_grid_covers_the_sliders(built, ref):
+    g = built["planner_grid"]
+    assert len(g["points"]) == 11 * 5 and g["windows"] == ["normal", "solar", "peak", "pv"]
+    at_ref = [p for p in g["points"] if p["coal_rs_per_kg"]["value"] == 9 and p["payback_target_years"]["value"] == 4]
+    assert len(at_ref) == 1
+    assert at_ref[0]["breakeven_capex_rs"]["solar"]["value"] == pytest.approx(
+        ref["planner"]["breakeven_capex_rs"]["solar"]["value"])
+    cheapest = [p for p in g["points"] if p["coal_rs_per_kg"]["value"] == 7]
+    assert all(p["breakeven_capex_rs"]["solar"]["value"] < 0 for p in cheapest)      # "not yet" at ₹7 coal
+
+
+# ---------------------------------------------------------------- request payloads
+def test_plan_request_payback(plant, tariff):
+    out = payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
+                                        run_window="solar", quote_rs=3_000_000)
+    d = out["decision"]
+    assert d["payback_years"]["value"] == pytest.approx(3_000_000 / d["net_rs_per_year"]["value"])
+    assert d["quote_rs"]["provenance"] == "assumption" and "request.quote_rs" in d["payback_years"]["source"]
+    assert d["payback_note"] is None
+
+
+def test_plan_request_never_pays_back(plant, tariff):
+    d = payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
+                                      run_window="peak", quote_rs=3_000_000)["decision"]
+    assert d["net_rs_per_year"]["value"] < 0
+    assert d["payback_years"] is None and "Never pays back" in d["payback_note"]
+
+
+def test_plan_request_without_quote_and_pv(plant, tariff):
+    d = payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
+                                      run_window="pv")["decision"]
+    assert d["quote_rs"] is None and d["payback_years"] is None and d["payback_note"] is None
+    assert d["breakeven_capex_rs"]["value"] / 1e7 == pytest.approx(1.01, abs=0.02)           # SPEC §9 PV case
+
+
+def test_plan_request_rejects_unknown_window(plant, tariff):
+    with pytest.raises(ValueError, match="run_window must be one of"):
+        payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9, payback_target_years=4,
+                                      run_window="midnight")

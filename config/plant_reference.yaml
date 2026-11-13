@@ -41,6 +41,10 @@ boiler:
 heat_demand:
   # share of useful heat deliverable at <=90 C incl. preheat; top-down planner input (D18)
   low_temp_share: {value: 0.50, provenance: assumption}
+  # steam for users the recipes do not describe (dryers, stenters, other non-bath users), as a flat
+  # boiler-only load in the dispatcher. Fixed once from the reference day: 66.3 GJ/day planner useful heat
+  # minus 52.3 GJ/day compiled bath heat. Not distribution losses: eta_distribution already covers those (D30).
+  non_recipe_heat_gj_per_day: {value: 14.0, provenance: assumption, source: "planner useful heat minus compiled bath heat, reference day (D30)"}
 
 stage2_recovery:
   share_of_low_temp_demand: {value: 0.20, provenance: assumption, source: "~1/6 of pinch-theoretical (DECISIONS D12)"}
@@ -96,6 +100,7 @@ machine_types:
     ua_kw_per_k: {value: 0.40, provenance: assumption}
     recipe_ids: [cotton_reactive_medium, cotton_reactive_light]
 
+machines_provenance: assumption     # tag for the fleet below (sizes, liquor ratios, steel mass, ramp limits)
 machines:                            # representative jet / soft-flow fleet — assumption
   - {id: J1, type: soft_flow, capacity_kg: 1000, liquor_ratio: 8, mass_kg: 4000, max_ramp_c_per_min: 3.0}
   - {id: J2, type: soft_flow, capacity_kg: 1000, liquor_ratio: 8, mass_kg: 4000, max_ramp_c_per_min: 3.0}

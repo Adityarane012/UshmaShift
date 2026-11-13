@@ -20,7 +20,8 @@ def test_dispatch_command_reference_day(capsys):
     rows = {line.split()[0]: line for line in out.splitlines() if line.split() and line.split()[0] in
             ("dispatch", "no_heat_pump", "run_on_demand")}
     assert set(rows) == {"dispatch", "no_heat_pump", "run_on_demand"}
-    assert "30,013" in rows["dispatch"] and "33,674" in rows["no_heat_pump"] and "32,867" in rows["run_on_demand"]
+    assert "40,334" in rows["dispatch"] and "43,994" in rows["no_heat_pump"] and "43,187" in rows["run_on_demand"]
+    assert "+3,660 Rs/day saved" in out and "+2,853 Rs/day saved" in out
     assert "peak 0.0 GJ" in out                                 # never in the evening peak (D26)
     assert "Heat pump at full capacity (645 kW_th) in 59 slots" in out
     assert "saved" in out and "kWh saved" not in out            # invariant 2: rupees, never kWh from shifting
@@ -53,3 +54,35 @@ def test_bad_arguments_exit_cleanly(capsys):
     with pytest.raises(SystemExit) as e:
         scenarios.main(["dispatch", "--by", "soon"])
     assert e.value.code == 2
+
+
+# ------------------------------------------------------------------ generated scenario files (PLAN phase 3)
+def test_build_is_deterministic():
+    first = {name: scenarios.dump_json(p) for name, p in scenarios.build_payloads().items()}
+    second = {name: scenarios.dump_json(p) for name, p in scenarios.build_payloads().items()}
+    assert first == second
+    assert set(first) == {"reference_day.json", "delay_3h.json", "kva_tight.json", "planner_grid.json"}
+
+
+def test_committed_files_are_fresh():
+    """data/scenarios/ must equal a fresh build. If this fails: python -m ushma.scenarios build, then commit."""
+    import json
+    for name, payload in scenarios.build_payloads().items():
+        path = scenarios.data_dir() / name
+        assert path.exists(), f"{name} is missing from data/scenarios/"
+        assert json.loads(path.read_text(encoding="utf-8")) == json.loads(scenarios.dump_json(payload)), \
+            f"{name} is stale; run python -m ushma.scenarios build"
+
+
+def test_build_command_writes_lf_utf8(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("USHMA_DATA_DIR", str(tmp_path))
+    code, out = run(capsys, "build")
+    assert code == 0 and "reference_day.json" in out
+    raw = (tmp_path / "reference_day.json").read_bytes()
+    assert b"\r\n" not in raw and raw.endswith(b"\n")
+    assert "₹/day".encode("utf-8") in raw                       # symbols kept, not escaped
+
+
+def test_dump_json_refuses_nan():
+    with pytest.raises(ValueError):
+        scenarios.dump_json({"x": float("nan")})

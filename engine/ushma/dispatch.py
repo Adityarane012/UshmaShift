@@ -60,6 +60,8 @@ def build_input(plant: Plant, tariff: Tariff, day: CompiledDay, recovered_gj_per
 
     The boiler is priced at its efficiency after Stage 1 fixes, as the planner's Stage 3 does:
         boiler_rs_per_kwh_th = coal_rs_per_gj_useful(η_boiler × η_distribution) / 277.78
+    Heat outside the recipes (dryers, stenters) is added as a flat boiler-only load (D30):
+        non_recipe_kwh_th per slot = non_recipe_heat_gj_per_day × 277.78 / n_slots
     """
     n = len(day.slots)
     eligible = tuple(s.eligible_kwh_th for s in day.slots)
@@ -84,11 +86,21 @@ def build_input(plant: Plant, tariff: Tariff, day: CompiledDay, recovered_gj_per
         boiler_min_turndown_frac=plant.boiler_min_turndown_frac,
         fuel_ef_t_per_gj=plant.fuel_ef_t_per_gj,
         grid_ef_t_per_mwh=plant.grid_ef_t_per_mwh,
+        non_recipe_kwh_th=(plant.non_recipe_heat_gj_per_day * KWH_PER_GJ / n,) * n,
     )
+
+
+def _non_recipe(inp: DispatchInput) -> tuple[float, ...]:
+    """Non-recipe boiler heat per slot; an empty tuple means none."""
+    return inp.non_recipe_kwh_th or (0.0,) * inp.n_slots
 
 
 def _validate(inp: DispatchInput) -> None:
     n = inp.n_slots
+    if inp.non_recipe_kwh_th and len(inp.non_recipe_kwh_th) != n:
+        raise ValueError(f"DispatchInput.non_recipe_kwh_th has {len(inp.non_recipe_kwh_th)} slots, expected {n}")
+    if inp.non_recipe_kwh_th and min(inp.non_recipe_kwh_th) < 0:
+        raise ValueError("DispatchInput.non_recipe_kwh_th has a negative value")
     for name in ("boiler_only_kwh_th", "recovered_kwh_th", "price_rs_per_kwh", "base_kva"):
         if len(getattr(inp, name)) != n:
             raise ValueError(f"DispatchInput.{name} has {len(getattr(inp, name))} slots, expected {n}")
@@ -165,6 +177,7 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
     # The solver's numbers carry rounding of about 1e-6. Rebuild each slot so the heat balance holds
     # exactly: never more heat into the process than it asked for, the boiler taking any remainder.
     q, ch, dis = list(q), list(ch), list(dis)
+    other = _non_recipe(inp)
     slots: list[DispatchSlot] = []
     for t in range(n):
         ch[t] = min(ch[t], q[t])
@@ -172,11 +185,12 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
         q[t] = direct + ch[t]
         dis[t] = min(dis[t], net[t] - direct)
         boiler_eligible = max(net[t] - direct - dis[t], 0.0)
-        boiler_useful = boiler_eligible + inp.boiler_only_kwh_th[t]
+        boiler_useful = boiler_eligible + inp.boiler_only_kwh_th[t] + other[t]
         slots.append(DispatchSlot(
             slot=t, price_rs_per_kwh=inp.price_rs_per_kwh[t],
             demand_eligible_kw_th=inp.eligible_kwh_th[t] / h,
             demand_boiler_only_kw_th=inp.boiler_only_kwh_th[t] / h,
+            demand_non_recipe_kw_th=other[t] / h,
             recovered_kw_th=inp.recovered_kwh_th[t] / h,
             hp_kw_e=q[t] / inp.cop / h, hp_kw_th=q[t] / h,
             hp_to_process_kw_th=direct / h, hp_to_tank_kw_th=ch[t] / h,

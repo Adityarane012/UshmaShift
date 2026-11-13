@@ -57,7 +57,8 @@ def assert_physical(inp, p):
     t = p.totals
     assert t.cost_rs == pytest.approx(t.fuel_cost_rs + t.electricity_cost_rs)
     # heat made = heat used + tank loss. Storage never creates or saves energy (invariant 2).
-    served = sum(inp.eligible_kwh_th) - sum(inp.recovered_kwh_th) + sum(inp.boiler_only_kwh_th)
+    served = (sum(inp.eligible_kwh_th) - sum(inp.recovered_kwh_th) + sum(inp.boiler_only_kwh_th)
+              + sum(inp.non_recipe_kwh_th))
     assert t.hp_heat_kwh_th + t.boiler_heat_kwh_th == pytest.approx(served + t.tank_loss_kwh_th, abs=1e-3)
 
 
@@ -267,7 +268,7 @@ def test_demand_above_boiler_rating_is_a_warning_not_a_failure():
 
 def test_zero_demand_day(inp):
     idle = dataclasses.replace(inp, eligible_kwh_th=(0.0,) * 96, boiler_only_kwh_th=(0.0,) * 96,
-                               recovered_kwh_th=(0.0,) * 96)
+                               recovered_kwh_th=(0.0,) * 96, non_recipe_kwh_th=(0.0,) * 96)
     for strategy in STRATEGIES:
         p = strategy(idle)
         assert p.status == "optimal" and p.totals.cost_rs == pytest.approx(0, abs=1e-6)
@@ -298,6 +299,44 @@ def test_tie_breakers_do_not_move_the_cost(inp, solved, monkeypatch):
     monkeypatch.setattr(dispatch, "_EPS_TANK", 0.0)
     monkeypatch.setattr(dispatch, "_EPS_SMOOTH", 0.0)
     assert dispatch.solve(inp).totals.cost_rs == pytest.approx(solved.totals.cost_rs, rel=1e-4)
+
+
+# ------------------------------------------------------------------ heat outside the recipes (D30)
+def test_non_recipe_heat_is_a_flat_boiler_load(plant, inp, solved):
+    per_slot = plant.non_recipe_heat_gj_per_day * KWH_PER_GJ / 96
+    assert inp.non_recipe_kwh_th == (pytest.approx(per_slot),) * 96
+    assert all(s.demand_non_recipe_kw_th == pytest.approx(per_slot * 4) for s in solved.slots)
+    assert all(s.boiler_kw_th >= s.demand_non_recipe_kw_th - 1e-6 for s in solved.slots)
+
+
+def test_non_recipe_heat_changes_no_decision(inp, solved):
+    """A flat boiler-only load adds the same rupees to every strategy and moves no heat-pump slot."""
+    bare = dataclasses.replace(inp, non_recipe_kwh_th=())
+    without = dispatch.solve(bare)
+    assert [s.hp_to_tank_kw_th for s in without.slots] == pytest.approx([s.hp_to_tank_kw_th for s in solved.slots], abs=1e-3)
+    assert [s.hp_kw_th for s in without.slots] == pytest.approx([s.hp_kw_th for s in solved.slots], abs=1e-3)
+    extra = sum(inp.non_recipe_kwh_th) * inp.boiler_rs_per_kwh_th
+    for strategy in STRATEGIES:
+        assert strategy(inp).totals.cost_rs - strategy(bare).totals.cost_rs == pytest.approx(extra, rel=1e-6)
+
+
+def test_no_heat_pump_fuel_matches_the_planner_by_construction(inp, plan):
+    """D30: bath heat + non-recipe heat − recovery, at after-fixes efficiency = the planner's Stage 1–2 fuel.
+    This agreement is built in by how non_recipe_heat was fixed; it is not independent evidence."""
+    assert dispatch.baseline_no_heat_pump(inp).totals.fuel_gj == pytest.approx(plan.fuel_s12_gj_per_day, abs=0.1)
+
+
+def test_bath_heat_never_exceeds_the_planners_useful_heat(plant, plan, recipe_book):
+    for seed in range(200):
+        day = recipes.compile_day(simulate.generate_batch_plan(plant, recipe_book, seed).batches, plant, recipe_book)
+        assert day.total_kwh_th / KWH_PER_GJ <= plan.useful_gj_per_day
+
+
+def test_negative_non_recipe_heat_is_refused(inp):
+    with pytest.raises(ValueError, match="non_recipe_kwh_th has a negative"):
+        dispatch.solve(dataclasses.replace(inp, non_recipe_kwh_th=(-1.0,) + (0.0,) * 95))
+    with pytest.raises(ValueError, match="non_recipe_kwh_th has 3 slots"):
+        dispatch.solve(dataclasses.replace(inp, non_recipe_kwh_th=(1.0, 1.0, 1.0)))
 
 
 # ------------------------------------------------------------------ inputs

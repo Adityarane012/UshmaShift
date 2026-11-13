@@ -1,0 +1,600 @@
+"""Engine results → JSON-ready dicts in which every number is tagged (invariant 5, D31).
+
+One builder for both outputs: `python -m ushma.scenarios build` writes these dicts to
+data/scenarios/*.json, and the API returns the same dicts live. So the offline demo and the
+live API cannot drift apart.
+
+Pure: no file, network or clock access. Callers load config and pass the objects in.
+
+Tags are never set by hand. A raw config value keeps its own tag and citation; every number
+the engine derives gets `types.derive_provenance` over the tags of the inputs it depends on,
+and its `source` lists those inputs' config keys.
+"""
+from __future__ import annotations
+
+import dataclasses
+import math
+from typing import Any, Iterable, Mapping, Sequence
+
+from ushma import boiler, config as config_keys, dispatch, heatpump, planner, recipes as recipes_mod
+from ushma import simulate, tariff as tariff_mod
+from ushma.types import (BatchPlan, CompiledDay, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Tariff,
+                         Valued, ValuedSeries, derive_provenance)
+from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY
+
+SCHEMA_VERSION = 1
+
+STRUCTURAL_KEYS = frozenset({
+    "schema_version", "slot", "seq", "slot_minutes", "rank", "changed_slots",
+})
+"""Keys whose numbers are positions or counts, not quantities, and may stay bare.
+Keys ending in `_min` (minutes after midnight, durations in a timeline) are structural too."""
+
+
+def is_structural(key: str) -> bool:
+    return key in STRUCTURAL_KEYS or key.endswith("_min")
+
+
+# ---------------------------------------------------------------- numbers
+def num(x: float) -> float:
+    """A float as stored in JSON: 9 significant digits, no negative zero, never NaN or infinite."""
+    x = float(x)
+    if not math.isfinite(x):
+        raise ValueError(f"cannot publish a non-finite number: {x}")
+    r = float(f"{x:.9g}")
+    return 0.0 if r == 0 else r
+
+
+def _valued_dict(v: Valued) -> dict[str, Any]:
+    return {"value": num(v.value), "unit": v.unit, "provenance": v.provenance, "source": v.source}
+
+
+# ---------------------------------------------------------------- dependency groups (plant field names + named inputs)
+COAL = ("coal_rs_per_kg", "coal_gcv_kcal_per_kg")
+ETA_TODAY = ("boiler_eff_base", "distribution_eff_base")
+ETA_FIXED = ("boiler_eff_after_fixes", "distribution_eff_after_fixes")
+PRICE = ("tariff", "pf")
+HP_ELEC = ("hp_cop", "tank_loss_per_day")
+EMISSIONS = ("fuel_ef_t_per_gj", "grid_ef_t_per_mwh")
+TOP_DOWN = ("fabric_t_per_day", "fuel_mj_per_kg_fabric") + ETA_TODAY
+RECOVERY = TOP_DOWN + ("low_temp_share", "recovery_share_of_low_temp")
+STAGES = RECOVERY + ETA_FIXED + ("hp_share_of_remaining_low",)
+RUPEES_YEAR = COAL + ("operating_days_per_year",)
+BATCH = ("batch_plan",)
+DAY_CORE = ("batch_plan", "recipes", "machines", "ambient_temp_c", "cp_steel_kj_per_kg_k",
+            "cp_fabric_kj_per_kg_k", "step_changeover_min", "max_preheat_temp_c", "hp_max_delivery_temp_c")
+PLANT_LOAD = ("plant_kwh_per_kg_fabric", "fabric_t_per_day", "base_load_shape", "pf")
+DISPATCH_CORE = (RECOVERY + PRICE + COAL + ETA_FIXED + PLANT_LOAD
+                 + ("hp_cop", "hp_kw_th_max", "tank_m3", "tank_delta_t_k", "tank_loss_per_day", "contract_kva",
+                    "non_recipe_heat_gj_per_day"))
+
+
+class Tagger:
+    """Knows the tag and config key of every input, and turns numbers into tagged dicts.
+
+    overrides: plant field → (Valued, key) for values that replace config in this run
+    (a scenario's what-if, a request's slider value). They are tagged as given.
+    """
+
+    def __init__(self, plant: Plant, tariff: Tariff, *, recipes_provenance: str, batch_plan: BatchPlan | None = None,
+                 overrides: Mapping[str, tuple[Valued, str]] | None = None):
+        self.plant = plant
+        self._raw: dict[str, Valued] = dict(plant.inputs)
+        self._tags: dict[str, str] = {f: v.provenance for f, v in plant.inputs.items()}
+        self._keys: dict[str, str] = {f: config_keys.config_key(f) for f in plant.inputs}
+        if "fuel_ef_t_per_gj" in self._keys:      # the factor actually used, for this plant's fuel
+            self._keys["fuel_ef_t_per_gj"] = f"plant.emission_factors.{plant.fuel_type}_t_per_gj"
+        self._tags["tariff"], self._keys["tariff"] = tariff.provenance, f"tariffs/{tariff.id}"
+        self._tags["recipes"], self._keys["recipes"] = recipes_provenance, "recipes"
+        self._tags["machines"], self._keys["machines"] = plant.machines_provenance, "plant.machines"
+        self._tags["base_load_shape"] = plant.base_load_shape_provenance
+        self._keys["base_load_shape"] = "plant.electricity.base_load_shape"
+        if batch_plan is not None:
+            self._tags["batch_plan"], self._keys["batch_plan"] = batch_plan.provenance, batch_plan.id
+        for field, (value, key) in (overrides or {}).items():
+            if field not in self._tags:
+                raise KeyError(f"cannot override unknown input {field!r}")
+            self._raw[field], self._tags[field], self._keys[field] = value, value.provenance, key
+        self.recipes_provenance = recipes_provenance
+        self.ua_keys = tuple(sorted(k for k in plant.inputs if k.startswith("ua_kw_per_k.")))
+
+    # day-based groups need the machine types actually in the plant
+    @property
+    def day(self) -> tuple[str, ...]:
+        return DAY_CORE + self.ua_keys
+
+    @property
+    def dispatch_deps(self) -> tuple[str, ...]:
+        return self.day + DISPATCH_CORE
+
+    def _resolve(self, deps: Iterable[str]) -> tuple[str, str]:
+        deps = tuple(dict.fromkeys(deps))
+        missing = [d for d in deps if d not in self._tags]
+        if missing:
+            raise KeyError(f"unknown inputs {missing}; tag them in config or pass them as overrides")
+        return derive_provenance(self._tags[d] for d in deps), ", ".join(sorted({self._keys[d] for d in deps}))
+
+    def raw(self, field: str) -> dict[str, Any]:
+        """A config value passed through unchanged: its own tag, its own citation."""
+        return _valued_dict(self._raw[field])
+
+    def key_of(self, field: str) -> str:
+        return self._keys[field]
+
+    def recipe(self, value: float, unit: str, path: str) -> dict[str, Any]:
+        """A number read straight from config/recipes.yaml."""
+        return _valued_dict(Valued(value, unit, self.recipes_provenance, f"recipes.{path}"))
+
+    def derived(self, value: float, unit: str, deps: Iterable[str]) -> dict[str, Any]:
+        provenance, source = self._resolve(deps)
+        return {"value": num(value), "unit": unit, "provenance": provenance, "source": source}
+
+    def series(self, values: Iterable[float], unit: str, deps: Iterable[str]) -> dict[str, Any]:
+        provenance, source = self._resolve(deps)
+        v = ValuedSeries(tuple(num(x) for x in values), unit, provenance, source)
+        return {"values": list(v.values), "unit": v.unit, "provenance": v.provenance, "source": v.source}
+
+
+# ---------------------------------------------------------------- sections
+def plant_section(t: Tagger) -> dict[str, Any]:
+    """The assumption register: every tagged plant input with its config key."""
+    p = t.plant
+    return {"id": p.id, "name": p.name, "cluster": p.cluster,
+            "inputs": [{"field": f, "key": t.key_of(f), "value": t.raw(f)} for f in sorted(p.inputs)]}
+
+
+def _window_names(tariff: Tariff) -> list[str]:
+    return list(dict.fromkeys(w.name for w in tariff.windows))
+
+
+def tariff_section(t: Tagger, tariff: Tariff, season: str) -> dict[str, Any]:
+    pf = t.plant.pf
+    return {
+        "id": tariff.id, "billing_basis": tariff.billing_basis, "verified": tariff.verified, "season": season,
+        "windows": [{"name": w.name, "start_min": w.start_min, "end_min": w.end_min,
+                     "price_rs_per_kwh": t.derived(tariff_mod.price_rs_per_kwh(tariff, w.name, pf, season),
+                                                   "₹/kWh", PRICE)}
+                    for w in tariff.windows],
+    }
+
+
+def batches_section(t: Tagger, day: CompiledDay, recipe_book: Mapping[str, Recipe]) -> list[dict[str, Any]]:
+    out = []
+    for bh in day.batches:
+        recipe = recipe_book[bh.recipe_id]
+        spec = {s.seq: s for s in recipe.steps}
+        steps = []
+        for st in bh.steps:
+            path = f"{recipe.id}.{st.name}"
+            steps.append({
+                "seq": st.seq, "name": st.name, "band": st.band,
+                "heat_start_min": num(st.heat_start_min), "heat_min": num(st.heat_min),
+                "hold_min": num(st.hold_min), "drain_min": num(st.drain_min),
+                "fill_temp_c": t.recipe(spec[st.seq].fill_temp_c, "°C", f"{path}.fill_temp_c"),
+                "target_temp_c": t.recipe(spec[st.seq].target_temp_c, "°C", f"{path}.target_temp_c"),
+                "heating_kwh_th": t.derived(st.heating_kwh_th, "kWh_th", t.day),
+                "hold_loss_kwh_th": t.derived(st.hold_loss_kwh_th, "kWh_th", t.day),
+                "eligible_kwh_th": t.derived(st.eligible_kwh_th, "kWh_th", t.day),
+                "boiler_only_kwh_th": t.derived(st.boiler_only_kwh_th, "kWh_th", t.day),
+                "ramp_clamped": st.ramp_clamped,
+            })
+        out.append({
+            "id": bh.batch_id, "machine_id": bh.machine_id, "recipe_id": bh.recipe_id, "fibre": recipe.fibre,
+            "kg_fabric": t.derived(bh.kg_fabric, "kg", BATCH),
+            "start_min": num(bh.start_min), "end_min": num(bh.end_min), "wraps_midnight": bh.wraps_midnight,
+            "heat_kwh_th": t.derived(bh.total_kwh_th, "kWh_th", t.day),
+            "eligible_kwh_th": t.derived(bh.eligible_kwh_th, "kWh_th", t.day),
+            "boiler_only_kwh_th": t.derived(bh.boiler_only_kwh_th, "kWh_th", t.day),
+            "steps": steps,
+        })
+    return out
+
+
+def effluent_section(t: Tagger, day: CompiledDay, recipe_book: Mapping[str, Recipe]) -> list[dict[str, Any]]:
+    recipe_of = {b.batch_id: b.recipe_id for b in day.batches}
+    return [{"slot": e.slot, "batch_id": e.batch_id, "step_name": e.step_name,
+             "temp_c": t.recipe(e.temp_c, "°C", f"{recipe_of[e.batch_id]}.{e.step_name}.drain_temp_c"),
+             "volume_m3": t.derived(e.volume_m3, "m³", t.day)}
+            for e in day.effluent]
+
+
+def demand_section(t: Tagger, day: CompiledDay) -> dict[str, Any]:
+    n = len(day.slots)
+    per_h = n / 24                              # kWh per slot → kW
+    total = day.total_kwh_th
+    kw = lambda name: t.series((getattr(s, name) * per_h for s in day.slots), "kW_th", t.day)
+    gj = lambda kwh: t.derived(kwh / KWH_PER_GJ, "GJ/day", t.day)
+    kg = day.kg_fabric
+    return {
+        "slot_minutes": MINUTES_PER_DAY // n,
+        "eligible_kw_th": kw("eligible_kwh_th"), "boiler_only_kw_th": kw("boiler_only_kwh_th"),
+        "low_kw_th": kw("low_kwh_th"), "mid_kw_th": kw("mid_kwh_th"), "high_kw_th": kw("high_kwh_th"),
+        "totals": {
+            "bath_heat_gj_per_day": gj(total),
+            "eligible_gj_per_day": gj(day.eligible_kwh_th),
+            "boiler_only_gj_per_day": gj(day.boiler_only_kwh_th),
+            "eligible_share": t.derived(day.eligible_kwh_th / total if total else 0.0, "fraction", t.day),
+            "bath_heat_mj_per_kg_fabric": t.derived(total / KWH_PER_GJ * 1000 / kg if kg else 0.0, "MJ/kg", t.day),
+            "kg_fabric": t.derived(kg, "kg/day", BATCH),
+        },
+        "warnings": list(day.warnings),
+    }
+
+
+_SLOT_FIELDS: tuple[tuple[str, str, str], ...] = (
+    # (DispatchSlot field, unit, dependency group name)
+    ("price_rs_per_kwh", "₹/kWh", "price"),
+    ("demand_eligible_kw_th", "kW_th", "day"),
+    ("demand_boiler_only_kw_th", "kW_th", "day"),
+    ("demand_non_recipe_kw_th", "kW_th", "non_recipe"),
+    ("recovered_kw_th", "kW_th", "recovered"),
+    ("hp_kw_e", "kW_e", "plan"),
+    ("hp_kw_th", "kW_th", "plan"),
+    ("hp_to_process_kw_th", "kW_th", "plan"),
+    ("hp_to_tank_kw_th", "kW_th", "plan"),
+    ("tank_to_process_kw_th", "kW_th", "plan"),
+    ("tank_soc_kwh_th", "kWh_th", "plan"),
+    ("boiler_eligible_kw_th", "kW_th", "plan"),
+    ("boiler_only_kw_th", "kW_th", "day"),
+    ("boiler_kw_th", "kW_th", "plan"),
+    ("boiler_output_kw_th", "kW_th", "plan"),
+    ("plant_kva", "kVA", "plan"),
+)
+
+_TOTAL_FIELDS: tuple[tuple[str, str, str, float], ...] = (
+    # (payload key, DispatchTotals field, unit, scale)
+    ("cost_rs_per_day", "cost_rs", "₹/day", 1.0),
+    ("fuel_cost_rs_per_day", "fuel_cost_rs", "₹/day", 1.0),
+    ("electricity_cost_rs_per_day", "electricity_cost_rs", "₹/day", 1.0),
+    ("fuel_gj_per_day", "fuel_gj", "GJ/day", 1.0),
+    ("hp_elec_kwh_per_day", "hp_elec_kwh", "kWh/day", 1.0),
+    ("hp_heat_gj_per_day", "hp_heat_kwh_th", "GJ/day", 1 / KWH_PER_GJ),
+    ("boiler_heat_gj_per_day", "boiler_heat_kwh_th", "GJ/day", 1 / KWH_PER_GJ),
+    ("recovered_gj_per_day", "recovered_kwh_th", "GJ/day", 1 / KWH_PER_GJ),
+    ("tank_loss_kwh_th_per_day", "tank_loss_kwh_th", "kWh_th/day", 1.0),
+    ("co2_t_per_day", "co2_t", "t CO₂/day", 1.0),
+    ("peak_kva", "peak_kva", "kVA", 1.0),
+    ("peak_boiler_output_kw_th", "peak_boiler_output_kw_th", "kW_th", 1.0),
+)
+
+
+def _groups(t: Tagger) -> dict[str, tuple[str, ...]]:
+    return {"price": PRICE, "day": t.day, "non_recipe": ("non_recipe_heat_gj_per_day",),
+            "recovered": t.day + RECOVERY, "plan": t.dispatch_deps}
+
+
+def plan_section(t: Tagger, p: DispatchPlan) -> dict[str, Any]:
+    groups = _groups(t)
+    out: dict[str, Any] = {"strategy": p.strategy, "status": p.status, "message": p.message,
+                           "warnings": list(p.warnings), "binding": list(p.binding), "totals": None, "slots": None}
+    if p.totals is not None:
+        out["totals"] = {key: t.derived(getattr(p.totals, field) * scale, unit,
+                                        t.dispatch_deps + (EMISSIONS if key.startswith("co2") else ()))
+                         for key, field, unit, scale in _TOTAL_FIELDS}
+        out["slots"] = {field: t.series((getattr(s, field) for s in p.slots), unit, groups[group])
+                        for field, unit, group in _SLOT_FIELDS}
+    return out
+
+
+def comparison(t: Tagger, plan: DispatchPlan, baseline: DispatchPlan) -> dict[str, Any] | None:
+    """Plan against one baseline. Three separate figures, never one 'energy saved' (invariant 2)."""
+    if plan.totals is None or baseline.totals is None:
+        return None
+    a, b = plan.totals, baseline.totals
+    return {
+        "saving_rs_per_day": t.derived(b.cost_rs - a.cost_rs, "₹/day", t.dispatch_deps),
+        "fuel_saved_gj_per_day": t.derived(b.fuel_gj - a.fuel_gj, "GJ/day", t.dispatch_deps),
+        "electricity_added_kwh_per_day": t.derived(a.hp_elec_kwh - b.hp_elec_kwh, "kWh/day", t.dispatch_deps),
+    }
+
+
+def dispatch_section(t: Tagger, tariff: Tariff, season: str,
+                     plans: tuple[DispatchPlan, DispatchPlan, DispatchPlan]) -> dict[str, Any]:
+    best, none, on_demand = plans
+    by_window: dict[str, float] = {w: 0.0 for w in _window_names(tariff)}
+    for s in best.slots:
+        w = tariff_mod.window_at(tariff, round(s.slot * MINUTES_PER_DAY / len(best.slots)))
+        by_window[w] += s.hp_kw_th * 24 / len(best.slots) / KWH_PER_GJ
+    return {
+        "season": season,
+        "plan": plan_section(t, best),
+        "baselines": {"no_heat_pump": plan_section(t, none), "run_on_demand": plan_section(t, on_demand)},
+        "comparison": {"vs_no_heat_pump": comparison(t, best, none),
+                       "vs_run_on_demand": comparison(t, best, on_demand)},
+        "hp_heat_gj_by_window": ({w: t.derived(v, "GJ/day", t.dispatch_deps) for w, v in by_window.items()}
+                                 if best.totals is not None else None),
+    }
+
+
+def diff_section(t: Tagger, d: PlanDiff) -> dict[str, Any]:
+    return {"changed_slots": list(d.changed_slots),
+            "cost_rs_per_day": t.derived(d.cost_rs, "₹/day", t.dispatch_deps),
+            "fuel_gj_per_day": t.derived(d.fuel_gj, "GJ/day", t.dispatch_deps),
+            "hp_elec_kwh_per_day": t.derived(d.hp_elec_kwh, "kWh/day", t.dispatch_deps)}
+
+
+def _net_by_window(staged: StagedPlan) -> dict[str, float]:
+    return {**staged.s3_net_rs_per_year_by_window, "pv": staged.s3_net_pv_rs_per_year}
+
+
+def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
+                    payback_field: str = "payback_target_years") -> dict[str, Any]:
+    """The top-down staged plan (E4). Every output is an estimate; no batch plan goes into it."""
+    p = t.plant
+    net_deps = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",)
+    gj = lambda v, deps: t.derived(v, "GJ/day", deps)
+    rs_year = lambda v, deps: t.derived(v, "₹/yr", deps)
+    payback = staged.payback_target_years
+    net = _net_by_window(staged)
+    sec_deps = STAGES + HP_ELEC + ("plant_kwh_per_kg_fabric",)
+    co2_deps = STAGES + HP_ELEC + EMISSIONS + ("plant_kwh_per_kg_fabric", "operating_days_per_year")
+    co2_kg = STAGES + HP_ELEC + EMISSIONS + ("plant_kwh_per_kg_fabric",)
+    size_deps = STAGES + HP_ELEC + ("tariff", "tank_delta_t_k")
+    flip = [
+        {"id": "coal_today", "rs_per_gj_useful": t.derived(
+            boiler.coal_rs_per_gj_useful(p.coal_rs_per_kg, p.coal_gcv_kcal_per_kg, p.eff_base), "₹/GJ", COAL + ETA_TODAY)},
+        {"id": "coal_after_fixes", "rs_per_gj_useful": t.derived(
+            boiler.coal_rs_per_gj_useful(p.coal_rs_per_kg, p.coal_gcv_kcal_per_kg, p.eff_after_fixes), "₹/GJ",
+            COAL + ETA_FIXED)},
+    ] + [
+        {"id": f"heat_pump_{w}", "rs_per_gj_useful": t.derived(
+            heatpump.hp_rs_per_gj_useful(p.hp_cop, p.tank_loss_per_day, tariff_mod.price_rs_per_kwh(tariff, w, p.pf, season)),
+            "₹/GJ", PRICE + HP_ELEC)}
+        for w in _window_names(tariff)
+    ]
+    return {
+        "season": season,
+        "run_window": p.hp_run_window,
+        "payback_target_years": t.raw(payback_field),
+        "useful_gj_per_day": gj(staged.useful_gj_per_day, TOP_DOWN),
+        "low_temp_gj_per_day": gj(staged.low_temp_gj_per_day, TOP_DOWN + ("low_temp_share",)),
+        "recovered_gj_per_day": gj(staged.recovered_gj_per_day, RECOVERY),
+        "hp_heat_gj_per_day": gj(staged.hp_heat_gj_per_day, STAGES),
+        "fuel_gj_per_day": {"base": gj(staged.fuel_base_gj_per_day, ("fabric_t_per_day", "fuel_mj_per_kg_fabric")),
+                            "s1": gj(staged.fuel_s1_gj_per_day, TOP_DOWN + ETA_FIXED),
+                            "s12": gj(staged.fuel_s12_gj_per_day, RECOVERY + ETA_FIXED),
+                            "s3": gj(staged.fuel_s3_gj_per_day, STAGES)},
+        "coal_t_per_day_base": t.derived(staged.coal_base_t_per_day, "t/day",
+                                         ("fabric_t_per_day", "fuel_mj_per_kg_fabric", "coal_gcv_kcal_per_kg")),
+        "fuel_cost_rs_per_year_base": rs_year(staged.fuel_cost_base_rs_per_year,
+                                              ("fabric_t_per_day", "fuel_mj_per_kg_fabric") + RUPEES_YEAR),
+        "saving_rs_per_year": {"s1": rs_year(staged.saving_s1_rs_per_year, TOP_DOWN + ETA_FIXED + RUPEES_YEAR),
+                               "s2": rs_year(staged.saving_s2_rs_per_year, RECOVERY + ETA_FIXED + RUPEES_YEAR),
+                               "s12": rs_year(staged.saving_s12_rs_per_year, RECOVERY + ETA_FIXED + RUPEES_YEAR)},
+        "s3_net_rs_per_year": {w: rs_year(v, net_deps) for w, v in net.items()},
+        "breakeven_capex_rs": {w: t.derived(planner.breakeven_capex_rs(v, payback), "₹", net_deps + (payback_field,))
+                               for w, v in net.items()},
+        "sec_mj_per_kg": {"base": t.derived(staged.sec_base_mj_per_kg, "MJ/kg", sec_deps),
+                          "s12": t.derived(staged.sec_s12_mj_per_kg, "MJ/kg", sec_deps),
+                          "s3": t.derived(staged.sec_s3_mj_per_kg, "MJ/kg", sec_deps)},
+        "co2_t_per_year": {"base": t.derived(staged.co2_base_t_per_year, "t CO₂/yr", co2_deps),
+                           "s12": t.derived(staged.co2_s12_t_per_year, "t CO₂/yr", co2_deps),
+                           "s3_grid": t.derived(staged.co2_s3_grid_t_per_year, "t CO₂/yr", co2_deps),
+                           "s3_pv": t.derived(staged.co2_s3_pv_t_per_year, "t CO₂/yr", co2_deps)},
+        "co2_kg_per_kg_fabric": {"base": t.derived(staged.co2_base_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
+                                 "s12": t.derived(staged.co2_s12_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
+                                 "s3_grid": t.derived(staged.co2_s3_grid_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
+                                 "s3_pv": t.derived(staged.co2_s3_pv_kg_per_kg_fabric, "kg CO₂/kg", co2_kg)},
+        "sizing": {"hp_kw_th": t.derived(staged.hp_kw_th, "kW_th", size_deps),
+                   "hp_kw_e": t.derived(staged.hp_kw_e, "kW_e", size_deps),
+                   "tank_m3": t.derived(staged.tank_m3, "m³", size_deps),
+                   "hp_elec_kwh_per_day": t.derived(staged.hp_elec_kwh_per_day, "kWh/day", STAGES + HP_ELEC),
+                   "hp_run_h": t.derived(staged.hp_run_h, "h/day", ("tariff",))},
+        "clock_flip": flip,
+    }
+
+
+def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tuple[Valued, str] | None,
+                     payback_field: str = "payback_target_years") -> dict[str, Any]:
+    """Breakeven capex always; simple payback once a quote is entered (D20). Never pays back → null + note."""
+    net = _net_by_window(staged)
+    if run_window not in net:
+        raise ValueError(f"run_window must be one of {sorted(net)}, got {run_window!r}")
+    deps = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",)
+    out: dict[str, Any] = {
+        "run_window": run_window,
+        "net_rs_per_year": t.derived(net[run_window], "₹/yr", deps),
+        "breakeven_capex_rs": t.derived(planner.breakeven_capex_rs(net[run_window], staged.payback_target_years), "₹",
+                                        deps + (payback_field,)),
+        "quote_rs": None, "payback_years": None, "payback_note": None,
+    }
+    if quote is not None:
+        value, key = quote
+        out["quote_rs"] = _valued_dict(value)
+        years = planner.simple_payback_years(value.value, net[run_window])
+        if years is None:
+            out["payback_note"] = "Never pays back: running in this window costs more than the coal it saves."
+        else:
+            provenance, source = t._resolve(deps)
+            out["payback_years"] = {"value": num(years), "unit": "years",
+                                    "provenance": derive_provenance([provenance, value.provenance]),
+                                    "source": ", ".join(sorted({*source.split(", "), key}))}
+    return out
+
+
+def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dict[str, Any]) -> dict[str, Any]:
+    """KPI tiles and 'do these first', ranked by net rupees a year. All values come from the sections above."""
+    plan_totals = dispatch_part["plan"]["totals"]
+    on_demand = dispatch_part["baselines"]["run_on_demand"]["totals"]
+    kpis = [
+        {"id": "fuel_cost_per_year", "value": planner_part["fuel_cost_rs_per_year_base"]},
+        {"id": "coal_per_day", "value": planner_part["coal_t_per_day_base"]},
+        {"id": "co2_per_kg_fabric", "value": planner_part["co2_kg_per_kg_fabric"]["base"]},
+    ]
+    if plan_totals is not None:
+        kpis.append({"id": "plan_cost_per_day", "value": plan_totals["cost_rs_per_day"]})
+    if on_demand is not None:
+        kpis.append({"id": "on_demand_cost_per_day", "value": on_demand["cost_rs_per_day"]})
+    actions = [
+        ("boiler_fixes", planner_part["saving_rs_per_year"]["s1"], "maintenance", "health"),
+        ("effluent_recovery", planner_part["saving_rs_per_year"]["s2"], "small capex", "recipes"),
+        ("heat_pump_and_tank", planner_part["s3_net_rs_per_year"][planner_part["run_window"]], "investment", "planner"),
+    ]
+    actions.sort(key=lambda a: -a[1]["value"])
+    return {"kpis": kpis,
+            "actions": [{"rank": i, "id": a, "net_rs_per_year": v, "needs": needs, "screen": screen}
+                        for i, (a, v, needs, screen) in enumerate(actions, start=1)],
+            "sec_mj_per_kg": planner_part["sec_mj_per_kg"]}
+
+
+# ---------------------------------------------------------------- whole payloads
+def _override(field: str, raw: Mapping[str, Any], key: str) -> tuple[Valued, str]:
+    return Valued(float(raw["value"]), raw.get("unit", ""), raw["provenance"], raw.get("source")), key
+
+
+def apply_overrides(plant: Plant, overrides: Mapping[str, tuple[Valued, str]]) -> Plant:
+    """A copy of the plant with override values in place, carrying the plant's own units on the Valued."""
+    fields = {f: (int(v.value) if isinstance(getattr(plant, f), int) else v.value) for f, (v, _) in overrides.items()}
+    return dataclasses.replace(plant, **fields)
+
+
+def run_day(plant: Plant, tariff: Tariff, recipe_book: Mapping[str, Recipe], batches, season: str):
+    """Compile a day and solve it three ways. Raises ValueError for an unworkable batch list."""
+    day = recipes_mod.compile_day(batches, plant, recipe_book)
+    recovered = planner.staged(plant, tariff, season).recovered_gj_per_day
+    inp = dispatch.build_input(plant, tariff, day, recovered, season)
+    return day, (dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp))
+
+
+def apply_delays(batches, delays: Sequence[Mapping[str, Any]]):
+    for group in delays:
+        batches = simulate.delay_batches(batches, list(group["batch_ids"]), int(group["delay_min"]))
+    return batches
+
+
+def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, tariff: Tariff,
+                     recipe_book: Mapping[str, Recipe], recipes_provenance: str, plan: BatchPlan,
+                     season: str = tariff_mod.ANNUAL_AVERAGE) -> dict[str, Any]:
+    """One named scenario from config/scenarios.yaml, complete: what data/scenarios/<id>.json holds."""
+    overrides = {f: _override(f, raw, f"scenarios.{scenario_id}.overrides.{f}")
+                 for f, raw in spec.get("overrides", {}).items()}
+    overrides = {f: (dataclasses.replace(v, unit=plant.inputs[f].unit), k) for f, (v, k) in overrides.items()}
+    run_plant = apply_overrides(plant, overrides)
+    delays = list(spec.get("delays", []))
+    batches = apply_delays(plan.batches, delays)
+    t = Tagger(run_plant, tariff, recipes_provenance=recipes_provenance, batch_plan=plan, overrides=overrides)
+    day, plans = run_day(run_plant, tariff, recipe_book, batches, season)
+    staged = planner.staged(run_plant, tariff, season)
+    planner_part = planner_section(t, tariff, season, staged)
+    dispatch_part = dispatch_section(t, tariff, season, plans)
+    disruption = None
+    if delays:
+        _, base_plans = run_day(run_plant, tariff, recipe_book, plan.batches, season)
+        disruption = {"delays": [{"batch_ids": list(g["batch_ids"]), "delay_min": int(g["delay_min"])} for g in delays],
+                      "diff": (diff_section(t, dispatch.diff_plans(base_plans[0], plans[0]))
+                               if base_plans[0].totals and plans[0].totals else None)}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "scenario": {"id": scenario_id, "title": spec["title"], "description": spec["description"]},
+        "plant": plant_section(t),
+        "tariff": tariff_section(t, tariff, season),
+        "batches": batches_section(t, day, recipe_book),
+        "effluent": effluent_section(t, day, recipe_book),
+        "demand": demand_section(t, day),
+        "dispatch": dispatch_part,
+        "planner": planner_part,
+        "overview": overview_section(t, planner_part, dispatch_part),
+        "disruption": disruption,
+    }
+
+
+def _axis(spec: Mapping[str, float]) -> list[float]:
+    n = int(round((spec["max"] - spec["min"]) / spec["step"]))
+    return [num(spec["min"] + i * spec["step"]) for i in range(n + 1)]
+
+
+def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, recipes_provenance: str,
+                         season: str = tariff_mod.ANNUAL_AVERAGE) -> dict[str, Any]:
+    """Every planner answer the sliders can ask for, so the Planner works with the API down."""
+    coal_key, pay_key = "scenarios.planner_grid.coal_rs_per_kg", "scenarios.planner_grid.payback_target_years"
+    coal_unit, pay_unit = plant.inputs["coal_rs_per_kg"].unit, plant.inputs["payback_target_years"].unit
+    points, windows = [], None
+    for coal in _axis(grid["coal_rs_per_kg"]):
+        for years in _axis(grid["payback_target_years"]):
+            overrides = {"coal_rs_per_kg": (Valued(coal, coal_unit, "assumption", "planner grid point"), coal_key),
+                         "payback_target_years": (Valued(years, pay_unit, "assumption", "planner grid point"), pay_key)}
+            p = apply_overrides(plant, overrides)
+            t = Tagger(p, tariff, recipes_provenance=recipes_provenance, overrides=overrides)
+            staged = planner.staged(p, tariff, season)
+            net = _net_by_window(staged)
+            windows = list(net)
+            deps = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",)
+            points.append({
+                "coal_rs_per_kg": t.raw("coal_rs_per_kg"),
+                "payback_target_years": t.raw("payback_target_years"),
+                "s3_net_rs_per_year": {w: t.derived(v, "₹/yr", deps) for w, v in net.items()},
+                "breakeven_capex_rs": {w: t.derived(planner.breakeven_capex_rs(v, years), "₹",
+                                                    deps + ("payback_target_years",)) for w, v in net.items()},
+            })
+    return {"schema_version": SCHEMA_VERSION, "season": season, "windows": windows or [], "points": points}
+
+
+def request_value(value: float, unit: str, field: str) -> tuple[Valued, str]:
+    """A number typed into the UI: the user's own what-if, tagged as an assumption."""
+    return Valued(float(value), unit, "assumption", "entered in the request"), f"request.{field}"
+
+
+def replan_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, tariff: Tariff,
+                   recipe_book: Mapping[str, Recipe], recipes_provenance: str, plan: BatchPlan,
+                   delays: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """A named scenario with extra batch delays (demo step 4). The diff is against the same scenario
+    with no delays at all. Raises ValueError for an unknown batch or two batches on one machine."""
+    combined = {**spec, "delays": list(spec.get("delays", [])) + list(delays)}
+    full = scenario_payload(scenario_id, combined, plant, tariff, recipe_book, recipes_provenance, plan)
+    return {"scenario_id": scenario_id, "batches": full["batches"], "demand": full["demand"],
+            "dispatch": full["dispatch"], "disruption": full["disruption"]}
+
+
+def plan_request_payload(plant: Plant, tariff: Tariff, recipes_provenance: str, *, coal_rs_per_kg: float,
+                         payback_target_years: float, run_window: str, quote_rs: float | None = None,
+                         month: int | None = None) -> dict[str, Any]:
+    """The Planner screen's answer for slider values typed by the user (tagged as assumptions).
+
+    run_window is a tariff window name or 'pv'; PV-powered running keeps the plant's own run window
+    for sizing. Raises ValueError for an unknown window or month.
+    """
+    windows = _window_names(tariff)
+    if run_window not in windows + ["pv"]:
+        raise ValueError(f"run_window must be one of {windows + ['pv']}, got {run_window!r}")
+    season = tariff_mod.ANNUAL_AVERAGE if month is None else tariff_mod.season_for_month(tariff, month)
+    overrides = {
+        "coal_rs_per_kg": request_value(coal_rs_per_kg, plant.inputs["coal_rs_per_kg"].unit, "coal_rs_per_kg"),
+        "payback_target_years": request_value(payback_target_years, plant.inputs["payback_target_years"].unit,
+                                              "payback_target_years"),
+    }
+    p = apply_overrides(plant, overrides)
+    if run_window != "pv":
+        p = dataclasses.replace(p, hp_run_window=run_window)
+    t = Tagger(p, tariff, recipes_provenance=recipes_provenance, overrides=overrides)
+    staged = planner.staged(p, tariff, season)
+    quote = None if quote_rs is None else request_value(quote_rs, "₹", "quote_rs")
+    return {"planner": planner_section(t, tariff, season, staged),
+            "decision": decision_section(t, staged, run_window, quote)}
+
+
+_VALUED_KEYS = frozenset({"value", "unit", "provenance", "source"})
+_SERIES_KEYS = frozenset({"values", "unit", "provenance", "source"})
+
+
+def untagged_numbers(obj: Any, path: str = "$") -> list[str]:
+    """Paths of every number in a payload that is not inside a Valued or ValuedSeries and not under a
+    structural key. Empty means the payload honours invariant 5. Booleans are not numbers here."""
+    found: list[str] = []
+    if isinstance(obj, dict):
+        keys = set(obj)
+        if keys == _VALUED_KEYS and isinstance(obj["value"], (int, float)) and not isinstance(obj["value"], bool):
+            return found
+        if keys == _SERIES_KEYS and isinstance(obj["values"], list) and all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) for v in obj["values"]):
+            return found
+        for k, v in obj.items():
+            if is_structural(str(k)) and (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                          or isinstance(v, list) and all(isinstance(x, int) for x in v)):
+                continue
+            found += untagged_numbers(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found += untagged_numbers(v, f"{path}[{i}]")
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        found.append(path)
+    return found

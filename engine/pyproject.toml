@@ -18,6 +18,4 @@ dev = ["pytest>=8.0"]
 [tool.setuptools]
 packages = ["ushma"]
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-filterwarnings = ["ignore::DeprecationWarning:pulp.*"]
+# pytest settings live in the repo-root pytest.ini, shared with api/tests.
