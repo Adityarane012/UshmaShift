@@ -54,7 +54,25 @@ body {
   to { opacity: 1; transform: none; }
 }
 
+/* After a re-plan: the slots that moved pulse three times, the old heat-pump line fades in behind. */
+.changed-run {
+  animation: changed-pulse 1.2s ease-in-out 3;
+}
+@keyframes changed-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.ghost-line {
+  animation: fade-in-plain var(--dur-enter) var(--ease-enter) both;
+}
+@keyframes fade-in-plain {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* the scroll-scrubbed hero is motion itself: without motion the final frame is the page */
+  [data-hero] { display: none !important; }
   *,
   *::before,
   *::after {

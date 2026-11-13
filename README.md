@@ -27,7 +27,7 @@ uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 | Scenario files | `data/scenarios/*.json`, every number tagged; `python -m ushma.scenarios build` regenerates them |
 | `api/` | FastAPI: overview, dispatch, re-plan, planner, recipes; same data as the scenario files |
 | `web/lib/types.ts` | TypeScript mirror of the API contract, checked by a test |
-| `web/` | landing frame and the Dispatcher (Next.js); works with the API down; `cd web; npm install; npm run dev` |
+| `web/` | scroll-scrubbed landing day, then the Dispatcher (Next.js); works with the API down; needs npm 11.21.1+; `cd web; npm install; npm run dev` |
 | Overview, Planner, Recipe & Pinch, Health screens; boiler simulator | not built yet |
 
 ## Where to read

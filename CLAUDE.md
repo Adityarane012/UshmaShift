@@ -58,7 +58,7 @@ reference/         golden.py — frozen reference calculator; never edit
 # one-time
 uv venv --python 3.11 .venv ; .\.venv\Scripts\Activate.ps1     # uv fetches 3.11 if missing (D22)
 uv pip install -r requirements.lock -e ".\engine[dev]"       # exact tested versions (D33)
-cd web ; npm install ; cd ..
+cd web ; npm install ; cd ..                                   # needs npm 11.21.1+: npm install -g npm@11.21.1 (D35)
 
 # daily
 python .\reference\golden.py                       # print the golden numbers
@@ -78,7 +78,8 @@ python -m ushma.scenarios build                     # regenerate data/scenarios/
 - MILP: PuLP with its bundled CBC solver (no extra install on Windows). Time limit 20 s, return best found.
 - Every physics function gets a docstring with the equation and units, and a golden test.
 - Frontend: server components by default; charts with Recharts; design tokens from `docs/UI_BRIEF.md`.
-- Animation: `motion` everywhere; `gsap` + ScrollTrigger and `lenis` only inside `web/app/(landing)/` (D14).
+- Animation: `motion` everywhere, including the landing hero (D35). `gsap`/`lenis` are not used; if ever added, only
+  inside `web/app/(landing)/` (D14).
   Respect `prefers-reduced-motion`. No 3D libraries.
 - Outside code: check `docs/REPOS.md` first. Never import a pinch or energy-system framework into `engine/`
   — E3 and E5 are ours; OpenPinch may appear only under `engine/tests/` as an oracle (D15).

@@ -1,10 +1,12 @@
 "use client";
 // "Simulate a delay" (UI_SPEC §4.2, demo step 4). Live: pick batches and a delay, the engine re-plans.
 // Offline: only the pre-solved delay scenario is available, and the panel says so.
+import { motion } from "motion/react";
 import { useState } from "react";
 import { Valued } from "@/components/ui/Valued";
 import { clock } from "@/lib/format";
 import { DELAY_OPTIONS_MIN } from "@/lib/limits";
+import { pop } from "@/lib/motion";
 import type { BatchOut } from "@/lib/types";
 
 interface Props {
@@ -24,7 +26,8 @@ export function DelayPicker(p: Props) {
   const toggle = (id: string) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
-    <section role="dialog" aria-label="Simulate a delay" className="card fade-in absolute right-4 top-12 z-40 w-[380px] max-w-[calc(100vw-2rem)] p-4">
+    <motion.section {...pop} style={{ transformOrigin: "top right" }} role="dialog" aria-label="Simulate a delay"
+      className="card absolute right-4 top-12 z-40 w-[380px] max-w-[calc(100vw-2rem)] p-4">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-display text-[16px] font-semibold">Simulate a delay</h2>
         <button type="button" onClick={p.onClose} className="min-h-11 min-w-11 rounded-md text-muted" aria-label="Close">✕</button>
@@ -67,6 +70,6 @@ export function DelayPicker(p: Props) {
         </form>
       )}
       {p.error && <p role="alert" className="mt-2 text-[12px] text-peak">{p.error}</p>}
-    </section>
+    </motion.section>
   );
 }

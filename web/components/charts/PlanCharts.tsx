@@ -104,11 +104,11 @@ export function PlanCharts(p: Props) {
             <Line dataKey="demand" type="stepAfter" stroke="var(--text)" strokeWidth={1.5} dot={false} isAnimationActive={false} name="Demand" />
             {p.ghostHp && (
               <Line dataKey="ghost" type="stepAfter" stroke="var(--electric)" strokeOpacity={0.45} strokeDasharray="4 3"
-                dot={false} isAnimationActive={false} name="Heat pump before re-plan" />
+                dot={false} isAnimationActive={false} name="Heat pump before re-plan" className="ghost-line" />
             )}
             {p.highlight.map((r) => (
               <ReferenceArea key={r.first} x1={r.first} x2={r.last} fill="var(--ember)" fillOpacity={0.08}
-                stroke="var(--ember)" strokeWidth={2} ifOverflow="extendDomain" data-testid="changed-run" />
+                stroke="var(--ember)" strokeWidth={2} ifOverflow="extendDomain" className="changed-run" />
             ))}
             {cursor}
           </ComposedChart>

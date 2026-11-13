@@ -272,6 +272,8 @@ calculate. The UI snaps to the nearest grid point offline and labels it "offline
 **Result (D34):** landing static frame and the Dispatcher, live or offline. Demo steps 1–4 pass end to end in both
 modes (46 slots change after delaying B01–B03 by 3 h). Tests: 317 pytest, 49 Vitest, 31 Playwright (+3 live-only
 skips offline), axe clean on every page. Not built: Modify (needs engine support), hourly toggle (UI calculation).
+**Follow-up (D35):** npm 11.21.1 replaces the legacy-peer workaround; Motion added; the landing day hero (P1, D14's
+1-day slot) is built, so it leaves the cut list.
 
 **Goal:** the screen the whole pitch stands on. Detail in `UI_SPEC.md §4.2`.
 

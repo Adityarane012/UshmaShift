@@ -31,4 +31,6 @@ Rule (D15): a human opens each LICENSE and confirms it before the entry counts. 
 | @axe-core/playwright 4.14.0 | MPL-2.0 | accessibility checks in tests, dev only; not shipped | **no — check** |
 | Space Grotesk, IBM Plex Sans/Mono (via next/font) | SIL OFL 1.1 | self-hosted fonts | **no — check** |
 
-Planned, not installed: Motion (D14, when an animation needs it).
+| motion 14.8.0 | MIT | all animation, including the landing hero (D35) | **no — check** |
+
+Not used: GSAP and Lenis (D35).

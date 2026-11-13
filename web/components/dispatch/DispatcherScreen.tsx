@@ -1,6 +1,7 @@
 "use client";
 // Dispatcher (UI_SPEC §4.2): what runs when, tomorrow. Shows engine output only; re-plans through the API,
 // or the pre-solved delay scenario when the engine is down.
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlanCharts } from "@/components/charts/PlanCharts";
 import { BaselineTable } from "@/components/dispatch/BaselineTable";
@@ -11,6 +12,7 @@ import { Readout } from "@/components/dispatch/Readout";
 import { SlotTable } from "@/components/dispatch/SlotTable";
 import { ApiError, loadScenario, loadScenarioFile, replan } from "@/lib/api";
 import { changedRuns, type SlotRun } from "@/lib/diff";
+import { enter, fade } from "@/lib/motion";
 import { useSource } from "@/lib/source-context";
 import type { BatchOut, DelayGroup, DispatchSection, PlanDiffOut, ScenarioPayload } from "@/lib/types";
 
@@ -154,7 +156,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
 
   return (
     <div className="relative flex h-full flex-col gap-2 p-3 xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_minmax(0,1fr)]">
-      <div className="flex items-center gap-3 xl:col-span-2">
+      <motion.div {...enter(0)} className="flex items-center gap-3 xl:col-span-2">
         <h1 className="font-display text-[20px] font-semibold leading-tight">Make heat at noon. Use it at night.</h1>
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={() => setTable((v) => !v)} aria-pressed={table}
@@ -162,25 +164,33 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
           <button type="button" onClick={() => setPicker(true)} disabled={plan.status === "infeasible"}
             className="min-h-11 rounded-md border border-ember px-3 text-[13px] text-ember disabled:opacity-40">Simulate a delay</button>
         </div>
-      </div>
+      </motion.div>
 
-      <section className="flex min-h-0 min-w-0 flex-col gap-2 xl:overflow-y-auto" aria-label="Plan">
-        {replanned && (
-          <DiffSummary diff={replanned.diff} delays={replanned.delays}
-            onDismiss={() => { setView({ dispatch: base.dispatch, batches: base.batches }); setReplanned(null); setHighlight([]); }} />
-        )}
+      <motion.section {...enter(1)} className="flex min-h-0 min-w-0 flex-col gap-2 xl:overflow-y-auto" aria-label="Plan">
+        <AnimatePresence initial={false}>
+          {replanned && (
+            <DiffSummary key="diff" diff={replanned.diff} delays={replanned.delays}
+              onDismiss={() => { setView({ dispatch: base.dispatch, batches: base.batches }); setReplanned(null); setHighlight([]); }} />
+          )}
+        </AnimatePresence>
         {plan.slots ? (
           <>
             {neverRuns && (
               <p className="rounded-md border border-line px-3 py-2 text-[13px]">At these prices the cheapest plan is all boiler.</p>
             )}
-            {table ? (
-              <SlotTable slots={plan.slots} slotMinutes={slotMinutes} cursor={cursor} />
-            ) : (
-              <PlanCharts slots={plan.slots} tariff={base.tariff} slotMinutes={slotMinutes}
-                tankCapacity={view.dispatch.tank_capacity_kwh_th} contractKva={contractKva}
-                cursor={cursor} onCursor={setCursor} highlight={highlight} ghostHp={replanned?.ghostHp ?? null} />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {table ? (
+                <motion.div key="table" {...fade}>
+                  <SlotTable slots={plan.slots} slotMinutes={slotMinutes} cursor={cursor} />
+                </motion.div>
+              ) : (
+                <motion.div key="charts" {...fade}>
+                  <PlanCharts slots={plan.slots} tariff={base.tariff} slotMinutes={slotMinutes}
+                    tankCapacity={view.dispatch.tank_capacity_kwh_th} contractKva={contractKva}
+                    cursor={cursor} onCursor={setCursor} highlight={highlight} ghostHp={replanned?.ghostHp ?? null} />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <Readout slots={plan.slots} tariff={base.tariff} slotMinutes={slotMinutes} cursor={cursor} />
           </>
         ) : (
@@ -190,15 +200,17 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
           </div>
         )}
         <BaselineTable dispatch={view.dispatch} />
-      </section>
+      </motion.section>
 
-      <DecisionPanel key={replanned ? "replanned" : "base"} dispatch={view.dispatch} />
+      <DecisionPanel dispatch={view.dispatch} />
 
-      {picker && (
-        <DelayPicker batches={view.batches} offline={source === "offline"} pending={pending} error={pickerError}
-          offlineTitle={offlineTitle} onReplan={onReplan} onLoadOffline={onLoadOffline}
-          onClose={() => { setPicker(false); setPickerError(null); }} />
-      )}
+      <AnimatePresence>
+        {picker && (
+          <DelayPicker key="picker" batches={view.batches} offline={source === "offline"} pending={pending} error={pickerError}
+            offlineTitle={offlineTitle} onReplan={onReplan} onLoadOffline={onLoadOffline}
+            onClose={() => { setPicker(false); setPickerError(null); }} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

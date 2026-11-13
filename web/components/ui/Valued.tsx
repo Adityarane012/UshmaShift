@@ -1,9 +1,31 @@
 "use client";
 // The ONLY way a number reaches the screen (web/CLAUDE.md, UI_SPEC §3.1): value, unit, provenance chip.
 // A missing or unknown provenance renders a red UNTAGGED chip, so the bug is visible, not silent.
-import { useId, useState } from "react";
-import { formatValued, PROVENANCE_LABEL, PROVENANCE_MEANING } from "@/lib/format";
+import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
+import { useEffect, useId, useState } from "react";
+import { formatNumber, formatValued, PROVENANCE_LABEL, PROVENANCE_MEANING } from "@/lib/format";
+import { DUR } from "@/lib/motion";
 import type { Provenance, Valued as V } from "@/lib/types";
+
+/** The number on screen eases from its previous value to the new one (UI_SPEC §2.5 "count").
+ *  fromZero: also count up once on first mount (client-rendered KPI tiles only, never server-rendered text). */
+function useCountTo(target: number, enabled: boolean, fromZero: boolean): number {
+  const reduce = useReducedMotion();
+  const live = enabled && !reduce && Number.isFinite(target);
+  const mv = useMotionValue(live && fromZero ? 0 : target);
+  const [shown, setShown] = useState(mv.get());
+  useMotionValueEvent(mv, "change", setShown);
+  useEffect(() => {
+    if (!live) {
+      mv.jump(target);
+      setShown(target);
+      return;
+    }
+    const controls = animate(mv, target, { duration: DUR.count, ease: "easeOut" });
+    return () => controls.stop();
+  }, [target, live, mv]);
+  return shown;
+}
 
 const KNOWN = new Set<string>(Object.keys(PROVENANCE_LABEL));
 
@@ -77,6 +99,8 @@ export function Valued({
   chip = true,
   className = "",
   onColour = false,
+  count = false,
+  fromZero = false,
 }: {
   v: V | null | undefined;
   size?: keyof typeof SIZE;
@@ -85,11 +109,18 @@ export function Valued({
   className?: string;
   /** On a coloured background (ribbon segments): units use the main text colour for 4.5:1 contrast. */
   onColour?: boolean;
+  /** Ease between values when the number changes (re-plans, the landing clock). */
+  count?: boolean;
+  fromZero?: boolean;
 }) {
   const f = formatValued(v);
+  const shown = useCountTo(v?.value ?? Number.NaN, count, fromZero);
+  const moving = count && v != null && shown !== v.value;
+  const display = moving ? formatNumber(shown, v.unit).number : f.number;
   return (
     <span className={`inline-flex items-baseline gap-[6px] whitespace-nowrap ${className}`} data-valued="">
-      <span className={`font-mono tabular-nums ${SIZE[size]} ${v && v.value < 0 ? "text-peak" : ""}`}>{f.number}</span>
+      <span className={`font-mono tabular-nums ${SIZE[size]} ${v && v.value < 0 ? "text-peak" : ""}`}
+        aria-label={moving ? f.number : undefined}>{display}</span>
       {f.unit ? (
         <span className={`font-mono text-[12px] ${onColour ? "text-text" : "text-muted"}`}>
           <Unit unit={f.unit} />

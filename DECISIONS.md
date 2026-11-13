@@ -352,6 +352,31 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   `config/scenarios.yaml`.
 - **Size:** all client JavaScript is ~301 KB gzipped (mostly Recharts), CSS 6 KB; fonts are self-hosted.
 
+## D35. npm 11, Motion-only animation, and the landing day hero — Accepted (13 Nov)
+- **npm 11.21.1** (released 15 Oct 2026). npm 10.9.x, including the newest 10.9.10, crashes resolving this tree
+  ("Cannot read properties of null (reading 'edgesOut')"); 11.21.1 resolves it cleanly. The global npm was upgraded
+  on the dev machine; `web/package.json` pins `"packageManager": "npm@11.21.1"` and `engines.npm >= 11.21.1`.
+  The `legacy-peer-deps` workaround from D34 is removed. `web/.npmrc` now sets `engine-strict=true`, so a package
+  that needs a newer Node fails at install time instead of at test time (as jsdom 30 did).
+- **TypeScript stays at 6.0.3** (D34).
+- **Motion 14.8.0 only; no GSAP, no Lenis.** Supersedes the GSAP + ScrollTrigger + Lenis part of D14, which D14
+  itself allowed. Motion's `useScroll` with a CSS-sticky section gives the same pinned, scroll-scrubbed hero with one
+  library, a smaller bundle, and an MIT licence (GSAP's licence is free but not open source).
+- **Landing hero, "a day in the dye house":** a 420vh section pinned to the screen; scroll runs the clock 00:00 → 24:00.
+  The tariff ring draws by stroke-dashoffset as a pointer rides round it; the tank's fill and the HEAT PUMP ON/OFF
+  label are the reference plan's own slot values; the copy and the ₹/GJ counter follow the tariff window, with the
+  engine's heat-pump cost against the coal line. "Skip the day" jumps to the static final frame below. With
+  `prefers-reduced-motion` the hero is hidden in CSS and the final frame is the page. Copy follows D26: always on in
+  solar hours, off in the evening peak, night a close call.
+- **In-app motion** (only where something changed): staggered entrance of the Dispatcher's panels; the delay picker
+  grows from its button; the re-plan summary slides in; numbers ease from old to new value on re-plan; the slots
+  that moved pulse; the previous heat-pump line fades in as a ghost; chart/table and live/offline pills cross-fade.
+  A decision (Accept/Reject) now clears when the plan changes. Bars do not animate their heights: only transform,
+  opacity and stroke-dashoffset animate (web/CLAUDE.md).
+- **Size:** client JavaScript ~362 KB gzipped across all routes (+61 KB for Motion).
+- Tests: 49 Vitest; 41 Playwright, run against both a live and a refused engine (3 live-only tests skip offline),
+  including the hero at 01:00, 12:00 and 20:30, reduced motion, and the picker's open/close.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)

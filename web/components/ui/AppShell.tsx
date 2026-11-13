@@ -1,8 +1,10 @@
 "use client";
-// App shell (UI_SPEC §2.1): 64 px rail, 56 px top bar with plant, tariff and the offline pill.
+// App shell (UI_SPEC §2.1): 64 px rail, 56 px top bar with plant, tariff and the live/offline pill.
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { fade } from "@/lib/motion";
 import { SourceProvider, useSource } from "@/lib/source-context";
 
 const NAV = [
@@ -25,16 +27,21 @@ function TopBar() {
             {!header.tariffVerified && <span className="ml-1 rounded-sm border border-solar px-1 text-[10px] uppercase text-solar">unverified</span>}
           </span>
         )}
-        {source === "offline" && (
-          <span role="status" data-testid="offline-pill" className="rounded-full border border-solar px-2 py-[2px] font-mono text-[11px] uppercase text-solar">
-            ● offline scenario
-          </span>
-        )}
-        {source === "api" && (
-          <span data-testid="live-pill" className="rounded-full border border-line px-2 py-[2px] font-mono text-[11px] uppercase text-muted">
-            ● live engine
-          </span>
-        )}
+        {/* the pill changes when the data source changes: that change is worth seeing */}
+        <AnimatePresence mode="wait" initial={false}>
+          {source === "offline" && (
+            <motion.span key="offline" {...fade} role="status" data-testid="offline-pill"
+              className="rounded-full border border-solar px-2 py-[2px] font-mono text-[11px] uppercase text-solar">
+              ● offline scenario
+            </motion.span>
+          )}
+          {source === "api" && (
+            <motion.span key="api" {...fade} data-testid="live-pill"
+              className="rounded-full border border-line px-2 py-[2px] font-mono text-[11px] uppercase text-muted">
+              ● live engine
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );
@@ -52,10 +59,11 @@ function Rail() {
             href={n.href}
             aria-current={active ? "page" : undefined}
             title={n.label}
-            className={`flex h-11 w-11 flex-col items-center justify-center rounded-md text-[16px] ${active ? "bg-panel-sunk text-ember" : "text-muted hover:text-text"}`}
+            className={`relative flex h-11 w-11 flex-col items-center justify-center rounded-md text-[16px] ${active ? "text-ember" : "text-muted hover:text-text"}`}
           >
-            <span aria-hidden>{n.glyph}</span>
-            <span className="text-[9px] leading-none">{n.label}</span>
+            {active && <motion.span layoutId="rail-active" className="absolute inset-0 -z-0 rounded-md bg-panel-sunk" />}
+            <span aria-hidden className="relative">{n.glyph}</span>
+            <span className="relative text-[9px] leading-none">{n.label}</span>
           </Link>
         );
       })}
@@ -65,14 +73,16 @@ function Rail() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <SourceProvider>
-      <div className="flex min-h-screen bg-bg text-text xl:h-screen xl:overflow-hidden">
-        <Rail />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar />
-          <main className="min-w-0 flex-1 xl:overflow-hidden">{children}</main>
+    <MotionConfig reducedMotion="user">
+      <SourceProvider>
+        <div className="flex min-h-screen bg-bg text-text xl:h-screen xl:overflow-hidden">
+          <Rail />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopBar />
+            <main className="min-w-0 flex-1 xl:overflow-hidden">{children}</main>
+          </div>
         </div>
-      </div>
-    </SourceProvider>
+      </SourceProvider>
+    </MotionConfig>
   );
 }
