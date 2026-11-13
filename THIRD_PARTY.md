@@ -15,4 +15,20 @@ Rule (D15): a human opens each LICENSE and confirms it before the entry counts. 
 | httpx 0.28 | https://github.com/encode/httpx | BSD-3-Clause (package metadata) | API tests only | **no — check** |
 | setuptools | https://github.com/pypa/setuptools | MIT | build backend for `engine/` | **no — check** |
 
-Not yet installed, planned: Next.js, Recharts, Motion. Add a row when each lands.
+**web/** (versions from `web/package.json`, licences as declared in each package):
+
+| Name | Licence | What we use | Confirmed by a human |
+|---|---|---|---|
+| next 16.4.3 | MIT | app framework | **no — check** |
+| react, react-dom, react-is 19.1.10 | MIT | UI library (react-is: Recharts peer) | **no — check** |
+| recharts 3.10.1 | MIT | Dispatcher charts | **no — check** |
+| tailwindcss, @tailwindcss/postcss 4.3.3 | MIT | styling from tokens | **no — check** |
+| typescript 6.0.3 | Apache-2.0 | type checking, dev only | **no — check** |
+| vitest 4.1.12, @vitejs/plugin-react 6.1.2 | MIT | unit tests, dev only | **no — check** |
+| jsdom 29.1.1 | MIT | DOM for unit tests, dev only | **no — check** |
+| @testing-library/react 16.3.3, @testing-library/dom 10.4.2 | MIT | component tests, dev only | **no — check** |
+| @playwright/test 1.64.1 | Apache-2.0 | end-to-end tests, dev only | **no — check** |
+| @axe-core/playwright 4.14.0 | MPL-2.0 | accessibility checks in tests, dev only; not shipped | **no — check** |
+| Space Grotesk, IBM Plex Sans/Mono (via next/font) | SIL OFL 1.1 | self-hosted fonts | **no — check** |
+
+Planned, not installed: Motion (D14, when an animation needs it).

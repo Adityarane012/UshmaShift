@@ -1,0 +1,40 @@
+/* Design tokens (docs/UI_BRIEF.md §2, docs/UI_SPEC.md §2). The ONLY place colours are written.
+   Colour carries meaning: ember = heat, solar = solar window, peak = evening premium/losses,
+   recovered = savings/tank discharge, electric = heat pump, coal = boiler. */
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-sunk: #13161c;
+  --line: #2a2f3a;
+  --text: #edeae6;
+  --muted: #a8a29e;
+
+  --ember: #ff6b2c;
+  --solar: #fbbf24;
+  --peak: #f87171;
+  --peak-ribbon: #7f1d1d;
+  --recovered: #2dd4bf;
+  --electric: #38bdf8;
+  --coal: #78716c;
+
+  --band-low: #fdba74;
+  --band-mid: #ff6b2c;
+  --band-high: #c2410c;
+
+  /* provenance chips (UI_BRIEF §4). BENCH text uses --muted: #78716c fails 4.5:1 on --panel. */
+  --prov-measured: #38bdf8;
+  --prov-simulated: #a78bfa;
+  --prov-estimated: #fbbf24;
+  --prov-benchmark: #78716c;
+  --prov-assumption: #a8a29e;
+  --prov-untagged: #f87171;
+
+  --radius-card: 10px;
+  --radius-chip: 4px;
+  --rail-w: 64px;
+  --topbar-h: 56px;
+
+  --dur-quick: 150ms;
+  --dur-enter: 280ms;
+  --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

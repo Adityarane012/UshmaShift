@@ -325,6 +325,33 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   `requirements.lock` holds the exact versions the tests passed on (fastapi 0.162.5, starlette 1.10.0,
   httpx 0.28.1, pulp 3.3.2, …), and a test fails if the installed versions differ.
 
+## D34. Web foundation and Dispatcher screen, as built (M1) — Accepted (13 Nov)
+- **Contract additions so the UI never calculates:** `PlanSlots.demand_total_kw_th` (the line the supply stack
+  must meet), `PlanOut.checks` (the constraint list, with tagged margins: demand met, throughput, heat-pump
+  temperature, contract-demand headroom %, every binding limit and warning), `DispatchSection.tank_capacity_kwh_th`.
+  New what-if scenario `contract_too_small` (10 kVA) exists only to show the infeasible state with engine data.
+- **Stack:** Next.js 16.4.3 (App Router, Turbopack), React 19.1.10, TypeScript 6.0.3, Tailwind 4.3.3, Recharts 3.10.1;
+  tests with Vitest 4.1.12 + jsdom 29.1.1 + Testing Library, Playwright 1.64.1 + axe. Every version ≥ 2 weeks old,
+  exact pins, `package-lock.json` committed.
+  - TypeScript 6, not 7: 7 is the native compiler and Next.js type-checks through the JavaScript API.
+  - jsdom 29, not 30: 30 needs Node ≥ 22.22; this machine has 22.14.
+  - `motion` not installed: nothing in Phase 4 animates beyond one CSS fade.
+  - npm 10.9 crashes resolving this tree's peer set ("reading 'edgesOut'"), so `web/.npmrc` sets
+    `legacy-peer-deps=true` and the two required peers are pinned explicitly (`react-is`, `@testing-library/dom`).
+- **Offline:** `npm run sync-scenarios` (run before dev, build, test, e2e) copies `data/scenarios/*.json` to
+  `web/public/scenarios/` (not committed; a test checks the copies are exact). `lib/api.ts` asks `/status` with a
+  1.5 s timeout and falls back to the files; it also falls back when the engine dies mid-session. Offline,
+  "Simulate a delay" offers only the pre-solved `delay_3h`, and says so.
+- **Every payload is checked at runtime** (`lib/guard.ts`, the same rule as `untagged_numbers`); a failure shows an
+  error card instead of numbers. This also proves `types.ts` against real JSON.
+- **Choices against UI_SPEC:** no 15-min / 1-h toggle (hourly sums would be a UI calculation); Modify is disabled with
+  the reason (the API cannot yet re-solve with a heat-pump cap or cut-off time); BENCH chip text uses `--muted`
+  because `#78716C` fails 4.5:1; units on coloured ribbon segments use the main text colour (axe finding);
+  the 1280×720 fit is reached with the plan and decision columns scrolling inside the page, not by the page.
+- **Delay options** (15–360 min, step 15) live in `web/lib/limits.ts`; a test fails if they differ from
+  `config/scenarios.yaml`.
+- **Size:** all client JavaScript is ~301 KB gzipped (mostly Recharts), CSS 6 KB; fonts are self-hosted.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)

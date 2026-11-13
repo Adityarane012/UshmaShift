@@ -64,7 +64,8 @@ cd web ; npm install ; cd ..
 python .\reference\golden.py                       # print the golden numbers
 pytest -q                                           # engine + API tests (pytest.ini); green before any push
 uvicorn api.main:app --reload --port 8000          # API at http://localhost:8000/docs
-cd web ; npm run dev                                # UI at http://localhost:3000
+cd web ; npm run dev                                # UI at http://localhost:3000 (syncs data/scenarios first)
+cd web ; npm test ; npm run e2e                     # Vitest, then Playwright (starts API + web itself)
 python -m ushma.scenarios report                    # print the compiled reference day
 python -m ushma.scenarios batch-plan --seed N       # regenerate config/batch_plan_reference.yaml
 python -m ushma.scenarios dispatch --delay B01,B02 --by 180   # plan vs baselines, optional disruption

@@ -267,7 +267,11 @@ calculate. The UI snaps to the nearest grid point offline and labels it "offline
 
 ---
 
-## Phase 4 — Web foundation + Dispatcher screen · 16–18 Nov · P0 → M1
+## Phase 4 — Web foundation + Dispatcher screen · ✔ done 13 Nov · P0 → M1 reached
+
+**Result (D34):** landing static frame and the Dispatcher, live or offline. Demo steps 1–4 pass end to end in both
+modes (46 slots change after delaying B01–B03 by 3 h). Tests: 317 pytest, 49 Vitest, 31 Playwright (+3 live-only
+skips offline), axe clean on every page. Not built: Modify (needs engine support), hourly toggle (UI calculation).
 
 **Goal:** the screen the whole pitch stands on. Detail in `UI_SPEC.md §4.2`.
 

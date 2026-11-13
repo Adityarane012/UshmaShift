@@ -1,0 +1,8 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+# copies of ../data/scenarios, made by scripts/sync-scenarios.mjs
+public/scenarios/
+test-results/
+playwright-report/
