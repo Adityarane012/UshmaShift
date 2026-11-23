@@ -442,14 +442,33 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   health) need Phase 6 units; if they are cut, the script drops them rather than showing placeholders.
 - Video length and any upload format were not specified; confirm on the submission page before 6 Dec.
 
+## D39. MSEDCL tariff check against the MERC order — Accepted (24 Nov)
+- **Confirmed from the MERC order itself** (Case 75 of 2025, 25 Mar 2026, PDF p.100 "Summary of HT Tariff for FY 2026-27"):
+  HT I(A) demand charge ₹650/kVA/month, energy ₹8.44/kVAh, wheeling ₹0.81/kVAh at HT (₹9.25 total). `demand_rs_per_kva_month`
+  is now 650 in `config/tariffs/msedcl_ht1.yaml`. Later years (p.101-103): demand 700 / 730 / 750, HT I(A) energy 8.23 / 7.52 / 7.45.
+  The base values come from the order, but the config is still tagged `benchmark` / `verified: false` because the ToD part is not.
+- **Not yet confirmed from the order:** the ToD percentages. Secondary sources agree on solar hours 09-17 at -25% (Oct-Mar) and
+  -15% (Apr-Sep), which the config already has, but they put the evening peak (17-24) at **+25%** where the config has +20%
+  (1.20), and say the March 2026 order removed the night rebate, so night is the normal rate (the config already has 1.00).
+- **Why the peak multiplier was not changed yet:** 1.20 appears in the frozen `reference/golden.py` and in SPEC section 9's
+  golden values (clock-flip prices 865 / 737 / 581 / 726 / 872 depend on it). A move to 1.25 is likely right but needs the
+  order's ToD text first, then a new D-entry, SPEC and golden updates, and the tests that pin 1.20 (`test_tariff.py`).
+  Keeping 1.00 is not an option: it would remove the time-of-day signal the product is built on.
+- **Q15, LT/HT threshold:** MERC Supply Code 2021, Regulation 3.2: low-tension three-phase supply up to 160 kW / 200 kVA;
+  11 kV above that, up to 3,000 kVA (5,000 kVA in a metropolitan area or on an express feeder). Sources: a summary citing the
+  regulation number and snippets of MSEDCL's own implementation PDF ("not exceeding 160 kW / 200 kVA"). The older 150 kW / 187 kVA
+  figure is not the current threshold. A plant at exactly 200 kVA is within the LT limit, so HT-I applies only above 200 kVA,
+  unless a plant may choose HT supply, which is not confirmed.
+- **Q3, maximum-demand interval:** one secondary source says "30-minute (or 15-minute) block"; still open.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
 | # | Question | Owner | By |
 |---|---|---|---|
 | Q1 | ~~What must the prototype submission contain?~~ Resolved: a working prototype and a demo video (D38) | C | done |
-| Q2 | Exact MSEDCL HT-I solar rebate %, peak %, energy charge for Nov 2026 (MERC order text) | A | Nov 15 |
-| Q3 | MD integration interval and demand charge ₹/kVA for HT-I | A | Nov 15 |
+| Q2 | Exact MSEDCL HT-I solar rebate %, peak %, energy charge for Nov 2026 (MERC order text). Energy charge confirmed (8.44, D39); ToD % still from secondary sources, peak looks like +25% not +20% | A | Dec 4 |
+| Q3 | ~~Demand charge~~ confirmed: ₹650/kVA/month (D39). Still open: the MD integration interval (15 or 30 minutes) | A | Dec 4 |
 | Q4 | Real coal price/GCV quote for Tarapur or Ichalkaranji | B | Dec 4 |
 | Q5 | Can any team contact share one anonymised dye-house fuel + power bill? | all | Dec 4 |
 | Q6 | Teammates' exam dates (add to PROJECT §10) | all | Nov 12 |
@@ -461,5 +480,5 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q12 | ~~Accept the dispatcher's larger electrification, or cap it?~~ Resolved: D26 | A | done |
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
-| Q15 | MSEDCL LT/HT threshold under the MERC Supply Code 2021: is 200 kVA still HT-I? (D33) | A | Dec 4 |
+| Q15 | ~~LT/HT threshold~~ answered, one check left: LT is up to 160 kW / 200 kVA (D39); is a plant at exactly 200 kVA allowed to choose HT? | A | Dec 4 |
 | Q16 | ~~Upgrade Next.js?~~ Done: 16.4.6, all tests pass (D37) | A | done |

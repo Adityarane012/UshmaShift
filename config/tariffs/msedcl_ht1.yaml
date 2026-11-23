@@ -1,18 +1,24 @@
-# MSEDCL HT-I (industrial) — simplified ToD. SECONDARY SOURCES; verify against MERC order text (DECISIONS Q2/Q3).
+# MSEDCL HT-I (industrial) — simplified ToD.
+# Base rates checked against the MERC order, Case 75 of 2025 (25 Mar 2026), PDF p.100 "Summary of HT Tariff for FY 2026-27"
+# (DECISIONS D39). The ToD multipliers below are still from secondary sources: see the note on `multipliers`.
 id: msedcl_ht1
 utility: MSEDCL (Maharashtra)
 category: HT-I Industry
 regulator_reference: "MERC MYT order, Case 217 of 2024; review Case 75 of 2025; post-remand order 25 Mar 2026"
 billing_basis: kvah
-energy_rs_per_kvah: 8.44          # secondary source (pwrnxt summary) — VERIFY
-demand_rs_per_kva_month: null     # UNKNOWN — VERIFY
+energy_rs_per_kvah: 8.44          # MERC order p.100, HT I(A), FY 2026-27 (matches the earlier secondary source)
+demand_rs_per_kva_month: 650      # MERC order p.100, HT I(A), FY 2026-27. Rises to 700 / 730 / 750 in FY 2027-28 to 2029-30.
+# Wheeling (HT, not EHV) is a further 0.81 Rs/kVAh on the same page (total 9.25). Not modelled: whether ToD applies to it is unconfirmed.
 windows:                          # local time, [start, end)
   - {name: normal, start: "00:00", end: "09:00"}
   - {name: solar,  start: "09:00", end: "17:00"}
   - {name: peak,   start: "17:00", end: "24:00"}
 multipliers:
   annual_average: {normal: 1.00, solar: 0.80, peak: 1.20}   # used by golden tests
-  seasonal:                                                   # VERIFY exact %
+  # TODO verify: secondary sources (konduktor.in, summaries of the 25 Mar 2026 order) say peak is +25%, not +20%, and
+  # solar is -25% Oct-Mar / -15% Apr-Sep (matches). Changing peak to 1.25 changes the SPEC section 9 golden values and
+  # the frozen reference/golden.py, so it waits for the order's ToD text (DECISIONS D39).
+  seasonal:
     apr_sep: {normal: 1.00, solar: 0.85, peak: 1.20}
     oct_mar: {normal: 1.00, solar: 0.75, peak: 1.20}
 provenance: benchmark

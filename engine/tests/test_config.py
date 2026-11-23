@@ -24,7 +24,7 @@ def test_tariff_loads(tariff, flat_tariff):
     assert [w.name for w in tariff.windows] == ["normal", "solar", "peak"]
     assert (tariff.windows[1].start_min, tariff.windows[1].end_min) == (540, 1020)
     assert tariff.verified is False
-    assert tariff.demand_rs_per_kva_month is None
+    assert tariff.demand_rs_per_kva_month == 650.0   # MERC order p.100 (D39)
     assert set(tariff.multipliers) == {"annual_average", "apr_sep", "oct_mar"}
     assert [w.name for w in flat_tariff.windows] == ["flat"]
 
