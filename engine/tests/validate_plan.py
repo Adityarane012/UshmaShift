@@ -53,6 +53,10 @@ TANK_SOC_RANGE = "tank_soc_within_capacity_kwh_th"
 TANK_CYCLIC = "tank_soc_cyclic_kwh_th"
 PLANT_KVA_CONTRACT = "plant_kva_over_contract_kva"
 PLANT_KVA_BASE = "plant_kva_covers_heat_pump_kva"
+PLANT_KVA_DECOMPOSED = "plant_kva_is_base_plus_hp_kva"
+HP_KVA_LIMIT = "hp_kw_th_over_kva_limit"
+RUN_ON_DEMAND_RULE = "run_on_demand_hp_is_min_of_demand_and_limits_kw_th"
+RECOVERED_MATCHES_INPUT = "recovered_matches_input_kw_th"
 NEGATIVE_FLOW = "negative_flow"
 BASELINE_NO_HEAT_PUMP = "baseline_no_heat_pump_uses_no_hp_kw_th"
 BASELINE_NO_TANK = "baseline_no_tank_uses_no_tank_kw_th"
@@ -106,6 +110,9 @@ class PlanInputs:
     grid_ef_t_per_mwh: float
     max_preheat_temp_c: float                  # D26: heat-pump heat is credited to a bath only up to here
     hp_max_delivery_temp_c: float              # SPEC section 3
+    # Optional series. Empty = not supplied, and the checks that need them are skipped.
+    recovered_kw_th: Sequence[float] = ()      # Stage 2 effluent recovery per slot (D18); a DispatchInput's kWh per slot / slot_h
+    base_kva: Sequence[float] = ()             # the plant's own load per slot, before the heat pump (SPEC section 8 'existing_kva_t')
 
 
 @dataclass(frozen=True)
@@ -174,6 +181,10 @@ def check_slot_layout(slots: Sequence[DispatchSlot], inputs: PlanInputs) -> list
         "eligible_kw_th": inputs.eligible_kw_th, "boiler_only_kw_th": inputs.boiler_only_kw_th,
         "non_recipe_kw_th": inputs.non_recipe_kw_th, "price_rs_per_kwh": inputs.price_rs_per_kwh,
     }
+    if inputs.recovered_kw_th:
+        series["recovered_kw_th"] = inputs.recovered_kw_th
+    if inputs.base_kva:
+        series["base_kva"] = inputs.base_kva
     for name, values in series.items():
         if len(values) != n:
             out.append(Violation(None, SLOT_LAYOUT, float(n), float(len(values)), 0.0, f"input {name} has {len(values)} values"))
@@ -194,6 +205,8 @@ def check_demand_unchanged(slots: Sequence[DispatchSlot], inputs: PlanInputs, to
         (DEMAND_UNCHANGED_NON_RECIPE, "demand_non_recipe_kw_th", inputs.non_recipe_kw_th),
         (PRICE_MATCHES_TARIFF, "price_rs_per_kwh", inputs.price_rs_per_kwh),
     )
+    if inputs.recovered_kw_th:
+        pairs += ((RECOVERED_MATCHES_INPUT, "recovered_kw_th", inputs.recovered_kw_th),)
     for name, attr, expected_series in pairs:
         for slot, expected in zip(slots, expected_series):
             actual = float(getattr(slot, attr))
@@ -294,7 +307,12 @@ def check_tank(slots: Sequence[DispatchSlot], inputs: PlanInputs, tol: Tolerance
 
 def check_contract(slots: Sequence[DispatchSlot], inputs: PlanInputs, tol: Tolerance) -> list[Violation]:
     """plant_kva <= contract_kva in every slot (SPEC section 8: existing_kva_t + p_t / PF <= contract_kva), and the plant's kVA
-    covers at least the heat pump's own draw hp_kw_e / pf (the plant's base load cannot be negative)."""
+    covers at least the heat pump's own draw hp_kw_e / pf (the plant's base load cannot be negative).
+
+    When `inputs.base_kva` is given (the plant's own load, e.g. the no-heat-pump baseline's plant_kva, where hp = 0 so
+    plant_kva = base), two more rules use it, so a wrong kVA formula in the plan cannot hide:
+        plant_kva = base_kva + hp_kw_e / pf                                           (kVA)
+        hp_kw_th <= (contract_kva - base_kva) x pf x COP    (SPEC section 8 q_t limit, with x slot_h on both sides; kW_th)"""
     out: list[Violation] = []
     for s in slots:
         if s.plant_kva > inputs.contract_kva + tol.band(s.plant_kva, inputs.contract_kva):
@@ -302,6 +320,14 @@ def check_contract(slots: Sequence[DispatchSlot], inputs: PlanInputs, tol: Toler
         hp_kva = s.hp_kw_e / inputs.pf
         if s.plant_kva < hp_kva - tol.band(s.plant_kva, hp_kva):
             out.append(Violation(s.slot, PLANT_KVA_BASE, hp_kva, s.plant_kva, tol.band(s.plant_kva, hp_kva)))
+    if inputs.base_kva:
+        for s, base in zip(slots, inputs.base_kva):
+            decomposed = base + s.hp_kw_e / inputs.pf
+            if not _near(s.plant_kva, decomposed, tol):
+                out.append(Violation(s.slot, PLANT_KVA_DECOMPOSED, decomposed, s.plant_kva, tol.band(s.plant_kva, decomposed)))
+            limit = max(0.0, inputs.contract_kva - base) * inputs.pf * inputs.cop
+            if s.hp_kw_th > limit + tol.band(s.hp_kw_th, limit):
+                out.append(Violation(s.slot, HP_KVA_LIMIT, limit, s.hp_kw_th, tol.band(s.hp_kw_th, limit)))
     return out
 
 
@@ -323,10 +349,23 @@ def check_non_negative(slots: Sequence[DispatchSlot], tol: Tolerance) -> list[Vi
     return out
 
 
-def check_strategy(plan: DispatchPlan, tol: Tolerance) -> list[Violation]:
-    """Baselines are defined by what they leave out (SPEC section 8): (a) no heat pump at all, (b) run on demand, no tank."""
+def _run_on_demand_limits(plan: DispatchPlan, inputs: PlanInputs) -> list[float | None]:
+    """limit_t = min(hp_kw_th_max, (contract_kva - base_kva_t) x pf x COP) for baseline (b); None when it cannot be evaluated."""
+    if plan.strategy != "run_on_demand" or not inputs.base_kva:
+        return [None] * len(plan.slots)
+    return [min(inputs.hp_kw_th_max, max(0.0, inputs.contract_kva - base) * inputs.pf * inputs.cop) for base in inputs.base_kva]
+
+
+def check_strategy(plan: DispatchPlan, inputs: PlanInputs, tol: Tolerance) -> list[Violation]:
+    """Baselines are defined by what they leave out (SPEC section 8): (a) no heat pump at all, (b) run on demand, no tank.
+        (b): hp_kw_th = min(eligible - recovered, limit_t), limit_t = min(hp_kw_th_max, (contract_kva - base_kva) x pf x COP)
+             (needs `inputs.base_kva`; kW_th)"""
     out: list[Violation] = []
-    for s in plan.slots:
+    for s, limit_kw_th in zip(plan.slots, _run_on_demand_limits(plan, inputs)):
+        if limit_kw_th is not None:
+            want = min(s.demand_eligible_kw_th - s.recovered_kw_th, limit_kw_th)
+            if not _near(s.hp_kw_th, want, tol):
+                out.append(Violation(s.slot, RUN_ON_DEMAND_RULE, want, s.hp_kw_th, tol.band(s.hp_kw_th, want)))
         if plan.strategy == "no_heat_pump":
             for value in (s.hp_kw_th, s.hp_kw_e, s.hp_to_process_kw_th, s.hp_to_tank_kw_th):
                 if abs(value) > tol.negative_floor:
@@ -433,7 +472,7 @@ def validate_plan(plan: DispatchPlan, inputs: PlanInputs, tol: Tolerance = Toler
     out += check_tank(slots, inputs, tol)
     out += check_contract(slots, inputs, tol)
     out += check_non_negative(slots, tol)
-    out += check_strategy(plan, tol)
+    out += check_strategy(plan, inputs, tol)
     if plan.totals is not None:
         out += check_totals(slots, plan.totals, inputs, tol)
     return out

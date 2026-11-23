@@ -22,6 +22,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 import validate_plan as vp
+from ushma import config
 from ushma.types import DispatchPlan, DispatchSlot, DispatchTotals
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -267,6 +268,64 @@ def test_tolerance_band_accepts_noise_and_rejects_real_errors():
     assert _found(vp.validate_plan(real, HAND_INPUTS), vp.HEAT_BALANCE_ELIGIBLE, slot=2)
 
 
+# ---------------------------------------------------------------- optional inputs: base kVA (SPEC section 8) and recovered heat (D18)
+HAND_BASE_KVA = (50.0, 50.0, 60.0, 60.0)          # plant_kva - hp_kw_e / pf: 87.5 - 30 / 0.8 = 50 and 60 - 0 = 60
+HAND_RECOVERED_KW_TH = (10.0,) * 4
+HAND_FULL_INPUTS = dataclasses.replace(HAND_INPUTS, base_kva=HAND_BASE_KVA, recovered_kw_th=HAND_RECOVERED_KW_TH)
+
+
+def test_valid_hand_plan_passes_with_base_kva_and_recovered_supplied():
+    assert vp.validate_plan(HAND_PLAN, HAND_FULL_INPUTS) == []
+
+
+def test_plant_kva_that_forgets_the_power_factor_is_caught_even_when_under_contract():
+    """plant_kva = base + hp_kw_e / pf. A plan reporting base + hp_kw_e (50 + 30 = 80) is under the 100 kVA contract, so only the
+    decomposition can see it."""
+    broken = _with_slot(_with_slot(HAND_PLAN, 0, plant_kva=80.0), 1, plant_kva=80.0)
+    violations = vp.validate_plan(broken, HAND_FULL_INPUTS)
+    assert not _found(violations, vp.PLANT_KVA_CONTRACT)
+    hits = _found(violations, vp.PLANT_KVA_DECOMPOSED, slot=0)
+    assert len(hits) == 1 and hits[0].expected == pytest.approx(87.5) and hits[0].actual == pytest.approx(80.0)
+
+
+def test_heat_pump_above_the_kva_limit_is_caught():
+    """SPEC section 8: q <= (contract - base) x pf x COP. Contract 80 with base 50 gives (80 - 50) x 0.8 x 4 = 96 kW_th < 120."""
+    violations = vp.validate_plan(HAND_PLAN, dataclasses.replace(HAND_FULL_INPUTS, contract_kva=80.0))
+    hits = _found(violations, vp.HP_KVA_LIMIT)
+    assert sorted(v.slot for v in hits) == [0, 1]
+    assert hits[0].expected == pytest.approx(96.0) and hits[0].actual == pytest.approx(120.0)
+
+
+def test_recovered_heat_that_differs_from_the_input_is_caught():
+    broken = _with_slot(HAND_PLAN, 3, recovered_kw_th=20.0)
+    assert _found(vp.validate_plan(broken, HAND_FULL_INPUTS), vp.RECOVERED_MATCHES_INPUT, slot=3)
+
+
+# Baseline (b), run on demand, no tank (SPEC section 8): q = min(eligible - recovered, limit_t); limit_t = min(120, (100 - base) x 0.8 x 4)
+# = 120 in every slot, eligible - recovered = 90, so q = 90 kW_th. Hand totals over 6 h slots: boiler (15 + 5 + 5 + 15) x 6 = 240 kWh_th,
+# fuel 240 / 0.6 / 277.78 = 1.43999 GJ, fuel cost 1.43999 x 477.6918 = 687.871 Rs, electricity 22.5 x 4 x 6 = 540 kWh costing
+# 6 x 22.5 x (5 + 5 + 10 + 10) = 4050 Rs, heat pump heat 90 x 4 x 6 = 2160 kWh_th, co2 = 1.43999 x 0.0906 + 0.54 x 0.675 = 0.49496 t.
+_ROD_BOILER_ONLY = (10.0, 0.0, 0.0, 10.0)
+_ROD_SLOTS = tuple(
+    _slot(t, price, 100.0, only, 5.0, 10.0, 22.5, 90.0, 90.0, 0.0, 0.0, 0.0, 0.0, only, 5.0 + only, (5.0 + only) / 0.8, base + 28.125)
+    for t, (price, only, base) in enumerate(zip((5.0, 5.0, 10.0, 10.0), _ROD_BOILER_ONLY, HAND_BASE_KVA)))
+_ROD_TOTALS = DispatchTotals(
+    cost_rs=4737.870679322, fuel_cost_rs=687.870679322, electricity_cost_rs=4050.0, fuel_gj=1.43998848009, hp_elec_kwh=540.0,
+    hp_heat_kwh_th=2160.0, boiler_heat_kwh_th=240.0, recovered_kwh_th=240.0, tank_loss_kwh_th=0.0, co2_t=0.494962956296,
+    peak_kva=88.125, peak_boiler_output_kw_th=18.75)
+RUN_ON_DEMAND_PLAN = DispatchPlan(strategy="run_on_demand", status="optimal", message="", slots=_ROD_SLOTS, totals=_ROD_TOTALS)
+
+
+def test_valid_run_on_demand_baseline_has_no_violations():
+    assert vp.validate_plan(RUN_ON_DEMAND_PLAN, HAND_FULL_INPUTS) == []
+
+
+def test_run_on_demand_that_runs_less_than_the_limits_allow_is_caught():
+    """A tighter heat pump (60 kW_th) would give q = 60, not the 90 this plan runs: the baseline rule fires in every slot."""
+    violations = vp.validate_plan(RUN_ON_DEMAND_PLAN, dataclasses.replace(HAND_FULL_INPUTS, hp_kw_th_max=60.0))
+    assert sorted(v.slot for v in _found(violations, vp.RUN_ON_DEMAND_RULE)) == [0, 1, 2, 3]
+
+
 # ---------------------------------------------------------------- step split and energy conservation (SPEC section 5, D26)
 def _step(fill, target, heating, hold, eligible, boiler_only):
     return vp.StepSplit(fill_temp_c=fill, target_temp_c=target, heating_kwh_th=heating, hold_loss_kwh_th=hold,
@@ -467,28 +526,47 @@ def _plan_from_json(block: dict) -> DispatchPlan:
     return DispatchPlan(strategy=block["strategy"], status=block["status"], message=block["message"], slots=slots, totals=totals)
 
 
-def _inputs_from_scenario(scenario: dict) -> vp.PlanInputs:
-    """Inputs for the validator from the scenario's own plant, demand and tariff blocks (the engine's loaded config, per D31/D32).
-    Non-recipe heat is rebuilt from D30: non_recipe_heat_gj_per_day x 277.78 / slots_per_day, as a per-slot power."""
-    p = {item["field"]: float(item["value"]["value"]) for item in scenario["plant"]["inputs"] if isinstance(item["value"]["value"], (int, float))}
+def _config_for(scenario: dict):
+    """Plant, tariff and the scenario's contract override, straight from config/ (not from the scenario file's echo)."""
+    plant = config.load_plant("plant_reference")
+    tariff = config.load_tariff(plant.tariff_id)
+    overrides = config.load_scenario_config()["scenarios"][scenario["scenario"]["id"]].get("overrides", {})
+    contract_kva = float(overrides["contract_kva"]["value"]) if "contract_kva" in overrides else plant.contract_kva
+    return plant, tariff, contract_kva
+
+
+def _inputs_from_scenario(scenario: dict, base_kva: tuple[float, ...] = ()) -> vp.PlanInputs:
+    """Validator inputs from config/ (plant, tariff, scenario overrides) plus the compiled demand series from the scenario file.
+    Price per slot = energy_rs_per_kvah / pf x multiplier(window, season)  (SPEC section 1); tank capacity = m3 x 1.163 x dT (section 4);
+    non-recipe heat = non_recipe_heat_gj_per_day x 277.78 / slots_per_day as a per-slot power (D30). Recovered heat has no independent
+    source in a scenario file, so it is not supplied here (the plan's own value is used in the balance)."""
+    plant, tariff, contract_kva = _config_for(scenario)
     demand = scenario["demand"]
     slot_minutes = float(demand["slot_minutes"])
     slot_h = slot_minutes / 60.0
     eligible = _values(demand["eligible_kw_th"])
     n = len(eligible)
+    multipliers = tariff.multipliers[scenario["tariff"]["season"]]
     price = []
     for t in range(n):
         minute = t * slot_minutes
-        window = next(w for w in scenario["tariff"]["windows"] if w["start_min"] <= minute < w["end_min"])
-        price.append(float(window["price_rs_per_kwh"]["value"]))
+        window = next(w for w in tariff.windows if w.start_min <= minute < w.end_min)
+        price.append(tariff.energy_rs_per_kvah / plant.pf * multipliers[window.name])
     return vp.PlanInputs(
         slot_h=slot_h, eligible_kw_th=eligible, boiler_only_kw_th=_values(demand["boiler_only_kw_th"]),
-        non_recipe_kw_th=(p["non_recipe_heat_gj_per_day"] * vp.KWH_PER_GJ / n / slot_h,) * n, price_rs_per_kwh=tuple(price),
-        cop=p["hp_cop"], hp_kw_th_max=p["hp_kw_th_max"], tank_capacity_kwh_th=float(scenario["dispatch"]["tank_capacity_kwh_th"]["value"]),
-        tank_loss_per_day=p["tank_loss_per_day"], contract_kva=p["contract_kva"], pf=p["pf"],
-        boiler_eff=p["boiler_eff_after_fixes"] * p["distribution_eff_after_fixes"], distribution_eff=p["distribution_eff_after_fixes"],
-        coal_rs_per_kg=p["coal_rs_per_kg"], coal_gcv_kcal_per_kg=p["coal_gcv_kcal_per_kg"], fuel_ef_t_per_gj=p["fuel_ef_t_per_gj"],
-        grid_ef_t_per_mwh=p["grid_ef_t_per_mwh"], max_preheat_temp_c=p["max_preheat_temp_c"], hp_max_delivery_temp_c=p["hp_max_delivery_temp_c"])
+        non_recipe_kw_th=(plant.non_recipe_heat_gj_per_day * vp.KWH_PER_GJ / n / slot_h,) * n, price_rs_per_kwh=tuple(price),
+        cop=plant.hp_cop, hp_kw_th_max=plant.hp_kw_th_max, tank_capacity_kwh_th=plant.tank_m3 * SPEC_KWH_TH_PER_M3_K * plant.tank_delta_t_k,
+        tank_loss_per_day=plant.tank_loss_per_day, contract_kva=contract_kva, pf=plant.pf,
+        boiler_eff=plant.boiler_eff_after_fixes * plant.distribution_eff_after_fixes, distribution_eff=plant.distribution_eff_after_fixes,
+        coal_rs_per_kg=plant.coal_rs_per_kg, coal_gcv_kcal_per_kg=plant.coal_gcv_kcal_per_kg, fuel_ef_t_per_gj=plant.fuel_ef_t_per_gj,
+        grid_ef_t_per_mwh=plant.grid_ef_t_per_mwh, max_preheat_temp_c=plant.max_preheat_temp_c,
+        hp_max_delivery_temp_c=plant.hp_max_delivery_temp_c, base_kva=base_kva)
+
+
+def _base_kva_of(scenario: dict) -> tuple[float, ...]:
+    """The plant's own load per slot: the no-heat-pump baseline's plant_kva, where the heat pump draws nothing (SPEC section 8
+    'existing_kva + p / PF' with p = 0). The no-heat-pump baseline itself is the source, so it is checked without base_kva."""
+    return _values(scenario["dispatch"]["baselines"]["no_heat_pump"]["slots"]["plant_kva"])
 
 
 SCENARIO_FILES = sorted(glob.glob(str(SCENARIO_DIR / "*.json")))
@@ -529,7 +607,8 @@ def test_scenario_files_exist():
 def test_scenario_plan_has_zero_violations(path, strategy):
     scenario, block = _load(path, strategy)
     plan = _plan_from_json(block)
-    violations = vp.validate_plan(plan, _inputs_from_scenario(scenario))
+    base_kva = () if strategy == "no_heat_pump" or block["slots"] is None else _base_kva_of(scenario)
+    violations = vp.validate_plan(plan, _inputs_from_scenario(scenario, base_kva))
     assert violations == [], "\n".join(f"slot {v.slot} {v.constraint}: expected {v.expected}, actual {v.actual}, tol {v.tolerance} {v.detail}"
                                        for v in violations[:10])
 
@@ -596,6 +675,37 @@ def test_scenario_plan_demand_energy_equals_the_batches_total(path):
     eligible = sum(b["eligible_kwh_th"]["value"] for b in scenario["batches"])
     only = sum(b["boiler_only_kwh_th"]["value"] for b in scenario["batches"])
     assert vp.check_energy_conserved(plan.slots, eligible, only, slot_h, vp.Tolerance()) == []
+
+
+@pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: Path(p).stem)
+def test_scenario_plant_echo_matches_config(path):
+    """The inputs the scenario file echoes (plant.inputs) equal config/plant_reference.yaml, except the contract override of a what-if."""
+    scenario = _utf8_json(path)
+    if "dispatch" not in scenario:
+        pytest.skip("no dispatch plan in this file")
+    plant, _, contract_kva = _config_for(scenario)
+    checked = 0
+    for item in scenario["plant"]["inputs"]:
+        field = item["field"]
+        if not hasattr(plant, field) or not isinstance(getattr(plant, field), float):
+            continue
+        want = contract_kva if field == "contract_kva" else getattr(plant, field)
+        assert item["value"]["value"] == pytest.approx(want, rel=1e-9), field
+        checked += 1
+    assert checked >= 20
+
+
+@pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: Path(p).stem)
+def test_scenario_tariff_windows_match_spec_section_1(path):
+    """price_rs_per_kwh(window) = energy_rs_per_kvah / pf x multiplier, from config/tariffs; the 8.44 / 0.95 = 8.8842 normal price is typed by hand."""
+    scenario = _utf8_json(path)
+    if "dispatch" not in scenario:
+        pytest.skip("no dispatch plan in this file")
+    plant, tariff, _ = _config_for(scenario)
+    assert tariff.energy_rs_per_kvah / plant.pf == pytest.approx(8.8842, abs=1e-4)
+    for window in scenario["tariff"]["windows"]:
+        want = tariff.energy_rs_per_kvah / plant.pf * tariff.multipliers[scenario["tariff"]["season"]][window["name"]]
+        assert window["price_rs_per_kwh"]["value"] == pytest.approx(want, rel=1e-8)
 
 
 def test_planner_grid_is_not_a_dispatch_scenario():
