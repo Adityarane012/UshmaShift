@@ -237,11 +237,16 @@ class PlannerSection(Model):
     co2_kg_per_kg_fabric: dict[str, Valued]
     sizing: Sizing
     clock_flip: list[ClockFlipItem]
+    window_cost_rs_per_gj: dict[str, Valued]
+    assumption_keys: list[str]
 
 
 class Kpi(Model):
     id: str
     value: Valued
+
+
+VerdictState = Literal["go", "go_if_at_most", "not_yet"]
 
 
 class Action(Model):
@@ -250,6 +255,7 @@ class Action(Model):
     net_rs_per_year: Valued
     needs: str
     screen: str
+    verdict: VerdictState | None
 
 
 class OverviewSection(Model):
@@ -294,6 +300,10 @@ class GridPoint(Model):
     payback_target_years: Valued
     s3_net_rs_per_year: dict[str, Valued]
     breakeven_capex_rs: dict[str, Valued]
+    fuel_saved_rs_per_year: Valued
+    electricity_cost_rs_per_year: dict[str, Valued]
+    verdict_state: dict[str, VerdictState]
+    flip_direction: dict[str, Literal["above", "below"]]
 
 
 class PlannerGrid(Model):
@@ -301,6 +311,9 @@ class PlannerGrid(Model):
     season: str
     windows: list[str]
     points: list[GridPoint]
+    fuel_saved_gj_per_day: Valued
+    electricity_added_kwh_per_day: Valued
+    flip_coal_rs_per_kg: dict[str, Valued]
 
 
 # ---------------------------------------------------------------- requests and responses
@@ -357,6 +370,12 @@ class PlanRequest(Model):
     month: int | None = None
 
 
+class VerdictOut(Model):
+    state: VerdictState
+    gap_rs: Valued | None
+    reasons: list[str]
+
+
 class Decision(Model):
     run_window: str
     net_rs_per_year: Valued
@@ -364,6 +383,13 @@ class Decision(Model):
     quote_rs: Valued | None
     payback_years: Valued | None
     payback_note: str | None
+    fuel_saved_gj_per_day: Valued
+    fuel_saved_rs_per_year: Valued
+    electricity_added_kwh_per_day: Valued
+    electricity_cost_rs_per_year: Valued
+    flip_coal_rs_per_kg: Valued | None
+    flip_direction: Literal["above", "below"] | None
+    verdict: VerdictOut
 
 
 class PlanResponse(Model):

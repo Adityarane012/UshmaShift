@@ -1,4 +1,5 @@
 """Engine results → tagged JSON (invariant 5, D31). Uses the reference payload built once per session."""
+import json
 import math
 from pathlib import Path
 
@@ -147,6 +148,11 @@ def outputs(built, plant, tariff):
                                                     payback_target_years=4, run_window="solar", quote_rs=3e6),
         "plan_pv": payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=12,
                                                  payback_target_years=6, run_window="pv", month=11),
+        # paths the verdict adds: never pays back (payback null), and a quote above breakeven (gap_rs set)
+        "plan_peak_quote": payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9,
+                                                         payback_target_years=4, run_window="peak", quote_rs=3e6),
+        "plan_solar_dear_quote": payloads.plan_request_payload(plant, tariff, "assumption", coal_rs_per_kg=9,
+                                                               payback_target_years=4, run_window="solar", quote_rs=9e6),
     }
     everything = {**built, **requests}
     raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
@@ -389,3 +395,127 @@ def test_tank_capacity_is_published(ref, plant):
     cap = ref["dispatch"]["tank_capacity_kwh_th"]
     assert cap["value"] == pytest.approx(storage.capacity_kwh_th(plant.tank_m3, plant.tank_delta_t_k))
     assert cap["provenance"] == "estimated" and cap["unit"] == "kWh_th"
+
+# ---------------------------------------------------------------- Phase 5: verdict, window costs, grid parity (D36)
+WINDOWS = ["normal", "solar", "peak", "pv"]
+
+
+def _plan(plant, tariff, **kw):
+    base = dict(coal_rs_per_kg=9, payback_target_years=4, run_window="solar")
+    return payloads.plan_request_payload(plant, tariff, "assumption", **{**base, **kw})
+
+
+def _values(obj):
+    """Values, units and tags of a (nested) tagged payload, without the source lists."""
+    if isinstance(obj, dict) and "value" in obj:
+        return (obj["value"], obj["unit"], obj["provenance"])
+    if isinstance(obj, dict):
+        return {k: _values(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_values(v) for v in obj]
+    return obj
+
+
+def test_decision_carries_verdict_parts_and_flip(plant, tariff):
+    d = _plan(plant, tariff)["decision"]
+    assert d["verdict"] == {"state": "go_if_at_most", "gap_rs": None, "reasons": []}
+    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)           # SPEC §9
+    assert d["fuel_saved_gj_per_day"]["value"] == pytest.approx(28.65, abs=0.01)
+    assert d["electricity_added_kwh_per_day"]["value"] == pytest.approx(1517.5, abs=0.1)
+    assert d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"] == pytest.approx(
+        d["net_rs_per_year"]["value"], rel=1e-9)                                           # invariant 2
+    assert d["flip_coal_rs_per_kg"]["value"] == pytest.approx(7.09, abs=0.01)
+    assert d["flip_direction"] == "below"                                                  # coal below ₹7.09 flips it
+
+
+def test_decision_states_over_coal_and_windows(plant, tariff):
+    assert _plan(plant, tariff, coal_rs_per_kg=7)["decision"]["verdict"]["state"] == "not_yet"
+    d12 = _plan(plant, tariff, coal_rs_per_kg=12)["decision"]
+    assert d12["verdict"]["state"] == "go_if_at_most"
+    assert d12["breakeven_capex_rs"]["value"] > _plan(plant, tariff)["decision"]["breakeven_capex_rs"]["value"]
+    peak = _plan(plant, tariff, run_window="peak", quote_rs=3e6)["decision"]
+    assert peak["verdict"]["state"] == "not_yet" and peak["verdict"]["reasons"] == ["window_dearer_than_coal"]
+    assert peak["payback_years"] is None and "Never pays back" in peak["payback_note"]
+    assert peak["flip_direction"] == "above" and peak["flip_coal_rs_per_kg"]["value"] == pytest.approx(10.64, abs=0.01)
+    go = _plan(plant, tariff, quote_rs=3e6)["decision"]
+    assert go["verdict"]["state"] == "go" and go["verdict"]["gap_rs"] is None and go["payback_years"]["value"] < 4
+
+
+def test_quote_above_breakeven_gives_the_gap_in_rupees(plant, tariff):
+    d = _plan(plant, tariff, quote_rs=9e6)["decision"]
+    gap = d["verdict"]["gap_rs"]
+    assert d["verdict"]["state"] == "go_if_at_most"
+    assert gap["value"] == pytest.approx(9e6 - d["breakeven_capex_rs"]["value"], abs=1)
+    assert gap["unit"] == "₹" and gap["provenance"] == "estimated"
+    assert "request.quote_rs" in gap["source"] and "request.coal_rs_per_kg" in gap["source"]
+
+
+def test_window_costs_are_the_clock_flip_costs(ref):
+    p = ref["planner"]
+    flip = {c["id"].removeprefix("heat_pump_"): c["rs_per_gj_useful"] for c in p["clock_flip"] if c["id"].startswith("heat_pump_")}
+    assert set(p["window_cost_rs_per_gj"]) == set(WINDOWS) and set(flip) == {"normal", "solar", "peak"}
+    for w, v in flip.items():
+        assert p["window_cost_rs_per_gj"][w]["value"] == v["value"]
+        assert p["window_cost_rs_per_gj"][w]["source"] == v["source"]          # one function, same number, same sources
+    assert p["window_cost_rs_per_gj"]["pv"]["value"] == pytest.approx(327.0, abs=0.5)
+    assert "plant.stage3_heat_pump.pv_rs_per_kwh" in p["window_cost_rs_per_gj"]["pv"]["source"]
+    assert "tariffs/msedcl_ht1" not in p["window_cost_rs_per_gj"]["pv"]["source"]
+
+
+def test_assumption_keys_are_sorted_assumption_inputs(ref, plant, tariff):
+    keys = ref["planner"]["assumption_keys"]
+    assert keys == sorted(keys) and len(keys) == len(set(keys)) and len(keys) >= 15
+    inputs = {i["key"]: i["value"]["provenance"] for i in ref["plant"]["inputs"]}
+    for k in keys:
+        if k in inputs:                                  # run_window and the machine fleet are tagged outside the register
+            assert inputs[k] == "assumption", k
+    assert "plant.fuel.price_rs_per_kg" in keys and "plant.stage3_heat_pump.run_window" in keys
+    assert "plant.emission_factors.coal_indian_t_per_gj" not in keys       # a benchmark, not an assumption
+    typed = _plan(plant, tariff)["planner"]["assumption_keys"]
+    assert "request.coal_rs_per_kg" in typed and "request.run_window" in typed
+
+
+def test_overview_heat_pump_action_has_its_verdict(built, ref):
+    acts = {a["id"]: a for a in ref["overview"]["actions"]}
+    assert acts["heat_pump_and_tank"]["verdict"] == "go_if_at_most"
+    assert acts["boiler_fixes"]["verdict"] is None and acts["effluent_recovery"]["verdict"] is None
+
+
+def test_grid_equals_the_request_for_every_point_and_window(built, plant, tariff):
+    """Offline mode trusts the grid, so each point must say what the live engine would (values and states)."""
+    grid = built["planner_grid"]
+    assert grid["windows"] == WINDOWS
+    for pt in grid["points"]:
+        coal, years = pt["coal_rs_per_kg"]["value"], pt["payback_target_years"]["value"]
+        for w in WINDOWS:
+            d = _plan(plant, tariff, coal_rs_per_kg=coal, payback_target_years=years, run_window=w)["decision"]
+            assert pt["s3_net_rs_per_year"][w]["value"] == pytest.approx(d["net_rs_per_year"]["value"], rel=1e-9)
+            assert pt["breakeven_capex_rs"][w]["value"] == pytest.approx(d["breakeven_capex_rs"]["value"], rel=1e-9)
+            assert pt["electricity_cost_rs_per_year"][w]["value"] == pytest.approx(d["electricity_cost_rs_per_year"]["value"], rel=1e-9)
+            assert pt["fuel_saved_rs_per_year"]["value"] == pytest.approx(d["fuel_saved_rs_per_year"]["value"], rel=1e-9)
+            assert pt["verdict_state"][w] == d["verdict"]["state"]
+            assert pt["flip_direction"][w] == d["flip_direction"]
+            assert grid["flip_coal_rs_per_kg"][w]["value"] == pytest.approx(d["flip_coal_rs_per_kg"]["value"], rel=1e-12)
+    assert grid["fuel_saved_gj_per_day"]["value"] == pytest.approx(d["fuel_saved_gj_per_day"]["value"])
+    assert grid["electricity_added_kwh_per_day"]["value"] == pytest.approx(d["electricity_added_kwh_per_day"]["value"])
+
+
+def test_coal_independent_fields_are_identical_at_any_coal_price(plant, tariff):
+    """Offline composes the grid (₹ items) with reference_day (everything else): that is only sound if
+    nothing else moves with the coal price."""
+    lo, hi = _plan(plant, tariff, coal_rs_per_kg=7)["planner"], _plan(plant, tariff, coal_rs_per_kg=12)["planner"]
+    for key in ("fuel_gj_per_day", "sizing", "sec_mj_per_kg", "window_cost_rs_per_gj", "co2_kg_per_kg_fabric",
+                "recovered_gj_per_day", "hp_heat_gj_per_day", "useful_gj_per_day"):
+        assert _values(lo[key]) == _values(hi[key]), key
+    assert lo["saving_rs_per_year"]["s1"]["value"] != hi["saving_rs_per_year"]["s1"]["value"]     # ₹ items do move
+
+
+def test_grid_flip_markers_sit_where_the_verdict_changes(built):
+    """Along the coal axis the state changes at the flip price: below it not_yet, above it go_if_at_most."""
+    grid = built["planner_grid"]
+    for w in WINDOWS:
+        flip = grid["flip_coal_rs_per_kg"][w]["value"]
+        for pt in grid["points"]:
+            coal = pt["coal_rs_per_kg"]["value"]
+            expected = "go_if_at_most" if coal > flip else "not_yet"
+            assert pt["verdict_state"][w] == expected, (w, coal, flip)

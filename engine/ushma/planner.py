@@ -6,9 +6,11 @@ will not match exactly; the 30-day evaluation replaces these estimates.
 """
 from __future__ import annotations
 
+import math
+
 from ushma import boiler, carbon, heatpump, storage, tariff as tariff_mod
-from ushma.types import Plant, StagedPlan, Tariff
-from ushma.units import KWH_PER_GJ, MJ_PER_KWH
+from ushma.types import Plant, Stage3Breakdown, StagedPlan, Tariff, Verdict
+from ushma.units import KWH_PER_GJ, MJ_PER_KWH, gcv_mj_per_kg
 
 
 def sec_mj_per_kg(fuel_gj_per_day: float, elec_kwh_per_day: float, fabric_t_per_day: float) -> float:
@@ -114,3 +116,97 @@ def staged(plant: Plant, tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE
         hp_kw_e=hp_elec_kwh / run_h, hp_kw_th=hp_heat_kwh_th / run_h,
         tank_m3=storage.tank_m3_for(hp_heat_kwh_th, run_h, p.tank_delta_t_k),
     )
+
+
+# ---------------------------------------------------------------- Phase 5: verdict, flip price, window costs (D36)
+PV_WINDOW = "pv"
+"""Run-window name for heat-pump electricity from the plant's own solar (priced at pv_rs_per_kwh)."""
+
+
+def window_price_rs_per_kwh(plant: Plant, tariff: Tariff, window: str,
+                            season: str = tariff_mod.ANNUAL_AVERAGE) -> float:
+    """Electricity price the heat pump pays when it runs in `window`   [₹/kWh]  (SPEC §1).
+
+    'pv' is the plant's own solar at pv_rs_per_kwh; any other name is a tariff window.
+    """
+    if window == PV_WINDOW:
+        return plant.pv_rs_per_kwh
+    return tariff_mod.price_rs_per_kwh(tariff, window, plant.pf, season)
+
+
+def window_names(tariff: Tariff) -> list[str]:
+    """Tariff window names in day order, then 'pv'."""
+    return list(dict.fromkeys(w.name for w in tariff.windows)) + [PV_WINDOW]
+
+
+def run_window_rs_per_gj(plant: Plant, tariff: Tariff, window: str,
+                         season: str = tariff_mod.ANNUAL_AVERAGE) -> float:
+    """Heat-pump cost of one GJ of useful heat if run in `window`   [₹/GJ useful]  (SPEC §3).
+
+        277.78 / COP × (1 + tank_loss) × price_rs_per_kwh(window)
+    """
+    return heatpump.hp_rs_per_gj_useful(plant.hp_cop, plant.tank_loss_per_day,
+                                        window_price_rs_per_kwh(plant, tariff, window, season))
+
+
+def stage3_breakdown(plant: Plant, tariff: Tariff, window: str,
+                     season: str = tariff_mod.ANNUAL_AVERAGE) -> Stage3Breakdown:
+    """Stage 3 split into fuel saved, electricity added and net, for one run window (SPEC §9).
+
+        fuel_saved_gj_per_day = F2 − F3
+        fuel_saved_rs_per_year = fuel_saved_gj_per_day × coal_rs_per_gj_fuel × operating_days
+        electricity_cost_rs_per_year = hp_elec_kwh_per_day × price_rs_per_kwh(window) × operating_days
+    """
+    plan = staged(plant, tariff, season)
+    days = plant.operating_days_per_year
+    saved_gj = plan.fuel_s12_gj_per_day - plan.fuel_s3_gj_per_day
+    saved_rs = saved_gj * boiler.coal_rs_per_gj_fuel(plant.coal_rs_per_kg, plant.coal_gcv_kcal_per_kg) * days
+    elec_rs = plan.hp_elec_kwh_per_day * window_price_rs_per_kwh(plant, tariff, window, season) * days
+    return Stage3Breakdown(window=window, fuel_saved_gj_per_day=saved_gj, fuel_saved_rs_per_year=saved_rs,
+                           electricity_added_kwh_per_day=plan.hp_elec_kwh_per_day,
+                           electricity_cost_rs_per_year=elec_rs, net_rs_per_year=saved_rs - elec_rs)
+
+
+def flip_coal_rs_per_kg(plant: Plant, tariff: Tariff, window: str,
+                        season: str = tariff_mod.ANNUAL_AVERAGE) -> float | None:
+    """Coal price at which running the heat pump in `window` saves exactly nothing   [₹/kg]  (D36).
+
+    Stage 3 net is linear in the coal price, so it can be solved directly:
+
+        fuel_saved_gj × (coal / gcv_mj_per_kg) × 1000  =  hp_elec_kwh × price_rs_per_kwh(window)
+        coal* = hp_elec_kwh × price × gcv_mj_per_kg / (fuel_saved_gj × 1000)
+
+    Above coal* the heat pump saves money in that window, below it it does not. Independent of the plant's
+    own coal price and of the payback target. None when Stage 3 saves no fuel (nothing to flip).
+    """
+    plan = staged(plant, tariff, season)
+    saved_gj = plan.fuel_s12_gj_per_day - plan.fuel_s3_gj_per_day
+    if saved_gj <= 0:
+        return None
+    price = window_price_rs_per_kwh(plant, tariff, window, season)
+    return plan.hp_elec_kwh_per_day * price * gcv_mj_per_kg(plant.coal_gcv_kcal_per_kg) / (saved_gj * 1000)
+
+
+def verdict(net_rs_per_year: float, payback_target_years: float, quote_rs: float | None = None) -> Verdict:
+    """Go / go if / not yet for one run window (D6, D20, D36).
+
+    net ≤ 0                         not_yet       (a quote changes nothing; payback never)
+    net > 0, no quote               go_if_at_most (breakeven_capex_rs = net × payback_target_years)
+    net > 0, payback ≤ target       go            (a quote equal to the breakeven gives payback = target)
+    net > 0, payback > target       go_if_at_most with gap_rs = quote − breakeven_capex_rs
+    payback = quote / net, relative tolerance 1e-9 on the comparison with the target.
+    """
+    if not math.isfinite(net_rs_per_year) or not math.isfinite(payback_target_years) or payback_target_years <= 0:
+        raise ValueError("net saving and payback target must be finite, and the target positive")
+    if quote_rs is not None and (not math.isfinite(quote_rs) or quote_rs <= 0):
+        raise ValueError(f"quote must be a positive number of rupees, got {quote_rs}")
+    breakeven = breakeven_capex_rs(net_rs_per_year, payback_target_years)
+    if net_rs_per_year <= 0:
+        reason = "window_dearer_than_coal" if net_rs_per_year < 0 else "no_saving"
+        return Verdict("not_yet", breakeven, None, None, (reason,))
+    if quote_rs is None:
+        return Verdict("go_if_at_most", breakeven, None, None, ())
+    years = quote_rs / net_rs_per_year
+    if years <= payback_target_years * (1 + 1e-9):
+        return Verdict("go", breakeven, years, None, ())
+    return Verdict("go_if_at_most", breakeven, years, quote_rs - breakeven, ())

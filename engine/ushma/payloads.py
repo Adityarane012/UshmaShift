@@ -117,6 +117,14 @@ class Tagger:
             raise KeyError(f"unknown inputs {missing}; tag them in config or pass them as overrides")
         return derive_provenance(self._tags[d] for d in deps), ", ".join(sorted({self._keys[d] for d in deps}))
 
+    def assumption_keys(self, deps: Iterable[str]) -> list[str]:
+        """Config keys of the inputs among `deps` that are assumptions, sorted (the planner's honesty line)."""
+        deps = tuple(dict.fromkeys(deps))
+        missing = [d for d in deps if d not in self._tags]
+        if missing:
+            raise KeyError(f"unknown inputs {missing}; tag them in config or pass them as overrides")
+        return sorted({self._keys[d] for d in deps if self._tags[d] == "assumption"})
+
     def raw(self, field: str) -> dict[str, Any]:
         """A config value passed through unchanged: its own tag, its own citation."""
         return _valued_dict(self._raw[field])
@@ -363,6 +371,20 @@ def diff_section(t: Tagger, d: PlanDiff) -> dict[str, Any]:
 NET_DEPS = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",)
 """Inputs of Stage 3's net rupees for one window."""
 
+PLANNER_ALL = NET_DEPS + ("run_window", "payback_target_years", "tank_delta_t_k", "plant_kwh_per_kg_fabric") + EMISSIONS
+"""Every input the planner section can depend on (for the count of assumptions behind it)."""
+
+
+def _window_price_deps(window: str) -> tuple[str, ...]:
+    """What a heat-pump electricity price depends on: the plant's own solar price, or the tariff and power factor."""
+    return ("pv_rs_per_kwh",) if window == planner.PV_WINDOW else PRICE
+
+
+def _flip_direction(net_rs_per_year: float) -> str:
+    """Which way the verdict flips as coal gets dearer or cheaper: a window that saves money (net > 0)
+    flips when coal falls below the flip price, one that does not flips when coal rises above it."""
+    return "below" if net_rs_per_year > 0 else "above"
+
 
 def _net_by_window(staged: StagedPlan) -> dict[str, float]:
     return {**staged.s3_net_rs_per_year_by_window, "pv": staged.s3_net_pv_rs_per_year}
@@ -389,10 +411,12 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
             COAL + ETA_FIXED)},
     ] + [
         {"id": f"heat_pump_{w}", "rs_per_gj_useful": t.derived(
-            heatpump.hp_rs_per_gj_useful(p.hp_cop, p.tank_loss_per_day, tariff_mod.price_rs_per_kwh(tariff, w, p.pf, season)),
-            "₹/GJ", PRICE + HP_ELEC)}
+            planner.run_window_rs_per_gj(p, tariff, w, season), "₹/GJ", PRICE + HP_ELEC)}
         for w in _window_names(tariff)
     ]
+    window_cost = {w: t.derived(planner.run_window_rs_per_gj(p, tariff, w, season), "₹/GJ",
+                                HP_ELEC + _window_price_deps(w))
+                   for w in planner.window_names(tariff)}
     return {
         "season": season,
         "run_window": p.hp_run_window,
@@ -432,12 +456,17 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
                    "hp_elec_kwh_per_day": t.derived(staged.hp_elec_kwh_per_day, "kWh/day", STAGES + HP_ELEC),
                    "hp_run_h": t.derived(staged.hp_run_h, "h/day", ("tariff", "run_window"))},
         "clock_flip": flip,
+        "window_cost_rs_per_gj": window_cost,
+        "assumption_keys": t.assumption_keys(PLANNER_ALL),
     }
 
 
 def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tuple[Valued, str] | None,
+                     tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE,
                      payback_field: str = "payback_target_years") -> dict[str, Any]:
-    """Breakeven capex always; simple payback once a quote is entered (D20). Never pays back → null + note."""
+    """The Planner's answer for one run window (D6, D20, D36): verdict, breakeven capex always, simple payback
+    once a quote is entered, the coal price that would flip the verdict, and Stage 3 split into fuel saved,
+    electricity added and net (invariant 2). Never pays back → payback null + note."""
     net = _net_by_window(staged)
     if run_window not in net:
         raise ValueError(f"run_window must be one of {sorted(net)}, got {run_window!r}")
@@ -449,9 +478,28 @@ def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tupl
                                         deps + (payback_field,)),
         "quote_rs": None, "payback_years": None, "payback_note": None,
     }
+    quote_value = None if quote is None else quote[0].value
+    verdict = planner.verdict(net[run_window], staged.payback_target_years, quote_value)
+    part = planner.stage3_breakdown(t.plant, tariff, run_window, season)
+    price_deps = _window_price_deps(run_window) + ("run_window",)
+    out["fuel_saved_gj_per_day"] = t.derived(part.fuel_saved_gj_per_day, "GJ/day", STAGES)
+    out["fuel_saved_rs_per_year"] = t.derived(part.fuel_saved_rs_per_year, "₹/yr", STAGES + RUPEES_YEAR)
+    out["electricity_added_kwh_per_day"] = t.derived(part.electricity_added_kwh_per_day, "kWh/day", STAGES + HP_ELEC)
+    out["electricity_cost_rs_per_year"] = t.derived(
+        part.electricity_cost_rs_per_year, "₹/yr", STAGES + HP_ELEC + ("operating_days_per_year",) + price_deps)
+    flip_price = planner.flip_coal_rs_per_kg(t.plant, tariff, run_window, season)
+    out["flip_coal_rs_per_kg"] = (None if flip_price is None else t.derived(
+        flip_price, "₹/kg", STAGES + HP_ELEC + ("coal_gcv_kcal_per_kg",) + price_deps))
+    out["flip_direction"] = None if flip_price is None else _flip_direction(net[run_window])
+    out["verdict"] = {"state": verdict.state, "gap_rs": None, "reasons": list(verdict.reasons)}
     if quote is not None:
         value, key = quote
         out["quote_rs"] = _valued_dict(value)
+        if verdict.gap_rs is not None:
+            provenance, source = t._resolve(deps + (payback_field,))
+            out["verdict"]["gap_rs"] = {"value": num(verdict.gap_rs), "unit": "₹",
+                                         "provenance": derive_provenance([provenance, value.provenance]),
+                                         "source": ", ".join(sorted({*source.split(", "), key}))}
         years = planner.simple_payback_years(value.value, net[run_window])
         if years is None:
             out["payback_note"] = "Never pays back: running in this window costs more than the coal it saves."
@@ -476,6 +524,8 @@ def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dic
         kpis.append({"id": "plan_cost_per_day", "value": plan_totals["cost_rs_per_day"]})
     if on_demand is not None:
         kpis.append({"id": "on_demand_cost_per_day", "value": on_demand["cost_rs_per_day"]})
+    hp_net = planner_part["s3_net_rs_per_year"][planner_part["run_window"]]["value"]
+    hp_verdict = planner.verdict(hp_net, planner_part["payback_target_years"]["value"]).state
     actions = [
         ("boiler_fixes", planner_part["saving_rs_per_year"]["s1"], "maintenance", "health"),
         ("effluent_recovery", planner_part["saving_rs_per_year"]["s2"], "small capex", "recipes"),
@@ -484,7 +534,8 @@ def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dic
     ]
     actions.sort(key=lambda a: -a[1]["value"])
     return {"kpis": kpis,
-            "actions": [{"rank": i, "id": a, "net_rs_per_year": v, "needs": needs, "screen": screen}
+            "actions": [{"rank": i, "id": a, "net_rs_per_year": v, "needs": needs, "screen": screen,
+                         "verdict": hp_verdict if a == "heat_pump_and_tank" else None}
                         for i, (a, v, needs, screen) in enumerate(actions, start=1)],
             "sec_mj_per_kg": planner_part["sec_mj_per_kg"]}
 
@@ -561,7 +612,8 @@ def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, 
     """Every planner answer the sliders can ask for, so the Planner works with the API down."""
     coal_key, pay_key = "scenarios.planner_grid.coal_rs_per_kg", "scenarios.planner_grid.payback_target_years"
     coal_unit, pay_unit = plant.inputs["coal_rs_per_kg"].unit, plant.inputs["payback_target_years"].unit
-    points, windows = [], None
+    points = []
+    windows = planner.window_names(tariff)
     for coal in _axis(grid["coal_rs_per_kg"]):
         for years in _axis(grid["payback_target_years"]):
             overrides = {"coal_rs_per_kg": (Valued(coal, coal_unit, "assumption", "planner grid point"), coal_key),
@@ -570,16 +622,33 @@ def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, 
             t = Tagger(p, tariff, recipes_provenance=recipes_provenance, overrides=overrides)
             staged = planner.staged(p, tariff, season)
             net = _net_by_window(staged)
-            windows = list(net)
             deps = NET_DEPS
+            parts = {w: planner.stage3_breakdown(p, tariff, w, season) for w in windows}
             points.append({
                 "coal_rs_per_kg": t.raw("coal_rs_per_kg"),
                 "payback_target_years": t.raw("payback_target_years"),
                 "s3_net_rs_per_year": {w: t.derived(v, "₹/yr", deps) for w, v in net.items()},
                 "breakeven_capex_rs": {w: t.derived(planner.breakeven_capex_rs(v, years), "₹",
                                                     deps + ("payback_target_years",)) for w, v in net.items()},
+                "fuel_saved_rs_per_year": t.derived(parts[windows[0]].fuel_saved_rs_per_year, "₹/yr",
+                                                     STAGES + RUPEES_YEAR),
+                "electricity_cost_rs_per_year": {
+                    w: t.derived(parts[w].electricity_cost_rs_per_year, "₹/yr",
+                                 STAGES + HP_ELEC + ("operating_days_per_year",) + _window_price_deps(w))
+                    for w in windows},
+                "verdict_state": {w: planner.verdict(net[w], years).state for w in windows},
+                "flip_direction": {w: _flip_direction(net[w]) for w in windows},
             })
-    return {"schema_version": SCHEMA_VERSION, "season": season, "windows": windows or [], "points": points}
+    # independent of the coal price and the payback target, so published once
+    base = Tagger(plant, tariff, recipes_provenance=recipes_provenance)
+    part0 = planner.stage3_breakdown(plant, tariff, windows[0], season)
+    flips = {w: planner.flip_coal_rs_per_kg(plant, tariff, w, season) for w in windows}
+    return {"schema_version": SCHEMA_VERSION, "season": season, "windows": windows, "points": points,
+            "fuel_saved_gj_per_day": base.derived(part0.fuel_saved_gj_per_day, "GJ/day", STAGES),
+            "electricity_added_kwh_per_day": base.derived(part0.electricity_added_kwh_per_day, "kWh/day", STAGES + HP_ELEC),
+            "flip_coal_rs_per_kg": {
+                w: base.derived(f, "₹/kg", STAGES + HP_ELEC + ("coal_gcv_kcal_per_kg",) + _window_price_deps(w))
+                for w, f in flips.items() if f is not None}}
 
 
 def request_value(value: float, unit: str, field: str) -> tuple[Valued, str]:
@@ -623,7 +692,7 @@ def plan_request_payload(plant: Plant, tariff: Tariff, recipes_provenance: str, 
     staged = planner.staged(p, tariff, season)
     quote = None if quote_rs is None else request_value(quote_rs, "₹", "quote_rs")
     return {"planner": planner_section(t, tariff, season, staged),
-            "decision": decision_section(t, staged, run_window, quote)}
+            "decision": decision_section(t, staged, run_window, quote, tariff, season)}
 
 
 _VALUED_KEYS = frozenset({"value", "unit", "provenance", "source"})

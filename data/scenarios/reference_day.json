@@ -9719,7 +9719,8 @@
      "value": 2787862.38
     },
     "rank": 1,
-    "screen": "health"
+    "screen": "health",
+    "verdict": null
    },
    {
     "id": "effluent_recovery",
@@ -9731,7 +9732,8 @@
      "value": 1612873.26
     },
     "rank": 2,
-    "screen": "recipes"
+    "screen": "recipes",
+    "verdict": null
    },
    {
     "id": "heat_pump_and_tank",
@@ -9743,7 +9745,8 @@
      "value": 956746.06
     },
     "rank": 3,
-    "screen": "planner"
+    "screen": "planner",
+    "verdict": "go_if_at_most"
    }
   ],
   "kpis": [
@@ -9815,6 +9818,26 @@
   }
  },
  "planner": {
+  "assumption_keys": [
+   "plant.boiler.distribution_eff_after_fixes",
+   "plant.boiler.distribution_eff_base",
+   "plant.boiler.efficiency_after_fixes",
+   "plant.boiler.efficiency_base",
+   "plant.electricity.pf",
+   "plant.fuel.gcv_kcal_per_kg",
+   "plant.fuel.price_rs_per_kg",
+   "plant.heat_demand.low_temp_share",
+   "plant.planner.payback_target_years",
+   "plant.production.fabric_t_per_day",
+   "plant.production.operating_days_per_year",
+   "plant.stage2_recovery.share_of_low_temp_demand",
+   "plant.stage3_heat_pump.cop",
+   "plant.stage3_heat_pump.pv_rs_per_kwh",
+   "plant.stage3_heat_pump.run_window",
+   "plant.stage3_heat_pump.share_of_remaining_low",
+   "plant.stage3_heat_pump.tank_delta_t_k",
+   "plant.stage3_heat_pump.tank_loss_per_day"
+  ],
   "breakeven_capex_rs": {
    "normal": {
     "provenance": "estimated",
@@ -10107,6 +10130,32 @@
    "source": "plant.boiler.distribution_eff_base, plant.boiler.efficiency_base, plant.fuel.intensity_mj_per_kg_fabric, plant.production.fabric_t_per_day",
    "unit": "GJ/day",
    "value": 66.3
+  },
+  "window_cost_rs_per_gj": {
+   "normal": {
+    "provenance": "estimated",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "unit": "₹/GJ",
+    "value": 726.254766
+   },
+   "peak": {
+    "provenance": "estimated",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "unit": "₹/GJ",
+    "value": 871.505719
+   },
+   "pv": {
+    "provenance": "estimated",
+    "source": "plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.tank_loss_per_day",
+    "unit": "₹/GJ",
+    "value": 326.986743
+   },
+   "solar": {
+    "provenance": "estimated",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "unit": "₹/GJ",
+    "value": 581.003813
+   }
   }
  },
  "plant": {

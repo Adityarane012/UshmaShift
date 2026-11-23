@@ -227,6 +227,8 @@ export interface PlannerSection {
   co2_kg_per_kg_fabric: Record<string, Valued>;
   sizing: Sizing;
   clock_flip: ClockFlipItem[];
+  window_cost_rs_per_gj: Record<string, Valued>;
+  assumption_keys: string[];
 }
 
 export interface Kpi {
@@ -234,12 +236,15 @@ export interface Kpi {
   value: Valued;
 }
 
+export type VerdictState = "go" | "go_if_at_most" | "not_yet";
+
 export interface Action {
   rank: number;
   id: string;
   net_rs_per_year: Valued;
   needs: string;
   screen: string;
+  verdict: VerdictState | null;
 }
 
 export interface OverviewSection {
@@ -284,6 +289,10 @@ export interface GridPoint {
   payback_target_years: Valued;
   s3_net_rs_per_year: Record<string, Valued>;
   breakeven_capex_rs: Record<string, Valued>;
+  fuel_saved_rs_per_year: Valued;
+  electricity_cost_rs_per_year: Record<string, Valued>;
+  verdict_state: Record<string, VerdictState>;
+  flip_direction: Record<string, "above" | "below">;
 }
 
 export interface PlannerGrid {
@@ -291,6 +300,9 @@ export interface PlannerGrid {
   season: string;
   windows: string[];
   points: GridPoint[];
+  fuel_saved_gj_per_day: Valued;
+  electricity_added_kwh_per_day: Valued;
+  flip_coal_rs_per_kg: Record<string, Valued>;
 }
 
 // ---------------------------------------------------------------- requests and responses
@@ -347,6 +359,12 @@ export interface PlanRequest {
   month?: number | null;
 }
 
+export interface VerdictOut {
+  state: VerdictState;
+  gap_rs: Valued | null;
+  reasons: string[];
+}
+
 export interface Decision {
   run_window: string;
   net_rs_per_year: Valued;
@@ -354,6 +372,13 @@ export interface Decision {
   quote_rs: Valued | null;
   payback_years: Valued | null;
   payback_note: string | null;
+  fuel_saved_gj_per_day: Valued;
+  fuel_saved_rs_per_year: Valued;
+  electricity_added_kwh_per_day: Valued;
+  electricity_cost_rs_per_year: Valued;
+  flip_coal_rs_per_kg: Valued | null;
+  flip_direction: "above" | "below" | null;
+  verdict: VerdictOut;
 }
 
 export interface PlanResponse {

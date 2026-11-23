@@ -503,3 +503,37 @@ class StagedPlan:
     hp_kw_e: float
     hp_kw_th: float
     tank_m3: float
+
+
+# ---------------------------------------------------------------- planner verdict (D36)
+VerdictState = Literal["go", "go_if_at_most", "not_yet"]
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """The Fuel-Switch Planner's decision for one run window (D6, D20, D36).
+
+    go             the quote pays back within the owner's target
+    go_if_at_most  worth doing at or below breakeven_capex_rs (gap_rs is how far a quote is above it)
+    not_yet        running in this window saves nothing: no price pays back
+    reasons are codes, not sentences: window_dearer_than_coal | no_saving.
+    """
+    state: VerdictState
+    breakeven_capex_rs: float
+    payback_years: float | None
+    gap_rs: float | None
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Stage3Breakdown:
+    """Stage 3 for one run window with its parts kept apart (invariant 2): fuel saved, electricity added, net.
+
+    net_rs_per_year = fuel_saved_rs_per_year − electricity_cost_rs_per_year (to float precision).
+    """
+    window: str
+    fuel_saved_gj_per_day: float
+    fuel_saved_rs_per_year: float
+    electricity_added_kwh_per_day: float
+    electricity_cost_rs_per_year: float
+    net_rs_per_year: float

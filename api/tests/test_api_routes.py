@@ -239,3 +239,40 @@ def test_installed_versions_match_the_lock():
         assert package in pins, f"{package} is not pinned in requirements.lock"
         assert version(package) == pins[package], \
             f"{package} {version(package)} installed, lock says {pins[package]}: run uv pip install -r requirements.lock"
+
+
+# ---------------------------------------------------------------- Phase 5: the planner verdict over the API (D36)
+def test_plan_verdict_at_default_and_extreme_coal(client):
+    d = plan(client).json()["decision"]
+    assert d["verdict"]["state"] == "go_if_at_most" and d["flip_direction"] == "below"
+    assert plan(client, coal_rs_per_kg=7).json()["decision"]["verdict"]["state"] == "not_yet"
+    d12 = plan(client, coal_rs_per_kg=12).json()["decision"]
+    assert d12["verdict"]["state"] == "go_if_at_most"
+    assert d12["breakeven_capex_rs"]["value"] > d["breakeven_capex_rs"]["value"]
+
+
+def test_plan_peak_with_a_quote_never_pays_back(client):
+    d = plan(client, run_window="peak", quote_rs=3_000_000).json()["decision"]
+    assert d["verdict"]["state"] == "not_yet" and d["verdict"]["reasons"] == ["window_dearer_than_coal"]
+    assert d["payback_years"] is None and d["net_rs_per_year"]["value"] < 0
+    assert d["flip_direction"] == "above"
+
+
+def test_plan_quote_inside_and_above_breakeven(client):
+    inside = plan(client, quote_rs=3_000_000).json()["decision"]
+    assert inside["verdict"]["state"] == "go" and inside["payback_years"]["value"] < 4
+    above = plan(client, quote_rs=9_000_000).json()["decision"]
+    assert above["verdict"]["state"] == "go_if_at_most" and above["verdict"]["gap_rs"]["value"] > 0
+
+
+def test_plan_parts_stay_separate(client):
+    """Invariant 2 over the API: fuel saved and electricity added are their own fields; net is their difference."""
+    d = plan(client).json()["decision"]
+    assert d["fuel_saved_gj_per_day"]["unit"] == "GJ/day" and d["electricity_added_kwh_per_day"]["unit"] == "kWh/day"
+    assert d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"] == pytest.approx(
+        d["net_rs_per_year"]["value"], rel=1e-9)
+
+
+def test_plan_pv_window_is_offered(client):
+    d = plan(client, run_window="pv").json()
+    assert d["decision"]["net_rs_per_year"]["value"] > 0 and "pv" in d["planner"]["window_cost_rs_per_gj"]
