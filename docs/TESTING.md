@@ -9,7 +9,7 @@ authorship**, and the write-up says so.
 | Layer | What it proves | Where | Status |
 |---|---|---|---|
 | Golden | Every SPEC §9 row, typed from the spec, never computed in the test | `engine/tests/test_golden.py` | ✔ exists |
-| Plan validator | An independent checker of a dispatch plan: demand met every slot, throughput and recipes untouched, heat pump ≤ 90 °C, contract demand respected (invariants 2–4, SPEC §8), run over every `data/scenarios/*.json` | planned: `engine/tests/validate_plan.py` + `test_plan_validator.py` | ✘ **not built.** The `checks` in `payloads.checks_section` are product output computed by the engine itself, so they are not independent |
+| Plan validator | An independent checker of a dispatch plan: demand met every slot, throughput and recipes untouched, heat pump ≤ 90 °C, contract demand respected (invariants 2–4, SPEC §8), run over every `data/scenarios/*.json` | `engine/tests/validate_plan.py` + `test_validate_plan.py` | ✔ built (24 Nov), written without reading `dispatch.py`; runs on every plan in `data/scenarios/`. One strict `xfail` records an open decision (baseline (a) vs contract kVA in `contract_too_small`). The `checks` in `payloads.checks_section` are product output computed by the engine itself, so they are not independent |
 | Property | Conservation laws hold on many generated inputs (`docs/PLAN.md` §1) | `engine/tests/` | ◐ seeded-`random` tests exist (for example `test_recipes.py`); `hypothesis` is installed (D41) with no tests yet |
 | Metamorphic | A known change in input has a known effect (same demand under any tariff gives the same fuel plus heat-pump heat; a flat tariff has no time-shift value) | `engine/tests/test_dispatch.py` | ◐ two exist; more are for the spec-tester |
 | Oracle | An independent implementation agrees | `reference/golden.py` parity in `engine/tests/test_reference_parity.py`; OpenPinch under `engine/tests/oracle/` is optional (D15) | ◐ parity ✔; OpenPinch not installed |
@@ -46,8 +46,7 @@ guards in §3 and `test_detector_isolation.py`. The guards see only the last com
 
 ## 4. Definition of done for a module
 1. Tests green: `pytest -q`, including `test_golden.py` and `test_repo_guards.py`.
-2. The plan validator passes on every scenario. *Until the validator is built (§1), this is checked by hand against the Dispatcher checks and the
-   report says so.*
+2. The plan validator passes on every scenario (`engine/tests/test_validate_plan.py`).
 3. The reviewer reports **no HIGH findings**.
 4. **Every rule in the module's SPEC section has a test**: the reviewer's coverage table has no `NONE` for a rule that affects a result.
 The unit definition of done in `docs/PLAN.md` §1 (config tagged, docstring with equation, SPEC and DECISIONS updated) still applies.
