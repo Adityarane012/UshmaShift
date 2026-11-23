@@ -417,7 +417,12 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   Client JavaScript ~389 KB gzipped (+27 KB).
 - **Landing:** "Open the plant" now goes to the Overview.
 
-## D37. Next.js security advisory — Open (23 Nov)
+## D37. Next.js security advisory — Resolved: upgraded to 16.4.6 (23 Nov)
+- **Resolution:** upgraded to Next.js 16.4.6 on the condition "if it doesn't break anything". `npm audit` now reports 0
+  vulnerabilities; type-check, build, 79 Vitest, 352 pytest and `npm run e2e` as configured (113 passed, 11 skipped:
+  9 live-only runs offline plus the screenshot test, which needs `SHOT_DIR`) all pass. With no advisory left, the
+  agent-shell reminder no longer stops the first build, so `npm run e2e` works unaided.
+- Background (as found on 16.4.3):
 - `npm audit` flags Next.js 16.4.3: seven moderate advisories (GHSA-mfr8-8qww-v76h, -vc7v-qv4w-wrv8, -7qx7-33qx-rqx2,
   -f3mh-rxg3-f5g2, -pc58-hwjq-p385, -rhh4-g77r-r9qj, -vvgp-ww4w-46vf), all in versions up to 16.4.4: caching with
   `use cache`, image optimisation, Edge runtime routes and self-hosted response forwarding. Fixed from 16.4.5; npm
@@ -428,12 +433,21 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   asks the agent to run `next upgrade`; that was not done, because a version change needs your approval (Q16).
 - 16.4.5 was published 3 Nov and 16.4.6 on 9 Nov, so both meet the "at least two weeks old" rule.
 
+## D38. The prototype submission is a working prototype and a demo video — Accepted (23 Nov)
+- Answer to Q1, as stated by the team lead: **a working prototype and a demo video**. No deck or live URL was named.
+- **Working prototype** = this repo running from two commands, with the API up or down (offline scenario files).
+- **Demo video** = recorded from the frozen tag on 6 Dec, following the six-minute script in `PROJECT.md §9`. What exists
+  today for it: step 1 (landing), 2 (clock flip, Overview and landing hero), 3 (Dispatcher), 4 (delay and re-plan),
+  7 (Planner and the coal slider, with the verdict flipping), 8 (SEC and tagged numbers). Steps 5 (pinch) and 6 (boiler
+  health) need Phase 6 units; if they are cut, the script drops them rather than showing placeholders.
+- Video length and any upload format were not specified; confirm on the submission page before 6 Dec.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
 | # | Question | Owner | By |
 |---|---|---|---|
-| Q1 | **What exactly must the prototype submission contain?** (repo link, video length, deck, live URL?) | C | Nov 13 |
+| Q1 | ~~What must the prototype submission contain?~~ Resolved: a working prototype and a demo video (D38) | C | done |
 | Q2 | Exact MSEDCL HT-I solar rebate %, peak %, energy charge for Nov 2026 (MERC order text) | A | Nov 15 |
 | Q3 | MD integration interval and demand charge ₹/kVA for HT-I | A | Nov 15 |
 | Q4 | Real coal price/GCV quote for Tarapur or Ichalkaranji | B | Dec 4 |
@@ -448,4 +462,4 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
 | Q15 | MSEDCL LT/HT threshold under the MERC Supply Code 2021: is 200 kVA still HT-I? (D33) | A | Dec 4 |
-| Q16 | Upgrade Next.js 16.4.3 to 16.4.6 (fixes the seven advisories in D37; npm marks it non-major)? Needs a re-run of every test | A | before Dec 4 |
+| Q16 | ~~Upgrade Next.js?~~ Done: 16.4.6, all tests pass (D37) | A | done |

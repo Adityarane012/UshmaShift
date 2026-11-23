@@ -19,7 +19,7 @@ Rule (D15): a human opens each LICENSE and confirms it before the entry counts. 
 
 | Name | Licence | What we use | Confirmed by a human |
 |---|---|---|---|
-| next 16.4.3 | MIT | app framework | **no — check** |
+| next 16.4.6 | MIT | app framework (16.4.3 had seven moderate advisories, D37) | **no — check** |
 | react, react-dom, react-is 19.1.10 | MIT | UI library (react-is: Recharts peer) | **no — check** |
 | recharts 3.10.1 | MIT | Dispatcher charts | **no — check** |
 | tailwindcss, @tailwindcss/postcss 4.3.3 | MIT | styling from tokens | **no — check** |
