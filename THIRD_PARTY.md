@@ -8,6 +8,7 @@ Rule (D15): a human opens each LICENSE and confirms it before the entry counts. 
 | PuLP 3.3 | https://github.com/coin-or/pulp | MIT (licence file in the installed package) | `engine/ushma/dispatch.py` builds the LP | **no — check** |
 | CBC (bundled in PuLP) | https://github.com/coin-or/Cbc | EPL-1.0 (`coin-license.txt` in the package) | solves the LP; unmodified binary | **no — check** |
 | pytest | https://github.com/pytest-dev/pytest | MIT | test runner, dev only | **no — check** |
+| hypothesis 6.170 | https://github.com/HypothesisWorks/hypothesis | licence: unconfirmed (package metadata says MPL-2.0) | property-based tests in `engine/tests/`, dev only (D41); installs sortedcontainers 2.4.0 (metadata: Apache 2.0) | **no — check** |
 | FastAPI 0.162 | https://github.com/fastapi/fastapi | MIT (package metadata) | `api/` web framework | **no — check** |
 | Starlette 1.10 | https://github.com/encode/starlette | BSD-3-Clause (package metadata) | under FastAPI; CORS middleware | **no — check** |
 | pydantic 2.14 | https://github.com/pydantic/pydantic | MIT (package metadata) | `api/schemas.py` | **no — check** |

@@ -490,6 +490,21 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   variable".**
 - **Handoff.** `docs/HANDOFF.md` is the read-first file for every new session; each unit updates it before its last commit.
 
+## D41. Role separation by isolated agent contexts plus commit guards — Accepted (24 Nov)
+- **Problem.** One developer writes the tests, the code and the detectors (D23). A test written by the author of the code it checks
+  tends to repeat that code's mistakes.
+- **Decision.** Four subagents in `.claude/agents/` with narrow remits: `spec-tester` (writes tests from SPEC and `types.py`, reads only
+  signatures and docstrings of the module), `implementer` (edits one module, never tests, at most 2 attempts), `reviewer` (read-only),
+  `evaluator` (writes only `eval/reports/`). Each runs in its own context, so the implementer has not seen the tester's reasoning and the
+  tester has not seen the module body.
+- **Commit rule.** Tests and implementation are committed separately; no commit touches both `engine/ushma/` and `engine/tests/`.
+  `engine/tests/test_repo_guards.py` fails if the last commit does, if `reference/golden.py` differs from its committed version, or if a
+  number in `engine/tests/test_golden.py` changed in the last commit. Definition of done: `docs/TESTING.md` section 4.
+- **Dev dependency.** `hypothesis` for property tests (dev only; licence unconfirmed, row in `THIRD_PARTY.md`).
+- **What this is not.** It is **not independent authorship**: one person commissions every agent and reads every report. Most limits are
+  instructions to an agent, not technical locks; only the commit guards and the detector-isolation test (D40) are enforced by code. The
+  write-up must say this, not claim independent verification.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)

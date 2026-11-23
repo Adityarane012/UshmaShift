@@ -75,7 +75,7 @@ python -m ushma.scenarios build                     # regenerate data/scenarios/
 
 ## Coding conventions
 - Python 3.11, type hints everywhere, `dataclasses(frozen=True)` for inputs, pure functions for physics.
-- Dependencies allowed in `engine/`: numpy, pandas, pydantic, pyyaml, pulp, scikit-learn. Ask before adding more.
+- Dependencies allowed in `engine/`: numpy, pandas, pydantic, pyyaml, pulp, scikit-learn. Ask before adding more. Dev-only, tests: pytest, hypothesis (D41).
 - MILP: PuLP with its bundled CBC solver (no extra install on Windows). Time limit 20 s, return best found.
 - Every physics function gets a docstring with the equation and units, and a golden test.
 - Frontend: server components by default; charts with Recharts; design tokens from `docs/UI_BRIEF.md`.
