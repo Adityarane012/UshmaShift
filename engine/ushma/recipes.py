@@ -15,6 +15,7 @@ Simplifications, all stated in SPEC §5:
 """
 from __future__ import annotations
 
+import math
 from typing import Mapping, Sequence
 
 from ushma.types import (Band, Batch, BatchHeat, CompiledDay, DemandSlot, EffluentSlot, Machine,
@@ -25,8 +26,24 @@ BAND_LOW_MAX_C = 60.0
 """Chart band edge (SPEC §5): low ≤ 60 °C < mid ≤ heat-pump limit < high."""
 
 
+def _require_finite(name: str, value: float) -> None:
+    """Raise ValueError if value is NaN or infinite: NaN slips past every comparison and becomes a silent wrong number."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value}")
+
+
 def liquor_t(kg_fabric: float, liquor_ratio: float) -> float:
-    """m_liquor_t = kg_fabric × liquor_ratio / 1000   [t water]  (SPEC §5)."""
+    """m_liquor_t = kg_fabric × liquor_ratio / 1000   [t water]  (SPEC §5).
+
+    kg_fabric [kg] must be finite and not negative; liquor_ratio [kg water per kg fabric] finite and positive.
+    Raises ValueError otherwise.
+    """
+    _require_finite("kg_fabric", kg_fabric)
+    _require_finite("liquor_ratio", liquor_ratio)
+    if kg_fabric < 0:
+        raise ValueError(f"kg_fabric must not be negative, got {kg_fabric}")
+    if liquor_ratio <= 0:
+        raise ValueError(f"liquor_ratio must be positive, got {liquor_ratio}")
     return kg_fabric * liquor_ratio / 1000
 
 
@@ -34,8 +51,11 @@ def bath_heat_water_only_gj(kg_fabric: float, liquor_ratio: float,
                             fill_temp_c: float, target_temp_c: float) -> float:
     """Q = m_liquor_t × 4.186 × (T_target − T_fill) / 1000   [GJ]  (SPEC §5, water-only sanity case).
 
-    No machine mass, no fabric, no hold losses.
+    No machine mass, no fabric, no hold losses. kg_fabric [kg], liquor_ratio [kg/kg], temperatures [°C].
+    Raises ValueError for non-finite or non-physical arguments, or a target below the fill.
     """
+    _require_finite("fill_temp_c", fill_temp_c)
+    _require_finite("target_temp_c", target_temp_c)
     if target_temp_c < fill_temp_c:
         raise ValueError(f"target {target_temp_c} °C is below fill {fill_temp_c} °C")
     return liquor_t(kg_fabric, liquor_ratio) * CP_WATER_MJ_PER_T_K * (target_temp_c - fill_temp_c) / 1000
@@ -46,14 +66,23 @@ def heat_capacity_mj_per_k(kg_fabric: float, machine: Machine,
     """C = m_liquor_t × 4.186 + m_machine_t × cp_steel + m_fabric_t × cp_fabric   [MJ/K]  (SPEC §5).
 
     kJ/(kg·K) equals MJ/(t·K), so masses in tonnes give MJ/K directly.
+    Raises ValueError for a non-finite or negative machine steel mass_kg [kg] (it would remove heat).
     """
+    _require_finite("machine mass_kg", machine.mass_kg)
+    if machine.mass_kg < 0:
+        raise ValueError(f"machine {machine.id!r}: mass_kg must not be negative, got {machine.mass_kg}")
     return (liquor_t(kg_fabric, machine.liquor_ratio) * CP_WATER_MJ_PER_T_K
             + machine.mass_kg / 1000 * cp_steel_kj_per_kg_k
             + kg_fabric / 1000 * cp_fabric_kj_per_kg_k)
 
 
 def band_of(target_temp_c: float, hp_max_delivery_temp_c: float) -> Band:
-    """Chart band by bath target (SPEC §5): low ≤ 60 °C, mid ≤ heat-pump limit, high above it."""
+    """Chart band by bath target (SPEC §5): low ≤ 60 °C, mid ≤ heat-pump limit, high above it   [°C].
+
+    Raises ValueError for a NaN or infinite temperature: it belongs to no band.
+    """
+    _require_finite("target_temp_c", target_temp_c)
+    _require_finite("hp_max_delivery_temp_c", hp_max_delivery_temp_c)
     if target_temp_c <= BAND_LOW_MAX_C:
         return "low"
     return "mid" if target_temp_c <= hp_max_delivery_temp_c else "high"
@@ -91,8 +120,11 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
         Q_loss is eligible if T_target ≤ T_preheat, else boiler-only
         T_preheat = max_preheat_temp_c (80 °C, D26): what a 90 °C tank can deliver into a bath
 
-    All heat in kWh_th. Raises ValueError for a batch the machine cannot run.
+    All heat in kWh_th. Raises ValueError for a batch the machine cannot run, or for a
+    non-finite kg_fabric, ambient temperature or step temperature, ramp or hold time.
     """
+    if not math.isfinite(batch.kg_fabric):
+        raise ValueError(f"batch {batch.id!r}: kg_fabric must be finite, got {batch.kg_fabric}")
     if batch.kg_fabric <= 0:
         raise ValueError(f"batch {batch.id!r}: kg_fabric must be positive, got {batch.kg_fabric}")
     if batch.kg_fabric > machine.capacity_kg:
@@ -103,6 +135,10 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
     if not 0 <= batch.planned_start_min < MINUTES_PER_DAY:
         raise ValueError(f"batch {batch.id!r}: planned_start_min {batch.planned_start_min} is outside the day")
 
+    for name, value in (("ambient_temp_c", plant.ambient_temp_c), ("max_preheat_temp_c", plant.max_preheat_temp_c),
+                        ("machine ua_kw_per_k", machine.ua_kw_per_k)):
+        _require_finite(name, value)
+
     limit_c = plant.max_preheat_temp_c
     capacity_mj_per_k = heat_capacity_mj_per_k(batch.kg_fabric, machine,
                                                plant.cp_steel_kj_per_kg_k, plant.cp_fabric_kj_per_kg_k)
@@ -111,6 +147,11 @@ def compile_batch(batch: Batch, machine: Machine, recipe: Recipe, plant: Plant) 
     steps: list[StepHeat] = []
     clock = float(batch.planned_start_min)
     for step in sorted(recipe.steps, key=lambda s: s.seq):
+        for name, value in (("fill_temp_c", step.fill_temp_c), ("target_temp_c", step.target_temp_c),
+                            ("ramp_c_per_min", step.ramp_c_per_min), ("hold_min", step.hold_min),
+                            ("drain_temp_c", step.drain_temp_c)):
+            if not math.isfinite(value):
+                raise ValueError(f"batch {batch.id!r}, step {step.name!r}: {name} must be finite, got {value}")
         if step.hold_min < 0:
             raise ValueError(f"batch {batch.id!r}, step {step.name!r}: negative hold time")
         rise_k = step.target_temp_c - step.fill_temp_c
@@ -178,8 +219,11 @@ def compile_day(batches: Sequence[Batch], plant: Plant, recipes: Mapping[str, Re
     24:00 wraps to the start of the same cyclic day, matching the dispatcher's soc_0 = soc_96.
 
     Raises ValueError (naming the batch) for unknown machines or recipes, duplicate ids,
-    loads the machine cannot take, and two batches on one machine at the same time.
+    loads the machine cannot take, and two batches on one machine at the same time, and for
+    slots_per_day below 1.
     """
+    if slots_per_day < 1:
+        raise ValueError(f"slots_per_day must be at least 1, got {slots_per_day}")
     machines = {m.id: m for m in plant.machines}
 
     compiled: list[BatchHeat] = []
