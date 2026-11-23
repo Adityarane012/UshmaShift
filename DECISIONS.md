@@ -393,9 +393,13 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   top-level `flip_coal_rs_per_kg`, `fuel_saved_gj_per_day`, `electricity_added_kwh_per_day`. Also added (as listed in
   the plan): planner `window_cost_rs_per_gj` (incl. own PV), `assumption_keys`, and `verdict` on the Overview's heat-pump action.
 - **Offline planner:** sliders step by the grid's own steps (₹0.5, 1 yr) and select the nearest precomputed point; the
-  card says "nearest precomputed point". Everything else on the page comes from `reference_day` and is identical at
-  any coal price (a test proves it). The quote box is disabled offline: payback for a typed quote is a division (D32).
-  A test proves the grid equals the live `/plan` answer for every point and window.
+  card says "nearest precomputed point". The rest of the page comes from `reference_day`. Two tests prove the offline view
+  equals the live `/plan` answer at every grid point and window: the decision fields (verdict, breakeven, parts, flip)
+  and the planner fields the screen shows (staged fuel, window costs, assumption count).
+  **One exception, found in review:** the heat pump is resized to the chosen window's run hours, so sizing differs for
+  Normal and Peak (live Peak: 737 kW_th, 78.5 m³; solar: 645 kW_th, 73.9 m³). Offline the Sizing card is shown for the
+  plant's own window and own PV only, and otherwise says it needs the live engine.
+  The quote box is disabled offline: payback for a typed quote is a division (D32).
 - **Requests:** one in flight, newest wins (`lib/latest-only.ts`); a stale answer is dropped. The fast-drag test runs
   the engine slowed to 350 ms and sees peak concurrency 1.
 - **Overview loads the whole scenario**, not `GET /overview`: that route has no clock-flip prices, tariff or plan
@@ -408,17 +412,21 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - **Accessibility:** provenance chips are buttons, so inside a segmented control they sit beside the option, not
   inside it (nested interactive content). Chips and dots are exempt from the 44 px rule (they are hover/focus
   disclosures, not primary actions); the sliders, option buttons, inputs and links are not.
-- **Tests added:** 34 pytest (351 total), 30 Vitest (79 total), 39 Playwright tests (113 runs pass across the online and
+- **Tests added:** 35 pytest (352 total), 30 Vitest (79 total), 40 Playwright tests (115 runs pass across the online and
   offline projects; 9 live-only runs skip offline).
   Client JavaScript ~389 KB gzipped (+27 KB).
 - **Landing:** "Open the plant" now goes to the Overview.
 
 ## D37. Next.js security advisory — Open (23 Nov)
-- `npm` reports a known security vulnerability in Next.js 16.4.3 (npm advisory registry). `next build` and
-  `next start` print an upgrade reminder; in an AI-agent shell the **first** run in a session stops with a
-  `SecurityFatalError` and the retry continues (a normal terminal is not affected). The package's message also
+- `npm audit` flags Next.js 16.4.3: seven moderate advisories (GHSA-mfr8-8qww-v76h, -vc7v-qv4w-wrv8, -7qx7-33qx-rqx2,
+  -f3mh-rxg3-f5g2, -pc58-hwjq-p385, -rhh4-g77r-r9qj, -vvgp-ww4w-46vf), all in versions up to 16.4.4: caching with
+  `use cache`, image optimisation, Edge runtime routes and self-hosted response forwarding. Fixed from 16.4.5; npm
+  suggests 16.4.6, a non-major change. This app does not appear to use `use cache`, Edge routes or `next/image`, but
+  that has not been verified.
+- `next build` and `next start` print an upgrade reminder; in an AI-agent shell the **first** run in a session stops
+  with a `SecurityFatalError` and the retry continues (a normal terminal is not affected). The tool's message also
   asks the agent to run `next upgrade`; that was not done, because a version change needs your approval (Q16).
-- 16.4.6 was published 9 Nov; the project rule is "at least two weeks old", which it reaches on 23 Nov.
+- 16.4.5 was published 3 Nov and 16.4.6 on 9 Nov, so both meet the "at least two weeks old" rule.
 
 ---
 
@@ -440,4 +448,4 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
 | Q15 | MSEDCL LT/HT threshold under the MERC Supply Code 2021: is 200 kVA still HT-I? (D33) | A | Dec 4 |
-| Q16 | Upgrade Next.js 16.4.3 to a patched release (16.4.6 or newer) to clear the advisory in D37? Needs a re-run of every test | A | before Dec 4 |
+| Q16 | Upgrade Next.js 16.4.3 to 16.4.6 (fixes the seven advisories in D37; npm marks it non-major)? Needs a re-run of every test | A | before Dec 4 |

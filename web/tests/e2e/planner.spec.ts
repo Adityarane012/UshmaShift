@@ -266,6 +266,26 @@ test("the staged plan and sizing come from the engine", async ({ page }) => {
   await expect(sizing).toContainText("645");                                                        // … and 645 kW_th
 });
 
+test("sizing follows the run window live; offline it says when it needs the engine", async ({ page, apiDown }) => {
+  await openPlanner(page);
+  const sizing = page.getByRole("region", { name: "Sizing" });
+  await page.getByRole("radio", { name: /Peak/ }).click();
+  if (apiDown) {
+    await expect(page.getByTestId("sizing-needs-engine")).toBeVisible();
+    await expect(sizing).not.toContainText("645");
+    await page.getByRole("radio", { name: /Own PV/ }).click();               // own solar keeps the plant's own sizing
+    await expect(page.getByTestId("sizing-needs-engine")).toHaveCount(0);
+    await expect(sizing).toContainText("645");
+    await page.getByRole("radio", { name: /Solar/ }).click();
+    await expect(sizing).toContainText("73.9");
+  } else {
+    await expect(card(page)).toHaveAttribute("data-verdict-state", "not_yet");
+    await expect(sizing).toContainText("737");                               // resized to the shorter peak window
+    await expect(sizing).not.toContainText("645");
+    await expect(page.getByTestId("sizing-needs-engine")).toHaveCount(0);
+  }
+});
+
 test("radio group: arrow keys move the window and only the selected option is a tab stop", async ({ page }) => {
   await openPlanner(page);
   const solar = page.getByRole("radio", { name: /Solar/ });

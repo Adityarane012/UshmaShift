@@ -38,7 +38,9 @@ export function StagedPlan({ planner }: { planner: PlannerSection }) {
   );
 }
 
-export function Sizing({ planner }: { planner: PlannerSection }) {
+/** `needsEngine`: offline, for a run window whose sizing is not in the precomputed files (the heat pump is resized
+ *  to that window's run hours, so only the plant's own window and own solar can be shown). */
+export function Sizing({ planner, needsEngine = false }: { planner: PlannerSection; needsEngine?: boolean }) {
   const s = planner.sizing;
   const rows: [string, typeof s.hp_kw_th][] = [
     ["Heat pump, heat output", s.hp_kw_th],
@@ -49,6 +51,11 @@ export function Sizing({ planner }: { planner: PlannerSection }) {
   return (
     <section className="card p-5 lg:col-span-5" aria-label="Sizing">
       <h2 className="font-display text-[18px] font-semibold leading-6">What to buy</h2>
+      {needsEngine ? (
+        <p className="mt-3 text-[13px] text-muted" data-testid="sizing-needs-engine">
+          Sizing for this run window needs the live engine: the heat pump is resized to the hours it runs.
+        </p>
+      ) : (
       <dl className="mt-3 space-y-2 text-[13px]">
         {rows.map(([label, v]) => (
           <div key={label} className="flex items-baseline justify-between gap-2">
@@ -57,6 +64,7 @@ export function Sizing({ planner }: { planner: PlannerSection }) {
           </div>
         ))}
       </dl>
+      )}
     </section>
   );
 }

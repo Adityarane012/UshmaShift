@@ -519,3 +519,21 @@ def test_grid_flip_markers_sit_where_the_verdict_changes(built):
             coal = pt["coal_rs_per_kg"]["value"]
             expected = "go_if_at_most" if coal > flip else "not_yet"
             assert pt["verdict_state"][w] == expected, (w, coal, flip)
+
+
+def test_offline_planner_view_matches_live_for_every_window(built, ref, plant, tariff):
+    """PlannerScreen offline = reference_day's planner section + one grid point. Everything it shows from the planner
+    section must equal what /plan returns for the same inputs. Sizing is the exception: the heat pump is resized to the
+    chosen window's run hours, so only the plant's own window and own PV (which keeps the plant's window) can be shown."""
+    own = ref["planner"]["run_window"]
+    for pt in built["planner_grid"]["points"]:
+        coal, years = pt["coal_rs_per_kg"]["value"], pt["payback_target_years"]["value"]
+        for w in WINDOWS:
+            live = _plan(plant, tariff, coal_rs_per_kg=coal, payback_target_years=years, run_window=w)["planner"]
+            for key in ("fuel_gj_per_day", "window_cost_rs_per_gj"):
+                assert _values(ref["planner"][key]) == _values(live[key]), (key, w)
+            assert len(ref["planner"]["assumption_keys"]) == len(live["assumption_keys"]), w
+            if w in (own, "pv"):
+                assert _values(ref["planner"]["sizing"]) == _values(live["sizing"]), w
+            else:
+                assert _values(ref["planner"]["sizing"]) != _values(live["sizing"]), w     # why it cannot be shown offline

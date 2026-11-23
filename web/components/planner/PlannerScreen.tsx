@@ -138,7 +138,7 @@ export function PlannerScreen() {
           </p>
         </motion.div>
         <StagedPlan planner={planner} />
-        <Sizing planner={planner} />
+        <Sizing planner={planner} needsEngine={mode === "offline" && window !== ref.planner.run_window && window !== "pv"} />
         <SensitivityChart grid={grid} payback={view ? view.target.value : payback} coal={view ? view.coal.value : coal}
           quote={view?.quote ?? null} />
       </div>

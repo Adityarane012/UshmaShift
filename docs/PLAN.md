@@ -304,7 +304,8 @@ skips offline), axe clean on every page. Not built: Modify (needs engine support
 ## Phase 5 — Planner + Owner Overview · ✔ done 23 Nov (2 days late: exams) · P0 → M2 reached
 
 **Result (D36):** `planner.verdict` / `flip_coal_rs_per_kg` in the engine; Overview and Planner screens, live and
-offline; offline grid proven equal to the live engine at every point. Tests: 351 pytest, 79 Vitest, 113 Playwright
+offline; the offline view proven equal to the live engine at every grid point and window (sizing for Normal and Peak
+needs the live engine, D36). Tests: 352 pytest, 79 Vitest, 115 Playwright
 (+9 live-only skips offline), axe clean. Tagged `m2-p0-complete` locally. Open: Q16 (Next.js advisory).
 
 **Build**
