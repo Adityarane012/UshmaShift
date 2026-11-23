@@ -446,20 +446,27 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - **Confirmed from the MERC order itself** (Case 75 of 2025, 25 Mar 2026, PDF p.100 "Summary of HT Tariff for FY 2026-27"):
   HT I(A) demand charge ₹650/kVA/month, energy ₹8.44/kVAh, wheeling ₹0.81/kVAh at HT (₹9.25 total). `demand_rs_per_kva_month`
   is now 650 in `config/tariffs/msedcl_ht1.yaml`. Later years (p.101-103): demand 700 / 730 / 750, HT I(A) energy 8.23 / 7.52 / 7.45.
-  The base values come from the order, but the config is still tagged `benchmark` / `verified: false` because the ToD part is not.
-- **Not yet confirmed from the order:** the ToD percentages. Secondary sources agree on solar hours 09-17 at -25% (Oct-Mar) and
-  -15% (Apr-Sep), which the config already has, but they put the evening peak (17-24) at **+25%** where the config has +20%
-  (1.20), and say the March 2026 order removed the night rebate, so night is the normal rate (the config already has 1.00).
-- **Why the peak multiplier was not changed yet:** 1.20 appears in the frozen `reference/golden.py` and in SPEC section 9's
-  golden values (clock-flip prices 865 / 737 / 581 / 726 / 872 depend on it). A move to 1.25 is likely right but needs the
-  order's ToD text first, then a new D-entry, SPEC and golden updates, and the tests that pin 1.20 (`test_tariff.py`).
-  Keeping 1.00 is not an option: it would remove the time-of-day signal the product is built on.
+  The config stays tagged `benchmark` / `verified: false` for now, because that flag is exposed through the API and scenario
+  files and flipping it is a separate decision (it needs the `#` doubt below settled first).
+- **ToD, read from the order (24 Nov, local copy of the PDF):** Table 8 on pp.76-77, with paras 18.13-18.15, is the final
+  ToD tariff for FY 2026-27: 00:00-06:00 and 06:00-09:00 **0%** (the night rebate was removed on review), solar hours
+  09:00-17:00 **-15%** (Apr-Sep) and **-25%** (Oct-Mar), peak 17:00-24:00 **+20%**. From FY 2027-28 solar becomes -20% / -30%.
+  Para 18.15 states the FY 2025-26 average solar rebate is 20%. Every ToD value in `msedcl_ht1.yaml` (0.85 / 0.75 / 0.80 / 1.20 /
+  1.00) therefore matches the order, and **nothing in the config or the golden values changes**.
+- **Correction:** the previous version of this entry said the peak was probably +25%, from secondary sources (konduktor.in and
+  summaries of the order). The order text does not contain +25% anywhere; those sources are wrong, or refer to a category or
+  rule the printed table does not show. Keeping a flat 1.00 peak was never an option: it would remove the time-of-day signal.
+- **One doubt left:** Table 8 prints the peak as "+20%#" and its column as "categories*", but the PDF has no footnote text
+  for either mark. If industry were meant to carry a different peak percentage, it would be stated in the original MYT order
+  (Case 217 of 2024, 28 Mar 2025). Effect if it were +25%: peak electricity would cost about 4% more (1.25 vs 1.20), which
+  makes the peak-window verdicts slightly worse and leaves the solar-window ones unchanged. Not acted on.
 - **Q15, LT/HT threshold:** MERC Supply Code 2021, Regulation 3.2: low-tension three-phase supply up to 160 kW / 200 kVA;
   11 kV above that, up to 3,000 kVA (5,000 kVA in a metropolitan area or on an express feeder). Sources: a summary citing the
   regulation number and snippets of MSEDCL's own implementation PDF ("not exceeding 160 kW / 200 kVA"). The older 150 kW / 187 kVA
   figure is not the current threshold. A plant at exactly 200 kVA is within the LT limit, so HT-I applies only above 200 kVA,
   unless a plant may choose HT supply, which is not confirmed.
-- **Q3, maximum-demand interval:** one secondary source says "30-minute (or 15-minute) block"; still open.
+- **Q3, maximum-demand interval:** not in this order (searched). One secondary source says "30-minute (or 15-minute) block";
+  still open, and it matters only if the demand charge is ever modelled.
 
 ---
 
@@ -467,7 +474,7 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | # | Question | Owner | By |
 |---|---|---|---|
 | Q1 | ~~What must the prototype submission contain?~~ Resolved: a working prototype and a demo video (D38) | C | done |
-| Q2 | Exact MSEDCL HT-I solar rebate %, peak %, energy charge for Nov 2026 (MERC order text). Energy charge confirmed (8.44, D39); ToD % still from secondary sources, peak looks like +25% not +20% | A | Dec 4 |
+| Q2 | ~~Exact MSEDCL HT-I solar rebate %, peak %, energy charge~~ Confirmed from the MERC order (D39): 8.44, solar -15% / -25%, peak +20%, night 0%. One doubt: the table's `#` mark on the peak figure has no footnote | A | done |
 | Q3 | ~~Demand charge~~ confirmed: ₹650/kVA/month (D39). Still open: the MD integration interval (15 or 30 minutes) | A | Dec 4 |
 | Q4 | Real coal price/GCV quote for Tarapur or Ichalkaranji | B | Dec 4 |
 | Q5 | Can any team contact share one anonymised dye-house fuel + power bill? | all | Dec 4 |

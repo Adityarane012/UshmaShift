@@ -1,6 +1,6 @@
 # MSEDCL HT-I (industrial) — simplified ToD.
 # Base rates checked against the MERC order, Case 75 of 2025 (25 Mar 2026), PDF p.100 "Summary of HT Tariff for FY 2026-27"
-# (DECISIONS D39). The ToD multipliers below are still from secondary sources: see the note on `multipliers`.
+# and the ToD slots against Table 8 on pp.76-77 (para 18.13, 18.15) of the same order (DECISIONS D39).
 id: msedcl_ht1
 utility: MSEDCL (Maharashtra)
 category: HT-I Industry
@@ -14,10 +14,11 @@ windows:                          # local time, [start, end)
   - {name: solar,  start: "09:00", end: "17:00"}
   - {name: peak,   start: "17:00", end: "24:00"}
 multipliers:
-  annual_average: {normal: 1.00, solar: 0.80, peak: 1.20}   # used by golden tests
-  # TODO verify: secondary sources (konduktor.in, summaries of the 25 Mar 2026 order) say peak is +25%, not +20%, and
-  # solar is -25% Oct-Mar / -15% Apr-Sep (matches). Changing peak to 1.25 changes the SPEC section 9 golden values and
-  # the frozen reference/golden.py, so it waits for the order's ToD text (DECISIONS D39).
+  annual_average: {normal: 1.00, solar: 0.80, peak: 1.20}   # used by golden tests; the order's own annual solar average is 20%
+  # MERC order Table 8 (pp.76-77), FY 2026-27: night 00-06 and 06-09 are 0% (the night rebate was removed), solar 09-17 is
+  # -15% Apr-Sep and -25% Oct-Mar (annual average 20%, para 18.15), peak 17-24 is +20%. From FY 2027-28 solar becomes
+  # -20% / -30%. The table marks the peak figure "+20%#" and the column "categories*" with no footnote text printed, and
+  # some secondary sources say +25% for industry: unresolved, see D39. Not changed: 1.20 is what the order prints.
   seasonal:
     apr_sep: {normal: 1.00, solar: 0.85, peak: 1.20}
     oct_mar: {normal: 1.00, solar: 0.75, peak: 1.20}
