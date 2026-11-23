@@ -6,6 +6,8 @@ import { API, expect, killApi, openDispatcher, test } from "./fixtures";
 test("demo steps 1-4: landing, dispatcher, delay three batches, see what moved", async ({ page, apiDown: offline }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Open the plant" }).click();
+  await expect(page).toHaveURL(/\/overview$/);                        // the plant opens on the Overview (D36)
+  await page.getByRole("navigation", { name: "Screens" }).getByRole("link", { name: "Dispatcher" }).click();
   await expect(page).toHaveURL(/\/dispatch$/);
   await expect(page.getByTestId("readout")).toBeVisible();
   await expect(page.getByTestId(offline ? "offline-pill" : "live-pill")).toBeVisible();

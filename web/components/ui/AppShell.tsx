@@ -9,7 +9,9 @@ import { SourceProvider, useSource } from "@/lib/source-context";
 
 const NAV = [
   { href: "/", label: "Home", glyph: "◐" },
+  { href: "/overview", label: "Overview", glyph: "◉" },
   { href: "/dispatch", label: "Dispatcher", glyph: "▤" },
+  { href: "/planner", label: "Planner", glyph: "▦" },
 ];
 
 function TopBar() {

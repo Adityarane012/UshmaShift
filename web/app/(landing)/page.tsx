@@ -68,7 +68,7 @@ export default function Landing() {
                 <Valued v={sec.s12} size="M" />
                 <span className="text-[12px] text-muted">after boiler fixes and effluent recovery</span>
               </div>
-              <Link href="/dispatch"
+              <Link href="/overview"
                 className="mt-8 inline-flex min-h-11 items-center rounded-md bg-ember px-5 font-display text-[15px] font-semibold text-bg">
                 Open the plant
               </Link>

@@ -1,7 +1,7 @@
 // Data access with offline fallback (web/CLAUDE.md). Live engine first; if it is unreachable or fails,
 // the generated scenario files in /scenarios/*.json. Every payload passes assertTagged before use.
 import { assertTagged } from "./guard";
-import type { ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
+import type { PlanRequest, PlanResponse, PlannerGrid, ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 export const STATUS_TIMEOUT_MS = 1500;
@@ -73,6 +73,33 @@ export async function replan(scenario: string, delays: ReplanDelay[], f: Fetch =
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ scenario, delays }),
+    }));
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, "The engine is not reachable.");
+  }
+}
+
+/** The planner grid: from the engine if it answers, else from /scenarios/planner_grid.json. */
+export async function loadPlannerGrid(f: Fetch = fetch): Promise<Loaded<PlannerGrid>> {
+  if (await apiReachable(f)) {
+    try {
+      return { data: assertTagged(await fetchJson(f, `${API_URL}/planner/grid`)), source: "api" };
+    } catch {
+      /* engine died between /status and now: fall through to the file */
+    }
+  }
+  return { data: assertTagged(await fetchJson(f, "/scenarios/planner_grid.json")), source: "offline" };
+}
+
+/** The Planner's answer for the values on the sliders. Throws ApiError(422) with the engine's reason for a bad
+ *  request, and ApiError(0) when the engine cannot be reached, so the caller can switch to offline. */
+export async function plan(body: PlanRequest, f: Fetch = fetch): Promise<PlanResponse> {
+  try {
+    return assertTagged(await fetchJson(f, `${API_URL}/plan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     }));
   } catch (e) {
     if (e instanceof ApiError) throw e;

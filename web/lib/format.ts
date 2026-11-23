@@ -64,6 +64,9 @@ export function clock(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
+/** The end of a window, where midnight is written 24:00 (a window that ends at the end of the day). */
+export const clockEnd = (minutes: number) => (minutes >= 1440 ? "24:00" : clock(minutes));
+
 /** Slot index → "HH:MM" at its start, for a day of `slotMinutes`-long slots. */
 export const slotClock = (slot: number, slotMinutes: number) => clock(slot * slotMinutes);
 
