@@ -8,7 +8,7 @@ Units live in field names: `_th` thermal, `_e` electric, `_c` °C, `_k` kelvin.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, Literal, Mapping
+from typing import Iterable, Literal, Mapping, Union
 
 Provenance = Literal["measured", "simulated", "estimated", "benchmark", "assumption"]
 PROVENANCES: tuple[str, ...] = ("measured", "simulated", "estimated", "benchmark", "assumption")
@@ -537,3 +537,113 @@ class Stage3Breakdown:
     electricity_added_kwh_per_day: float
     electricity_cost_rs_per_year: float
     net_rs_per_year: float
+
+
+# ---------------------------------------------------------------- simulator: telemetry and faults (SPEC §7a)
+SAMPLE_INTERVAL_MIN = 1
+"""Minutes between telemetry samples. Sample m is the plant's state averaged over minute [m, m+1)."""
+
+TELEMETRY_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("time_min", "min since the start of run day 0 (00:00); integer, strictly increasing by SAMPLE_INTERVAL_MIN"),
+    ("boiler_load_kw_th", "kW_th, boiler thermal output = (compiled recipe heat + non-recipe heat) / distribution efficiency"),
+    ("stack_temp_c", "°C, flue-gas temperature at the stack"),
+    ("o2_pct", "% O2 in dry flue gas by volume"),
+    ("ambient_temp_c", "°C, boiler-house air"),
+    ("condensate_return_pct", "% of steam condensate returned to the boiler feed"),
+    ("fuel_rate_kg_per_h", "kg coal per hour = boiler_load_kw_th / boiler efficiency, in kg/h via the plant GCV"),
+    ("ramp_attainment_frac", "-, lowest ratio of achieved to compiled heating ramp among machines ramping now; 1 when none is"),
+)
+"""The telemetry columns, in order, as (name, unit and meaning). Detectors import this, not simulate.py."""
+
+
+@dataclass(frozen=True)
+class ExcessAirFault:
+    """Too much combustion air for [start_min, end_min): flue-gas O2 reads `o2_rise_pct` percentage points higher."""
+    start_min: int
+    end_min: int
+    o2_rise_pct: float
+
+
+@dataclass(frozen=True)
+class CondensateDumpFault:
+    """Condensate sent to drain for [start_min, end_min): the returned share falls by `return_drop_pct` points."""
+    start_min: int
+    end_min: int
+    return_drop_pct: float
+
+
+@dataclass(frozen=True)
+class SteamTrapFault:
+    """A steam trap stuck `mode` ("open" or "closed") for [start_min, end_min): the returned share falls
+    by `return_drop_pct` points."""
+    start_min: int
+    end_min: int
+    mode: Literal["open", "closed"]
+    return_drop_pct: float
+
+
+@dataclass(frozen=True)
+class HxFoulingFault:
+    """Dyeing-machine heat exchanger fouled: batches on `machine_id` that START inside [start_min, end_min)
+    can ramp at only `ramp_factor` (0 < f <= 1) of the machine's maximum ramp."""
+    start_min: int
+    end_min: int
+    machine_id: str
+    ramp_factor: float
+
+
+@dataclass(frozen=True)
+class BoilerFoulingFault:
+    """Gradual soot/scale fouling from start_min; stack temperature climbs linearly to `stack_rise_c` above
+    normal at the last minute of the window. The window's end is a cleaning: it returns to normal at end_min."""
+    start_min: int
+    end_min: int
+    stack_rise_c: float
+
+
+@dataclass(frozen=True)
+class BatchSlipFault:
+    """Named batches start `delay_min` late on every plant day whose midnight falls in [start_min, end_min)."""
+    start_min: int
+    end_min: int
+    batch_ids: tuple[str, ...]
+    delay_min: int
+
+
+Fault = Union[ExcessAirFault, CondensateDumpFault, SteamTrapFault, HxFoulingFault, BoilerFoulingFault, BatchSlipFault]
+FAULT_KINDS: tuple[str, ...] = ("excess_air", "condensate_dump", "steam_trap", "hx_fouling", "boiler_fouling", "batch_slip")
+"""The kind name of each Fault class, in the order of the Union (see fault_kind in simulate.py)."""
+
+
+@dataclass(frozen=True)
+class SimulationRun:
+    """What simulate() returns. `telemetry` is what a detector may see; `truth` is the ground-truth fault
+    log, for scoring only.
+
+    telemetry: column name -> tuple of samples, one key per TELEMETRY_COLUMNS name, every tuple n_days × 1440
+               long (SAMPLE_INTERVAL_MIN apart). Plain tuples; treat the mapping as read-only. Two runs
+               compare with ==. pandas is not in the locked environment; where it is installed,
+               pandas.DataFrame(dict(run.telemetry)) gives the table.
+    truth:     the faults actually applied, in the order given or drawn.
+    """
+    telemetry: Mapping[str, tuple[float, ...]]
+    truth: tuple[Fault, ...]
+    seed: int
+    n_days: int
+
+
+@dataclass(frozen=True)
+class Range:
+    """A closed range a drawn value or count comes from (config/faults.yaml)."""
+    min: float
+    max: float
+
+
+@dataclass(frozen=True)
+class FaultConfig:
+    """config/faults.yaml: fault-free telemetry baselines and the ranges simulate() draws faults from."""
+    stack_temp_c: float
+    o2_pct: float
+    condensate_return_pct: float
+    fouling_stack_rise_c_per_efficiency_pp: float
+    ranges: Mapping[str, Range]         # "<kind>.<parameter>" -> Range; every value is an assumption

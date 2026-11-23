@@ -1,17 +1,23 @@
-"""SIM — process-house simulator. So far: the day generator (a seeded batch plan).
+"""SIM — process-house simulator: the day generator (a seeded batch plan) and boiler telemetry with
+injected faults (SPEC §7a, PROJECT §8, D23, D40).
 
-Boiler telemetry and fault injection come later (PLAN phase 6c). Randomness only through
-an explicit seed; the same seed always gives the same plan.
+Randomness only through an explicit seed; the same seed always gives the same result.
+Detector code (boiler.py, health.py) must never import this module (D40): the telemetry contract
+lives in types.py (TELEMETRY_COLUMNS, the Fault dataclasses, SimulationRun) and in SPEC §7a.
 """
 from __future__ import annotations
 
 import math
 import random
+from dataclasses import replace
 from typing import Mapping, Sequence
 
+from ushma import config as config_mod
 from ushma import recipes as recipes_mod
-from ushma.types import Batch, BatchPlan, Plant, Recipe
-from ushma.units import MINUTES_PER_DAY
+from ushma.types import (SAMPLE_INTERVAL_MIN, TELEMETRY_COLUMNS, Batch, BatchPlan, BatchSlipFault,
+                         BoilerFoulingFault, CondensateDumpFault, ExcessAirFault, Fault, FaultConfig,
+                         HxFoulingFault, Plant, Recipe, SimulationRun, SteamTrapFault)
+from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY, MJ_PER_KWH, gcv_mj_per_kg
 
 START_STEP_MIN = 15
 """Batch start times fall on 15-minute marks."""
@@ -120,3 +126,262 @@ def delay_batches(batches: Sequence[Batch], batch_ids: Sequence[str], delay_min:
               planned_start_min=(b.planned_start_min + delay_min) % MINUTES_PER_DAY, flexible=b.flexible)
         if b.id in moved else b
         for b in batches)
+
+
+# ------------------------------------------------------------------ boiler telemetry and fault injection
+
+
+
+def fault_kind(fault: Fault) -> str:
+    """The kind name of a fault: excess_air | condensate_dump | steam_trap | hx_fouling | boiler_fouling | batch_slip."""
+    for cls, kind in ((ExcessAirFault, "excess_air"), (CondensateDumpFault, "condensate_dump"),
+                      (SteamTrapFault, "steam_trap"), (HxFoulingFault, "hx_fouling"),
+                      (BoilerFoulingFault, "boiler_fouling"), (BatchSlipFault, "batch_slip")):
+        if isinstance(fault, cls):
+            return kind
+    raise ValueError(f"not a fault: {fault!r}")
+
+
+def _is_int(x: object) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+_MAGNITUDE_FIELD = {"excess_air": "o2_rise_pct", "condensate_dump": "return_drop_pct", "steam_trap": "return_drop_pct",
+                    "hx_fouling": "ramp_factor", "boiler_fouling": "stack_rise_c", "batch_slip": "delay_min"}
+
+
+def _validate_faults(faults: Sequence[Fault], plant: Plant, plan: BatchPlan, total_min: int) -> None:
+    machine_ids = {m.id for m in plant.machines}
+    batch_ids = {b.id for b in plan.batches}
+    for f in faults:
+        kind = fault_kind(f)
+        where = f"{kind} fault {f!r}"
+        if not (_is_int(f.start_min) and _is_int(f.end_min)) or not 0 <= f.start_min < f.end_min <= total_min:
+            raise ValueError(f"{where}: needs integer 0 <= start_min < end_min <= {total_min} (the run length in minutes)")
+        field_name = _MAGNITUDE_FIELD[kind]
+        value = getattr(f, field_name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{where}: {field_name} must be a finite number")
+        if kind == "hx_fouling":
+            if not 0 < value <= 1:
+                raise ValueError(f"{where}: ramp_factor must be in (0, 1]")
+            if f.machine_id not in machine_ids:
+                raise ValueError(f"{where}: unknown machine {f.machine_id!r}")
+        elif value < 0:
+            raise ValueError(f"{where}: {field_name} must not be negative")
+        if kind == "steam_trap" and f.mode not in ("open", "closed"):
+            raise ValueError(f"{where}: mode must be 'open' or 'closed'")
+        if kind == "batch_slip":
+            if not _is_int(f.delay_min):
+                raise ValueError(f"{where}: delay_min must be an integer number of minutes")
+            missing = [i for i in f.batch_ids if i not in batch_ids]
+            if missing:
+                raise ValueError(f"{where}: unknown batch ids {missing}")
+
+
+def _draw_faults(plan: BatchPlan, cfg: FaultConfig, seed: int, total_min: int, n_days: int) -> tuple[Fault, ...]:
+    """Faults drawn from the config ranges with a seeded random.Random. Kinds are drawn in FAULT_KINDS
+    order, so the same seed and config always give the same list."""
+    rng = random.Random(seed)
+    r = cfg.ranges
+    machines_used = sorted({b.machine_id for b in plan.batches})
+    batch_ids = sorted(b.id for b in plan.batches)
+
+    def count(kind: str, name: str = "count") -> int:
+        lo, hi = r[f"{kind}.{name}"].min, r[f"{kind}.{name}"].max
+        return rng.randint(round(lo), round(hi))
+
+    def window(kind: str) -> tuple[int, int]:
+        duration = min(count(kind, "duration_min"), total_min)
+        start = rng.randint(0, total_min - duration)
+        return start, start + duration
+
+    def magnitude(key: str) -> float:
+        return rng.uniform(r[key].min, r[key].max)
+
+    out: list[Fault] = []
+    for _ in range(count("excess_air")):
+        a, b = window("excess_air")
+        out.append(ExcessAirFault(a, b, magnitude("excess_air.o2_rise_pct")))
+    for _ in range(count("condensate_dump")):
+        a, b = window("condensate_dump")
+        out.append(CondensateDumpFault(a, b, magnitude("condensate_dump.return_drop_pct")))
+    for _ in range(count("steam_trap")):
+        a, b = window("steam_trap")
+        mode = "open" if rng.random() < 0.5 else "closed"
+        out.append(SteamTrapFault(a, b, mode, magnitude("steam_trap.return_drop_pct")))
+    for _ in range(count("hx_fouling")):
+        a, b = window("hx_fouling")
+        if machines_used:
+            out.append(HxFoulingFault(a, b, rng.choice(machines_used),
+                                      magnitude("hx_fouling.ramp_factor")))
+    for _ in range(count("boiler_fouling")):
+        a, b = window("boiler_fouling")
+        out.append(BoilerFoulingFault(a, b, magnitude("boiler_fouling.stack_rise_c")))
+    for _ in range(count("batch_slip")):
+        if not batch_ids:
+            break
+        day = rng.randrange(n_days)
+        k = min(count("batch_slip", "batches_per_slip"), len(batch_ids))
+        chosen = tuple(sorted(rng.sample(batch_ids, k)))
+        out.append(BatchSlipFault(day * MINUTES_PER_DAY, (day + 1) * MINUTES_PER_DAY, chosen,
+                                  count("batch_slip", "delay_min")))
+    return tuple(out)
+
+
+def _bins(offset_min: int, size: int, start_min: float, end_min: float) -> range:
+    """Indices of the one-minute bins [start_min, end_min) touches; bin i of the array is minute i - offset_min."""
+    return range(max(math.floor(start_min), -offset_min), min(math.ceil(end_min), size - offset_min))
+
+
+def _deposit(arr: list[float], offset_min: int, start_min: float, end_min: float, kwh: float) -> None:
+    """Spread kwh uniformly over [start_min, end_min) into one-minute bins."""
+    if kwh == 0 or end_min <= start_min:
+        return
+    for i in _bins(offset_min, len(arr), start_min, end_min):
+        overlap = min(end_min, i + 1) - max(start_min, i)
+        if overlap > 0:
+            arr[i + offset_min] += kwh * overlap / (end_min - start_min)
+
+
+def _mark_min(arr: list[float], offset_min: int, start_min: float, end_min: float, value: float) -> None:
+    """arr[bin] = min(arr[bin], value) for every one-minute bin that [start_min, end_min) touches."""
+    for i in _bins(offset_min, len(arr), start_min, end_min):
+        arr[i + offset_min] = min(arr[i + offset_min], value)
+
+
+def simulate(plant: Plant, batch_plan: BatchPlan, faults: Sequence[Fault] | None, seed: int, *,
+             recipes: Mapping[str, Recipe] | None = None, n_days: int = 1,
+             fault_config: FaultConfig | None = None) -> SimulationRun:
+    """Boiler-house telemetry for `n_days` repetitions of one batch plan, with faults injected (SPEC §7a).
+
+    Returns a SimulationRun, a frozen object holding two separate things:
+      .telemetry  mapping column name -> tuple of samples. Keys are types.TELEMETRY_COLUMNS (names, units and
+                  meanings are there and in SPEC §7a), one sample per types.SAMPLE_INTERVAL_MIN minute,
+                  n_days x 1440 samples per column, time_min = 0, 1, ... Missing samples are NaN (see §7a);
+                  this version of the simulator never emits NaN. For a table use
+                  pandas.DataFrame(dict(run.telemetry)) where pandas is installed (it is not in the locked
+                  environment, so simulate() does not use it).
+      .truth      tuple of the faults actually applied (types.Fault classes): the ground-truth fault log,
+                  for scoring only. A detector never receives it.
+      .seed, .n_days  echoed back.
+
+    Arguments
+      plant        the plant (config.load_plant). Its machines, ambient temperature, fuel GCV, boiler and
+                   distribution efficiency feed the model.
+      batch_plan   one day's batches; the same plan repeats every day of the run. Run time 0 is 00:00 of day 0.
+      faults       None, or the faults to inject exactly as given (a sequence of types.Fault objects; they
+                   may overlap, start at minute 0 or end at the last minute). With None the faults are
+                   drawn from the ranges in config/faults.yaml using `seed`; read the result from .truth.
+                   Each fault has start_min and end_min in run minutes, [start_min, end_min), with
+                   0 <= start_min < end_min <= n_days x 1440. An invalid fault raises ValueError.
+      seed         non-negative integer, the only source of randomness. It matters only when faults is
+                   None. The same seed, plant, plan and config always give identical telemetry and truth.
+      recipes      recipe table; None loads config/recipes.yaml.
+      n_days       length of the run in whole days (>= 1). Slow faults need several days to be visible.
+      fault_config baselines and draw ranges; None loads config/faults.yaml. Not needed to read the output.
+
+    Model. There is no random noise: with no faults every channel equals its fault-free value at every sample.
+      boiler_load_kw_th   = (E1 recipe heat + non-recipe heat, kW_th) / distribution_eff_base    (SPEC §5, §8, D30)
+      fuel_rate_kg_per_h  = boiler_load_kw_th / eta_boiler x 3.6 / GCV_MJ_per_kg                 (SPEC §2, §7)
+          eta_boiler = boiler_eff_base - (stack-temperature rise / K-per-percentage-point) / 100
+          (SPEC §7 fouling rule of thumb). Only boiler fouling changes eta; excess air changes o2_pct only,
+          because the SPEC gives no coal analysis to turn O2 into a loss.
+      stack_temp_c, o2_pct, condensate_return_pct = fault-free baseline + the sum of the active faults' effects
+      ramp_attainment_frac = achieved / compiled heating ramp (SPEC §5), lowest over machines ramping now
+      A batch never starts before its machine is free: a late batch pushes the next batch on that machine
+      later. Batches that run past midnight continue into the next day; the day before day 0 repeats the
+      plan, so day 0 does not start from an empty plant.
+    The symptom of each fault kind is in SPEC §7a. Nothing here writes a setpoint (invariant 9).
+    """
+    if not _is_int(n_days) or n_days < 1:
+        raise ValueError(f"n_days must be an integer >= 1, got {n_days!r}")
+    if not _is_int(seed) or seed < 0:
+        raise ValueError(f"seed must be a non-negative integer, got {seed!r}")
+    cfg = fault_config if fault_config is not None else config_mod.load_fault_config()
+    rcp = recipes if recipes is not None else config_mod.load_recipes()
+    total_min = n_days * MINUTES_PER_DAY
+    machines = {m.id: m for m in plant.machines}
+    for b in batch_plan.batches:
+        if b.machine_id not in machines:
+            raise ValueError(f"batch {b.id!r}: unknown machine {b.machine_id!r}")
+        if b.recipe_id not in rcp:
+            raise ValueError(f"batch {b.id!r}: unknown recipe {b.recipe_id!r}")
+
+    applied: tuple[Fault, ...] = (_draw_faults(batch_plan, cfg, seed, total_min, n_days)
+                                  if faults is None else tuple(faults))
+    _validate_faults(applied, plant, batch_plan, total_min)
+
+    # ---- recipe heat: every batch on one absolute timeline, day -1 .. n_days-1
+    pad = MINUTES_PER_DAY                                   # day -1 warms the plant up
+    heat_kwh = [0.0] * (total_min + pad)                    # kWh per one-minute bin; bin i = minute i - pad
+    ramp_frac = [1.0] * (total_min + pad)
+    slips = [f for f in applied if isinstance(f, BatchSlipFault)]
+    hx = [f for f in applied if isinstance(f, HxFoulingFault)]
+    for machine_id, machine in machines.items():
+        queue: list[tuple[float, str, Batch]] = []
+        for day in range(-1, n_days):
+            for b in batch_plan.batches:
+                if b.machine_id != machine_id:
+                    continue
+                delay = sum(f.delay_min for f in slips
+                            if b.id in f.batch_ids and day >= 0 and f.start_min <= day * MINUTES_PER_DAY < f.end_min)
+                queue.append((day * MINUTES_PER_DAY + b.planned_start_min + delay, b.id, b))
+        free_at = -math.inf
+        for planned, _, b in sorted(queue, key=lambda q: (q[0], q[1])):
+            start = max(float(planned), free_at)
+            factor = 1.0
+            for f in hx:
+                if f.machine_id == machine_id and f.start_min <= start < f.end_min:
+                    factor *= f.ramp_factor
+            fouled = replace(machine, max_ramp_c_per_min=machine.max_ramp_c_per_min * factor) if factor < 1 else machine
+            recipe = rcp[b.recipe_id]
+            bh = recipes_mod.compile_batch(replace(b, planned_start_min=0), fouled, recipe, plant)
+            specs = {s.seq: s for s in recipe.steps}
+            for st in bh.steps:
+                ramp_start = start + st.heat_start_min
+                ramp_end = ramp_start + st.heat_min
+                _deposit(heat_kwh, pad, ramp_start, ramp_end, st.heating_kwh_th)
+                _deposit(heat_kwh, pad, ramp_end, ramp_end + st.hold_min, st.hold_loss_kwh_th)
+                spec = specs[st.seq]
+                if spec.target_temp_c > spec.fill_temp_c and st.heat_min > 0:
+                    _mark_min(ramp_frac, pad, ramp_start, ramp_end,
+                              recipes_mod.effective_ramp_c_per_min(spec, fouled)
+                              / recipes_mod.effective_ramp_c_per_min(spec, machine))
+            free_at = start + bh.end_min
+
+    non_recipe_kw_th = plant.non_recipe_heat_gj_per_day * KWH_PER_GJ / 24.0         # D30: flat, GJ/day -> kW
+    boiler_load_kw_th = [(kwh * 60.0 + non_recipe_kw_th) / plant.distribution_eff_base    # kWh per minute -> kW
+                         for kwh in heat_kwh[pad:]]
+
+    # ---- symptoms of the boiler-side faults
+    stack_rise_c = [0.0] * total_min
+    o2_rise_pct = [0.0] * total_min
+    return_drop_pct = [0.0] * total_min
+    for f in applied:
+        length = f.end_min - f.start_min
+        for m in range(f.start_min, f.end_min):
+            if isinstance(f, BoilerFoulingFault):
+                stack_rise_c[m] += f.stack_rise_c * (m - f.start_min + 1) / length
+            elif isinstance(f, ExcessAirFault):
+                o2_rise_pct[m] += f.o2_rise_pct
+            elif isinstance(f, (CondensateDumpFault, SteamTrapFault)):
+                return_drop_pct[m] += f.return_drop_pct
+
+    eta_boiler = [plant.boiler_eff_base - rise / cfg.fouling_stack_rise_c_per_efficiency_pp / 100.0
+                  for rise in stack_rise_c]
+    if min(eta_boiler) <= 0:
+        raise ValueError("boiler fouling drives boiler efficiency to zero or below; lower stack_rise_c")
+    gcv = gcv_mj_per_kg(plant.coal_gcv_kcal_per_kg)
+
+    telemetry = {
+        "time_min": tuple(range(0, total_min, SAMPLE_INTERVAL_MIN)),
+        "boiler_load_kw_th": tuple(boiler_load_kw_th),
+        "stack_temp_c": tuple(cfg.stack_temp_c + rise for rise in stack_rise_c),
+        "o2_pct": tuple(cfg.o2_pct + rise for rise in o2_rise_pct),
+        "ambient_temp_c": (plant.ambient_temp_c,) * total_min,
+        "condensate_return_pct": tuple(max(cfg.condensate_return_pct - drop, 0.0) for drop in return_drop_pct),
+        "fuel_rate_kg_per_h": tuple(load / eta * MJ_PER_KWH / gcv for load, eta in zip(boiler_load_kw_th, eta_boiler)),
+        "ramp_attainment_frac": tuple(ramp_frac[pad:]),
+    }
+    return SimulationRun(telemetry=telemetry, truth=applied, seed=seed, n_days=n_days)

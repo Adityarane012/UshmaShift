@@ -128,6 +128,51 @@ extra_coal_kg_per_day = fuel_gj_per_day × Δη/η × 1000 / gcv_mj_per_kg
 cleaning pays when cumulative extra_coal_rs ≥ cleaning_cost_rs → predicted date from linear trend of residual
 ```
 
+## 7a. Detector contract: simulated boiler-house telemetry (SIM → E2, E6)
+What a detector may rely on when it reads simulator output (D23, D40). It holds **no injection times, magnitudes or
+seeds**; those live only in the simulator's config and in the ground-truth log, which a detector never receives.
+Code reading this section needs `types.py` only: `TELEMETRY_COLUMNS`, `SAMPLE_INTERVAL_MIN`, `SimulationRun`, the `Fault`
+classes. It must not import `simulate.py`. Telemetry is `simulated` provenance.
+
+**Shape.** `simulate(plant, batch_plan, faults, seed, …)` → `SimulationRun(telemetry, truth, seed, n_days)`. `telemetry` maps
+each column name to a tuple of samples, `n_days × 1440` long; sample `m` is the state averaged over minute `[m, m+1)` and
+`time_min` counts from 00:00 of day 0. The same plan repeats every day. Sample interval: **1 minute**.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `time_min` | min | integer minutes since the start of the run, step 1 |
+| `boiler_load_kw_th` | kW_th | boiler thermal output = (compiled recipe heat + non-recipe heat) ÷ η_distribution (§5, §8, D30) |
+| `stack_temp_c` | °C | flue-gas temperature at the stack |
+| `o2_pct` | % | O₂ in dry flue gas |
+| `ambient_temp_c` | °C | boiler-house air |
+| `condensate_return_pct` | % | share of steam condensate returned to the feed |
+| `fuel_rate_kg_per_h` | kg/h | coal burned = `boiler_load_kw_th` ÷ η_boiler × 3.6 ÷ GCV (§2, §7) |
+| `ramp_attainment_frac` | – | achieved ÷ compiled heating ramp (§5), lowest among machines ramping now; 1 when none is or none is slowed |
+
+- **No random noise.** With no fault, every channel equals its fault-free value at every sample: `boiler_load_kw_th` follows the
+  compiled recipes; the other channels except `fuel_rate_kg_per_h` are constant; `fuel_rate_kg_per_h` follows the load.
+  Stack temperature and O₂ do **not** depend on load in this version; the model has no such relation.
+- **NaN convention.** NaN in a channel means that sample is missing (sensor offline). `time_min` is never NaN. A consumer skips
+  NaN samples and does not invent values across a gap. This version of the simulator emits **no** NaN.
+- **Fault effects add** where faults overlap. `condensate_return_pct` does not go below 0.
+- **`faults=None` draws faults at random** from the simulator's config using `seed`; it does not mean "no faults" (pass an
+  empty sequence for that). A fault listed in `truth` may have no visible symptom (for example a heat-exchanger fault whose
+  window holds no batch start, or a batch slip whose window holds no day start).
+- **Efficiency link.** Only boiler fouling changes η_boiler, by the §7 rule of thumb (≈ 1% per ≈ 22 °C of stack rise); the other
+  fuel effects of §7 need a coal analysis the config does not hold, so they are not modelled.
+
+| Fault kind (`FAULT_KINDS`) | Physical symptom (direction in telemetry) |
+|---|---|
+| `excess_air` | `o2_pct` ↑ for the window; no other channel changes (no efficiency or fuel effect, see above) |
+| `condensate_dump` | `condensate_return_pct` ↓ for the window; no other channel changes |
+| `steam_trap` | `condensate_return_pct` ↓ for the window, for both `mode` values; there is no trap-ΔT channel, so open and closed look alike |
+| `hx_fouling` | `ramp_attainment_frac` < 1 while the fouled machine heats a bath; its batches last longer, so `boiler_load_kw_th` is lower during their ramps and the heat arrives later; affects batches that *start* inside the window |
+| `boiler_fouling` | `stack_temp_c` ↑ gradually (monotone) at unchanged load and `o2_pct`; `fuel_rate_kg_per_h` ↑ at unchanged load; the end of the window is a cleaning: both return to normal in one step |
+| `batch_slip` | named batches start late on the affected days: the `boiler_load_kw_th` profile shifts later, and a later batch on the same machine may be pushed back too; no other channel changes |
+
+**Not in this version** (so a detector cannot be scored on it): sensor dropout, stuck sensor and spike faults; a
+steam-trap ΔT channel; measurement noise; a load dependence of stack temperature or O₂; excess-air or condensate effects on fuel.
+
 ## 8. Dispatcher (E5)
 **P0 is a plain LP (D19):** no `on_t`, no boiler minimum load, no `x_{k,s}`. Differences from the full
 formulation below:

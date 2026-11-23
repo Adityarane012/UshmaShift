@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-from ushma.types import (PROVENANCES, Batch, BatchPlan, Machine, Plant, Recipe, RecipeStep, Tariff,
-                         TariffWindow, Valued)
+from ushma.types import (PROVENANCES, Batch, BatchPlan, FaultConfig, Machine, Plant, Range, Recipe, RecipeStep,
+                         Tariff, TariffWindow, Valued)
 from ushma.units import MINUTES_PER_DAY
 
 
@@ -325,3 +325,47 @@ def dump_batch_plan(plan: BatchPlan, header: str = "") -> str:
 def load_golden_sanity_case() -> dict[str, Any]:
     """The water-only recipe case of SPEC §9 (config/recipes.yaml → golden_sanity_case). Test data."""
     return _read(config_dir() / "recipes.yaml")["golden_sanity_case"]
+
+
+_FAULT_RANGES: dict[str, tuple[str, ...]] = {
+    "excess_air": ("count", "duration_min", "o2_rise_pct"),
+    "condensate_dump": ("count", "duration_min", "return_drop_pct"),
+    "steam_trap": ("count", "duration_min", "return_drop_pct"),
+    "hx_fouling": ("count", "duration_min", "ramp_factor"),
+    "boiler_fouling": ("count", "duration_min", "stack_rise_c"),
+    "batch_slip": ("count", "batches_per_slip", "delay_min"),
+}
+_FAULT_BASELINES = ("stack_temp_c", "o2_pct", "condensate_return_pct", "fouling_stack_rise_c_per_efficiency_pp")
+
+
+def load_fault_config() -> FaultConfig:
+    """Load config/faults.yaml: telemetry baselines and fault ranges for ushma.simulate. Every entry must be
+    tagged; a range needs min <= max. Detector code must not call this (D40)."""
+    path = config_dir() / "faults.yaml"
+    d = _read(path)
+    base = d["baseline"]
+    baselines = {k: _valued(base[k], "-", f"{path.name}: baseline.{k}").value for k in _FAULT_BASELINES}
+    if baselines["fouling_stack_rise_c_per_efficiency_pp"] <= 0:
+        raise ValueError(f"{path}: baseline.fouling_stack_rise_c_per_efficiency_pp must be positive")
+    ranges: dict[str, Range] = {}
+    for kind, params in _FAULT_RANGES.items():
+        for param in params:
+            where = f"{path.name}: {kind}.{param}"
+            raw = d[kind][param]
+            if not isinstance(raw, dict) or "min" not in raw or "max" not in raw:
+                raise ValueError(f"{where}: expected {{min, max, provenance}}, got {raw!r}")
+            _provenance(raw.get("provenance"), f"{where}.provenance")
+            lo, hi = float(raw["min"]), float(raw["max"])
+            if not 0 <= lo <= hi:
+                raise ValueError(f"{where}: needs 0 <= min <= max, got {lo}, {hi}")
+            ranges[f"{kind}.{param}"] = Range(lo, hi)
+    return FaultConfig(ranges=ranges, **baselines)
+
+
+def load_dev_seed() -> int:
+    """config/eval.yaml: the development seed detectors are tuned on (D40). The file holds nothing else."""
+    path = config_dir() / "eval.yaml"
+    d = _read(path)
+    if set(d) != {"dev_seed"} or isinstance(d["dev_seed"], bool) or not isinstance(d["dev_seed"], int):
+        raise ValueError(f"{path}: expected exactly one integer key, dev_seed")
+    return d["dev_seed"]

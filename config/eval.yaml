@@ -1,0 +1,2 @@
+# Seeds for the fault simulator (SPEC §7a, D40). Detectors are tuned only on dev_seed.
+dev_seed: 4242

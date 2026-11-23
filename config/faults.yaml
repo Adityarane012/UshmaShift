@@ -1,0 +1,39 @@
+# Fault-injection and boiler-telemetry parameters for ushma.simulate (SPEC §7a, PROJECT §8, D23/D40).
+# Every number is an ASSUMPTION: invented for the simulator, not measured, not cited.
+# TODO verify every value against a real boiler log before any claim leaves the prototype.
+# Detector code must not read this file (D40). Ranges are used only when simulate() draws faults itself (faults=None);
+# explicit faults passed by the caller are applied exactly as given.
+
+# Fault-free telemetry baselines (constant; the simulator has no noise model).
+baseline:
+  stack_temp_c: {value: 220.0, provenance: assumption}            # TODO verify
+  o2_pct: {value: 7.0, provenance: assumption}                    # TODO verify
+  condensate_return_pct: {value: 60.0, provenance: assumption}    # TODO verify
+  # SPEC §7 rule of thumb: ~1 % boiler efficiency per ~22 C of stack-temperature rise. TODO cite the BEE page.
+  fouling_stack_rise_c_per_efficiency_pp: {value: 22.0, provenance: assumption}
+
+# Drawn fault ranges. count = faults of that kind per run; duration_min is clipped to the run length.
+excess_air:
+  count: {min: 1, max: 3, provenance: assumption}                 # TODO verify
+  duration_min: {min: 60, max: 360, provenance: assumption}       # TODO verify
+  o2_rise_pct: {min: 2.0, max: 6.0, provenance: assumption}       # TODO verify
+condensate_dump:
+  count: {min: 1, max: 2, provenance: assumption}                 # TODO verify
+  duration_min: {min: 120, max: 720, provenance: assumption}      # TODO verify
+  return_drop_pct: {min: 20.0, max: 50.0, provenance: assumption} # TODO verify
+steam_trap:
+  count: {min: 1, max: 2, provenance: assumption}                 # TODO verify
+  duration_min: {min: 720, max: 4320, provenance: assumption}     # TODO verify
+  return_drop_pct: {min: 3.0, max: 15.0, provenance: assumption}  # TODO verify
+hx_fouling:
+  count: {min: 1, max: 1, provenance: assumption}                 # TODO verify
+  duration_min: {min: 720, max: 4320, provenance: assumption}     # TODO verify
+  ramp_factor: {min: 0.4, max: 0.8, provenance: assumption}       # TODO verify (fraction of max ramp that remains)
+boiler_fouling:
+  count: {min: 1, max: 1, provenance: assumption}                 # TODO verify
+  duration_min: {min: 10080, max: 30240, provenance: assumption}  # TODO verify
+  stack_rise_c: {min: 20.0, max: 60.0, provenance: assumption}    # TODO verify (rise reached at the end of the window)
+batch_slip:
+  count: {min: 1, max: 2, provenance: assumption}                 # TODO verify (slip days per run)
+  batches_per_slip: {min: 1, max: 3, provenance: assumption}      # TODO verify
+  delay_min: {min: 30, max: 180, provenance: assumption}          # TODO verify

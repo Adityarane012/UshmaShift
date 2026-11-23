@@ -12,6 +12,7 @@ ushmashift/
 ├─ docs/                      # HANDOFF.md (read first)  PLAN.md  SPEC_MODELS.md  UI_SPEC.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
 │  └─ handoff/                # ready-to-paste prompts for the Phase 6 sessions (D40); local reference PDFs here are gitignored
 ├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
+│                             #   faults.yaml (simulator fault ranges, all assumptions; detectors never read it, D40)  eval.yaml (dev_seed only)
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
 │  ├─ CLAUDE.md               # engine-only rules
@@ -31,7 +32,7 @@ ushmashift/
 │  │  ├─ health.py            # E6 fouling trend
 │  │  ├─ mv.py                # M&V baseline regression — SPEC §10
 │  │  ├─ carbon.py            # Scope 1/2 per kg fabric
-│  │  ├─ simulate.py          # SIM process-house simulator + fault injection (Phase 6 session A; detectors never import it)
+│  │  ├─ simulate.py          # SIM batch-plan generator + simulate(): boiler telemetry with injected faults (SPEC §7a; detectors never import it, D40)
 │  │  ├─ evalseed.py          # evaluation seed: generated once after the `detectors-frozen` tag, stored outside the repo (D40)
 │  │  ├─ payloads.py          # engine results → tagged JSON; shared by scenario files and the API (D32)
 │  │  └─ scenarios.py         # `python -m ushma.scenarios build` → data/scenarios/*.json
