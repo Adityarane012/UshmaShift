@@ -65,6 +65,22 @@ def _predict(telemetry, **overrides) -> Forecast:
     return Forecast(result.state, result.cleaning_day)
 
 
+def _forecast(telemetry, **overrides):
+    """The whole CleaningForecast (types.CleaningForecast), not just the two fields _predict keeps."""
+    if _health is None or not hasattr(_health, "predict_cleaning"):
+        pytest.fail("missing: ushma.health.predict_cleaning (not implemented yet)")
+    return _health.predict_cleaning(telemetry, **{**PARAMS, **overrides})
+
+
+def _k_rs_per_day_per_c(**overrides):
+    fn = getattr(_health, "extra_coal_rs_per_day_per_c", None) if _health is not None else None
+    if fn is None:
+        pytest.fail("missing: ushma.health.extra_coal_rs_per_day_per_c (not implemented yet)")
+    kw = dict(fuel_gj_per_day=FUEL_GJ_PER_DAY, boiler_eff_frac=BOILER_EFF_FRAC, gcv_mj_per_kg=GCV_MJ_PER_KG,
+              coal_rs_per_kg=COAL_RS_PER_KG, stack_rise_c_per_efficiency_pp=STACK_RISE_C_PER_EFF_PP)
+    return fn(**{**kw, **overrides})
+
+
 @pytest.fixture(scope="session")
 def health_present():
     """Fails once, before hypothesis starts shrinking, when the module or function is missing."""
@@ -87,6 +103,12 @@ def crossing_day_since_clean(rise_c_per_day: float) -> float:
 
 
 DAY_TOL = 1.5     # days; test input covering the integral-versus-daily-sum reading of the same rule
+# The tests marked TIGHT below use the closed form t* = t0 + sqrt(2 cost / (k b)) with the integral reading (the
+# reading the SPEC §7 text gives: "cumulative extra_coal_rs >= cleaning_cost_rs" of a linear trend). The data are
+# noiseless and the onsets sit on the 6 h candidate grid, so the only slack is one hourly bin (1/24 day = 0.042 d)
+# in where the data "end" and where a bin sits: 0.1 d is a stated ceiling, not a convenience. The older tests above
+# keep DAY_TOL = 1.5 and could be tightened to this in a later pass (not done here: they are not listed as weak).
+TIGHT_DAY_TOL = 0.1
 
 DAY_MIN = 1440
 STACK_T0_C = 180.0
@@ -215,19 +237,6 @@ def test_falling_stack_temperature_has_no_date():
     assert result.cleaning_day is None
 
 
-def test_load_and_o2_steps_with_flat_stack_temperature_are_not_fouling():
-    # PLAN 6e: the residual, not raw drift, is what counts. Load doubles at day 3, O2 rises 4 -> 6 % at day 5,
-    # the stack stays at 180 degC (SPEC §7a: no load or O2 dependence of stack temperature in this version).
-    tel = make_fouling_telemetry(
-        10,
-        load_fn=lambda i: LOAD_KW_TH if i < 3 * DAY_MIN else 2 * LOAD_KW_TH,
-        o2_fn=lambda i: 4.0 if i < 5 * DAY_MIN else 6.0,
-    )
-    result = _predict(tel)
-    assert result.state == NO_DATE
-    assert result.cleaning_day is None
-
-
 def test_load_changes_do_not_shift_the_date_of_a_real_rise():
     tel = make_fouling_telemetry(10, segments=[(0.0, 2.0)],
                                  load_fn=lambda i: LOAD_KW_TH if (i // 720) % 2 == 0 else 0.5 * LOAD_KW_TH)
@@ -236,12 +245,16 @@ def test_load_changes_do_not_shift_the_date_of_a_real_rise():
     assert result.cleaning_day == pytest.approx(crossing_day_since_clean(2.0), abs=DAY_TOL)
 
 
-def test_date_in_the_past_is_overdue():
-    # 30 days at 2 degC/day: payback was reached on day ~19, eleven days ago
-    result = _predict(make_fouling_telemetry(30, segments=[(0.0, 2.0)]))
+def test_date_in_the_past_is_overdue_and_carries_that_past_date():
+    # 30 days at 2 degC/day from day 0: t* = sqrt(2 x 10000 / (27.27 x 2)) = 19.15 days, eleven days before the data end.
+    # types.CleaningForecast: cleaning_day is None unless predicted OR overdue, so an overdue forecast has its date.
+    result = _forecast(make_fouling_telemetry(30, segments=[(0.0, 2.0)]))
     assert result.state == OVERDUE
-    if result.cleaning_day is not None:
-        assert result.cleaning_day < 30.0
+    assert result.cleaning_day is not None
+    assert result.cleaning_day == pytest.approx(crossing_day_since_clean(2.0), abs=TIGHT_DAY_TOL)
+    assert result.cleaning_day < 30.0
+    # the running extra cost has passed the cleaning cost: k b T^2 / 2 = 27.27 x 2 x 900 / 2 = 24,545 Rs >= 10,000 Rs
+    assert result.cumulative_extra_coal_rs >= CLEANING_COST_RS
 
 
 # ---------------------------------------------------------------------------- history length (UI_SPEC §4.5, PLAN 6e)
@@ -338,6 +351,11 @@ def test_time_going_backwards_raises_value_error():
     {"fuel_gj_per_day": -1.0},
     {"stack_rise_c_per_efficiency_pp": 0.0},
     {"cleaning_cost_rs": float("nan")},
+    {"boiler_eff_frac": -0.8},
+    {"stack_rise_c_per_efficiency_pp": -22.0},
+    {"gcv_mj_per_kg": float("nan")},
+    {"boiler_eff_frac": float("nan")},
+    {"stack_rise_c_per_efficiency_pp": float("nan")},
 ])
 def test_invalid_parameters_raise_value_error(override):
     with pytest.raises(ValueError):
@@ -362,13 +380,8 @@ def test_same_input_gives_the_same_forecast():
 # =====================================================================================================
 # Spec gaps made visible
 # =====================================================================================================
-@pytest.mark.skip(reason="SPEC GAP: whether 'seven days' counts samples (7 x 1440) or last-minus-first time; the exact 7-day boundary cannot be typed")
-def test_exactly_seven_days_boundary():
-    raise AssertionError
-
-
-@pytest.mark.skip(reason="SPEC GAP: cleaning_cost_rs is not in config yet (PLAN lists it as a 6e input) and no uncertainty-band rule is given")
-def test_running_extra_cost_and_uncertainty_band():
+@pytest.mark.skip(reason="SPEC GAP: no uncertainty-band rule for the fitted line (UI_SPEC §4.5 draws a band, SPEC §7 gives no formula); the running extra cost is tested in test_forecast_fields_*")
+def test_uncertainty_band():
     raise AssertionError
 
 
@@ -427,3 +440,230 @@ def test_integration_dev_seed_simulated_run_gets_a_well_formed_forecast(plant, r
     assert first.state in {PREDICTED, NO_DATE, INSUFFICIENT, OVERDUE}
     if first.cleaning_day is not None:
         assert math.isfinite(first.cleaning_day)
+
+
+# =====================================================================================================
+# extra_coal_rs_per_day_per_c: closed-form golden values, typed from SPEC §7 (not computed by the code under test)
+#   extra_coal_kg_per_day = fuel_gj_per_day x d_eta/eta x 1000 / gcv_mj_per_kg ;  d_eta per degC = 1 / pp / 100
+#   x coal_rs_per_kg  -> Rs per day per degC of stack rise
+# =====================================================================================================
+def test_extra_coal_rs_per_day_per_c_golden_case_one():
+    # 108 GJ/day, eta 0.8, GCV 18 MJ/kg, Rs 8/kg, 22 degC per point:
+    #   d_eta = 1/22/100 = 4.5455e-4 per degC ; d_eta/eta = 5.6818e-4
+    #   kg/day = 108 x 5.6818e-4 x 1000 / 18 = 3.40909 ; x 8 Rs/kg = 27.2727 Rs/day per degC (= 300/11 exactly)
+    assert _k_rs_per_day_per_c() == pytest.approx(300.0 / 11.0, rel=1e-9)
+
+
+def test_extra_coal_rs_per_day_per_c_golden_case_two():
+    # 50 GJ/day, eta 0.75, GCV 20 MJ/kg, Rs 10/kg, 30 degC per point:
+    #   d_eta = 1/30/100 = 3.3333e-4 ; d_eta/eta = 4.4444e-4
+    #   kg/day = 50 x 4.4444e-4 x 1000 / 20 = 1.11111 ; x 10 Rs/kg = 11.1111 Rs/day per degC (= 100/9 exactly)
+    k = _k_rs_per_day_per_c(fuel_gj_per_day=50.0, boiler_eff_frac=0.75, gcv_mj_per_kg=20.0, coal_rs_per_kg=10.0,
+                            stack_rise_c_per_efficiency_pp=30.0)
+    assert k == pytest.approx(100.0 / 9.0, rel=1e-9)
+
+
+def test_extra_coal_rs_per_day_per_c_scales_with_each_input():
+    # metamorphic, from the formula: linear in fuel and in coal price, inverse in pp, GCV and efficiency
+    k = _k_rs_per_day_per_c()
+    assert _k_rs_per_day_per_c(fuel_gj_per_day=2 * FUEL_GJ_PER_DAY) == pytest.approx(2 * k)
+    assert _k_rs_per_day_per_c(coal_rs_per_kg=2 * COAL_RS_PER_KG) == pytest.approx(2 * k)
+    assert _k_rs_per_day_per_c(stack_rise_c_per_efficiency_pp=2 * STACK_RISE_C_PER_EFF_PP) == pytest.approx(k / 2)
+    assert _k_rs_per_day_per_c(gcv_mj_per_kg=2 * GCV_MJ_PER_KG) == pytest.approx(k / 2)
+    assert _k_rs_per_day_per_c(boiler_eff_frac=BOILER_EFF_FRAC / 2) == pytest.approx(2 * k)
+
+
+# ASSUMED CONTRACT (task item 3, not in the SPEC): a non-physical divisor or price is a ValueError, never a
+# ZeroDivisionError and never a silently negative cost.
+@pytest.mark.parametrize("override", [
+    {"boiler_eff_frac": 0.0}, {"boiler_eff_frac": -0.8}, {"boiler_eff_frac": 1.2}, {"boiler_eff_frac": float("nan")},
+    {"stack_rise_c_per_efficiency_pp": 0.0}, {"stack_rise_c_per_efficiency_pp": -22.0},
+    {"stack_rise_c_per_efficiency_pp": float("nan")},
+    {"gcv_mj_per_kg": 0.0}, {"gcv_mj_per_kg": -18.0}, {"gcv_mj_per_kg": float("nan")},
+    {"coal_rs_per_kg": -8.0}, {"coal_rs_per_kg": 0.0}, {"coal_rs_per_kg": float("nan")},
+    {"fuel_gj_per_day": -1.0},
+])
+def test_extra_coal_rs_per_day_per_c_rejects_nonphysical_input_with_value_error(override):
+    with pytest.raises(ValueError):
+        _k_rs_per_day_per_c(**override)
+
+
+@pytest.mark.parametrize("override", [
+    {"boiler_eff_frac": 0.0}, {"stack_rise_c_per_efficiency_pp": 0.0}, {"gcv_mj_per_kg": 0.0},
+    {"boiler_eff_frac": -0.8}, {"stack_rise_c_per_efficiency_pp": -22.0}, {"gcv_mj_per_kg": -18.0},
+])
+def test_predict_cleaning_zero_or_negative_divisor_is_a_value_error(override):
+    # the reviewer saw ZeroDivisionError / a silently negative cost here; the contract is ValueError
+    with pytest.raises(ValueError):
+        _predict(make_fouling_telemetry(10, segments=[(0.0, 2.0)]), **override)
+
+
+def test_predict_cleaning_zero_coal_price_is_a_value_error_or_no_date():
+    # CONFLICT (see report): the task's assumed contract says ValueError; predict_cleaning's docstring says
+    # "no_date when ... coal costs nothing". Not pinned: either is fine, a date or a ZeroDivisionError is not.
+    try:
+        result = _predict(make_fouling_telemetry(10, segments=[(0.0, 2.0)]), coal_rs_per_kg=0.0)
+    except ValueError:
+        return
+    assert result.state == NO_DATE and result.cleaning_day is None
+
+
+# =====================================================================================================
+# Fouling that starts mid-run (the hinge). Flat for N days, then a straight rise at constant load and O2.
+# Noiseless data, onset on the 6 h candidate grid (config fouling.onset_step_min = 360): TIGHT_DAY_TOL.
+#   k = 27.2727 Rs/day per degC, b = 2 degC/day, cost = 10,000 Rs:  t* = t0 + sqrt(2 x 10000 / (27.2727 x 2))
+#     = t0 + sqrt(366.667) = t0 + 19.1485 days.
+# A fit of one line over the whole run (flat part included) lowers b and pushes t* many days later; a fit that
+# counts the flat days as part of the rise puts the onset at day 0. Both fail these.
+# =====================================================================================================
+def hinge_telemetry(onset_day, n_days=10, rate=2.0, **kw):
+    return make_fouling_telemetry(n_days, segments=[(0.0, 0.0), (onset_day, rate)], **kw)
+
+
+@pytest.mark.parametrize("onset_day", [3.0, 4.0, 4.25, 4.5, 6.0])
+def test_fouling_that_starts_mid_run_is_dated_from_its_onset(onset_day):
+    # onset_day 3.0 and 6.0 start exactly at midnight (a day-start edge); 4.25 and 4.5 sit on later grid points
+    result = _forecast(hinge_telemetry(onset_day))
+    assert result.state == PREDICTED
+    assert result.cleaning_day == pytest.approx(onset_day + 19.1485, abs=TIGHT_DAY_TOL)   # 19.1485 = sqrt(366.667)
+    assert result.trend_onset_day == pytest.approx(onset_day, abs=0.05)
+
+
+def test_fouling_onset_between_two_grid_points_is_dated_within_a_quarter_day():
+    # onset 4.1 d = 4 d 2.4 h: 2.4 h from the 4.0 grid point and 3.6 h from 4.25. The grid cannot hit it, so the
+    # error is bounded by half a step (0.125 d) plus the slope change: 0.25 d, stated, not tuned (report: observed).
+    result = _forecast(hinge_telemetry(4.1))
+    assert result.state == PREDICTED
+    assert result.cleaning_day == pytest.approx(4.1 + 19.1485, abs=0.25)
+
+
+def test_a_gentler_slope_mid_run_hinge_closed_form():
+    # b = 1 degC/day from day 4: t* = 4 + sqrt(2 x 10000 / (27.2727 x 1)) = 4 + sqrt(733.33) = 4 + 27.0801
+    result = _forecast(hinge_telemetry(4.0, rate=1.0))
+    assert result.state == PREDICTED
+    assert result.cleaning_day == pytest.approx(4.0 + 27.0801, abs=TIGHT_DAY_TOL)
+
+
+def test_rise_from_day_zero_matches_the_closed_form_tightly():
+    result = _forecast(make_fouling_telemetry(10, segments=[(0.0, 2.0)]))
+    assert result.state == PREDICTED
+    assert result.cleaning_day == pytest.approx(19.1485, abs=TIGHT_DAY_TOL)
+
+
+def test_forecast_fields_for_a_rise_that_starts_on_day_four():
+    # 10 days of data, flat to day 4, then 2 degC/day: 6 days of rise, k = 27.2727, cost 10,000 Rs.
+    #   rise now        = 2 x 6                       = 12.0 degC       (end-of-data convention spans one 1/24 d bin:
+    #                                                                    2 x 1/24 = 0.083 degC -> abs 0.1)
+    #   extra Rs/day    = 27.2727 x 12                = 327.27 Rs/day   (abs 3.0 = 27.27 x 0.1)
+    #   cumulative Rs   = 27.2727 x 2 x 6^2 / 2       = 981.82 Rs       ((5.958/6)^2 - 1 = -1.4 % at worst -> rel 1.5 %)
+    result = _forecast(hinge_telemetry(4.0))
+    assert result.state == PREDICTED
+    assert result.history_days == pytest.approx(10.0, abs=1.0 / 24.0)
+    assert result.last_cleaning_day is None                  # no cleaning step in the data
+    assert result.trend_onset_day == pytest.approx(4.0, abs=0.05)
+    assert result.stack_rise_c_per_day == pytest.approx(2.0, abs=0.02)
+    assert result.stack_rise_now_c == pytest.approx(12.0, abs=0.1)
+    assert result.extra_coal_rs_per_day_now == pytest.approx(327.27, abs=3.0)
+    assert result.cumulative_extra_coal_rs == pytest.approx(981.82, rel=0.015)
+    assert result.provenance == "simulated"
+
+
+def test_forecast_fields_after_a_cleaning_step():
+    # 2 degC/day for 10 days, the stack drops 20 degC in one step at day 10 (cleaning), then 2 degC/day for 8 more days.
+    #   last_cleaning_day = 10.0 ; the new trend starts at the cleaning: onset 10.0 ; rise now = 2 x 8 = 16.0 degC ;
+    #   cumulative since the cleaning = 27.2727 x 2 x 8^2 / 2 = 1745.45 Rs (not the 4,000+ Rs of the whole run).
+    result = _forecast(make_fouling_telemetry(18, segments=[(0.0, 2.0), (10.0, 2.0)]))
+    assert result.state == PREDICTED
+    assert result.last_cleaning_day == pytest.approx(10.0, abs=0.05)
+    assert result.trend_onset_day == pytest.approx(10.0, abs=0.05)
+    assert result.stack_rise_c_per_day == pytest.approx(2.0, abs=0.02)
+    assert result.stack_rise_now_c == pytest.approx(16.0, abs=0.1)
+    assert result.cumulative_extra_coal_rs == pytest.approx(1745.45, rel=0.015)
+    assert result.cleaning_day == pytest.approx(10.0 + 19.1485, abs=TIGHT_DAY_TOL)
+
+
+def test_flat_stack_forecast_has_no_date_and_no_cleaning():
+    result = _forecast(make_fouling_telemetry(10))
+    assert result.state == NO_DATE and result.cleaning_day is None
+    assert result.last_cleaning_day is None
+    assert result.history_days == pytest.approx(10.0, abs=1.0 / 24.0)
+
+
+# ---------------------------------------------------------------------------- the 7-day history rule
+# UI_SPEC §4.5: "Need 7 days to project a date." SPEC §7a: sample m is the state over minute [m, m+1), so 7 x 1440
+# samples are exactly 7.0 days of data and 6.99 days are 10065 samples. A last-minus-first reading (10079 min) would
+# call 7 days of data short: that would be missing behaviour, not a wrong test. Exactly 10079 samples is not pinned.
+def test_exactly_seven_days_of_history_is_enough():
+    result = _forecast(make_fouling_telemetry(7, segments=[(0.0, 2.0)]))
+    assert result.state == PREDICTED
+    assert result.history_days == pytest.approx(7.0, abs=1.0 / 24.0)
+
+
+def test_six_point_nine_nine_days_of_history_is_not_enough():
+    result = _forecast(make_fouling_telemetry(0, segments=[(0.0, 2.0)], n_min=int(6.99 * DAY_MIN)))
+    assert result.state == INSUFFICIENT
+    assert result.cleaning_day is None
+
+
+# ---------------------------------------------------------------------------- residual, not raw drift
+# SPEC LIMIT: SPEC §7a says stack temperature does NOT depend on load or O2 in this version, so "residual" and
+# "stack above its post-cleaning level" are the same thing here and a plain stack fit is a correct detector. What
+# these tests CAN catch is an implementation that reads the load or O2 channels or the fuel rate into the trend:
+# fuel_rate_kg_per_h follows the load (raw fuel drifts with load), and a regression of stack on load / O2 absorbs a
+# real rise whose onset coincides with a load or O2 step.
+def _load_steps(i):
+    return LOAD_KW_TH if i < 3 * DAY_MIN else 2 * LOAD_KW_TH
+
+
+def _o2_steps(i):
+    return 4.0 if i < 5 * DAY_MIN else 6.0
+
+
+def _load_trend(i):
+    return LOAD_KW_TH * (1.0 + 0.1 * i / DAY_MIN)       # +10 % of the start load per day: x2 by day 10
+
+
+def _o2_trend(i):
+    return 4.0 + 0.4 * i / DAY_MIN                      # 4 % -> 8 % over 10 days
+
+
+@pytest.mark.parametrize("load_fn, o2_fn", [
+    (_load_steps, _o2_steps),                 # load doubles at day 3, O2 +2 points at day 5, stack flat at 180 degC
+    (_load_trend, _o2_trend),                 # load and O2 both creep upward all run, stack flat
+    (_load_trend, None),
+    (None, _o2_trend),
+], ids=["steps", "trends", "load-trend-only", "o2-trend-only"])
+def test_load_and_o2_changes_with_a_flat_stack_are_not_fouling(load_fn, o2_fn):
+    result = _forecast(make_fouling_telemetry(10, load_fn=load_fn, o2_fn=o2_fn))
+    assert result.state == NO_DATE
+    assert result.cleaning_day is None
+
+
+@pytest.mark.parametrize("load_fn, o2_fn", [
+    (lambda i: LOAD_KW_TH if i < 4 * DAY_MIN else 1.5 * LOAD_KW_TH,
+     lambda i: 4.0 if i < 4 * DAY_MIN else 5.5),                       # steps at exactly the onset day
+    (_load_trend, _o2_trend),                                          # trends through the whole run
+], ids=["steps-at-onset", "trends"])
+def test_a_real_rise_with_load_and_o2_changing_at_the_same_time_keeps_its_closed_form_date(load_fn, o2_fn):
+    # flat to day 4, then 2 degC/day; k does not depend on the load channel (fuel_gj_per_day is a parameter), so
+    # t* = 4 + 19.1485 whatever the load and O2 do.
+    result = _forecast(hinge_telemetry(4.0, load_fn=load_fn, o2_fn=o2_fn))
+    assert result.state == PREDICTED
+    assert result.cleaning_day == pytest.approx(4.0 + 19.1485, abs=TIGHT_DAY_TOL)
+    assert result.stack_rise_c_per_day == pytest.approx(2.0, abs=0.02)
+
+
+# =====================================================================================================
+# Fault-free integration: simulate() with an EMPTY fault sequence (None would draw random faults, SPEC §7a).
+# A flat stack temperature has no date; the exact 7-day run may be "insufficient" under a last-minus-first reading.
+# =====================================================================================================
+@pytest.mark.parametrize("n_days", [7, 14])
+def test_integration_fault_free_simulated_run_has_no_cleaning_date(plant, ref_plan, n_days):
+    from ushma import config, simulate
+    run = simulate.simulate(plant, ref_plan, (), config.load_dev_seed(), n_days=n_days)
+    first = _predict(run.telemetry)
+    assert first.state in {NO_DATE, INSUFFICIENT}
+    assert first.cleaning_day is None
+    assert _predict(run.telemetry) == first               # deterministic
+    if n_days == 14:
+        assert first.state == NO_DATE                     # two weeks is unambiguously enough history
