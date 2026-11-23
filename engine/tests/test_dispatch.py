@@ -8,7 +8,7 @@ import re
 import time
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 import validate_plan as vp
@@ -1182,6 +1182,10 @@ def _within(a, b):
 
 
 @PROPERTY
+@example(dict(  # found by hypothesis: LP noise of -3.2e-6 kWh_th in the end-of-day tank state on a 121 kWh_th tank
+    eligible_kwh_th=(0.0, 0.0, 0.0, 166.0), boiler_only_kwh_th=(0.0, 0.0, 0.0, 0.0), recovered_kwh_th=(0.0, 0.0, 0.0, 0.0),
+    price_rs_per_kwh=(0.1, 0.1, 0.1, 0.1), cop=2.0, hp_kw_th_max=8.0, tank_capacity_kwh_th=121.0, tank_loss_per_slot=0.02,
+    boiler_rs_per_kwh_th=0.5))
 @given(tiny_days())
 def test_property_plan_is_valid_conserves_heat_and_never_loses_to_a_baseline(fields):
     # L137, L138, L175-176. served = sum(eligible - recovered + boiler_only). Heat made = heat delivered + tank loss.

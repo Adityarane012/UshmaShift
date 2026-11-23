@@ -151,6 +151,51 @@ def test_tank_below_empty_is_caught():
     assert _found(vp.validate_plan(broken, HAND_INPUTS), vp.TANK_SOC_RANGE, slot=0)
 
 
+def _one_slot_plan_and_inputs(soc_kwh_th: float, tank_to_process_kw_th: float, capacity_kwh_th: float = 121.0):
+    """A single 1 h slot on a 121 kWh_th tank: eligible demand 10 kW_th, no heat pump, tank drawn by `tank_to_process_kw_th`,
+    boiler covers the rest. End-of-day state (derived) = soc x (1 - loss_per_slot) - tank_to_process x 1 h."""
+    slot = _slot(0, 1.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, tank_to_process_kw_th, soc_kwh_th,
+                 10.0 - tank_to_process_kw_th, 0.0, 10.0 - tank_to_process_kw_th, (10.0 - tank_to_process_kw_th) / 0.8, 0.0)
+    inputs = dataclasses.replace(
+        HAND_INPUTS, slot_h=1.0, eligible_kw_th=(10.0,), boiler_only_kw_th=(0.0,), non_recipe_kw_th=(0.0,), price_rs_per_kwh=(1.0,),
+        tank_capacity_kwh_th=capacity_kwh_th, tank_loss_per_day=0.1)
+    return (slot,), inputs
+
+
+def test_derived_end_of_day_soc_of_minus_3e_6_kwh_th_on_a_121_kwh_th_tank_is_solver_noise_and_accepted():
+    """State tolerance is abs_floor + rel x capacity = 1e-3 + 1e-6 x 121 = 1.121e-3 kWh_th; -3e-6 is far inside it."""
+    slots, inputs = _one_slot_plan_and_inputs(soc_kwh_th=0.0, tank_to_process_kw_th=3e-6)      # end = 0 - 3e-6 x 1 h = -3e-6 kWh_th
+    assert vp.check_tank(slots, inputs, vp.Tolerance()) == []
+
+
+def test_stored_soc_of_minus_3e_6_kwh_th_on_a_121_kwh_th_tank_is_solver_noise_and_accepted():
+    slots, inputs = _one_slot_plan_and_inputs(soc_kwh_th=-3e-6, tank_to_process_kw_th=0.0)
+    assert vp.check_tank(slots, inputs, vp.Tolerance()) == []
+    assert vp.NEGATIVE_FLOW not in vp.constraint_names(vp.check_non_negative(slots, vp.Tolerance()))
+
+
+def test_stored_soc_of_minus_3e_6_kwh_th_in_the_hand_plan_is_accepted_by_the_full_validator():
+    assert vp.validate_plan(_with_slot(HAND_PLAN, 0, tank_soc_kwh_th=-3e-6), HAND_INPUTS) == []
+
+
+def test_derived_end_of_day_soc_of_minus_half_kwh_th_is_still_flagged_as_below_empty():
+    slots, inputs = _one_slot_plan_and_inputs(soc_kwh_th=0.0, tank_to_process_kw_th=0.5)       # end = -0.5 kWh_th
+    hits = _found(vp.check_tank(slots, inputs, vp.Tolerance()), vp.TANK_SOC_RANGE, slot=0)
+    assert len(hits) == 1 and hits[0].detail == "end-of-day state out of range"
+    assert hits[0].actual == pytest.approx(-0.5, abs=1e-9)
+    assert hits[0].tolerance == pytest.approx(1e-3 + 1e-6 * 121.0)
+
+
+def test_stored_soc_of_minus_half_kwh_th_is_still_flagged_as_below_empty():
+    slots, inputs = _one_slot_plan_and_inputs(soc_kwh_th=-0.5, tank_to_process_kw_th=0.0)
+    assert _found(vp.check_tank(slots, inputs, vp.Tolerance()), vp.TANK_SOC_RANGE, slot=0)
+
+
+def test_state_tolerance_does_not_loosen_the_flow_floor():
+    """A flow 3e-6 below zero is still over the 1e-6 negative_floor, whatever the tank's capacity."""
+    assert _found(vp.validate_plan(_with_slot(HAND_PLAN, 2, boiler_eligible_kw_th=-3e-6), HAND_INPUTS), vp.NEGATIVE_FLOW, slot=2)
+
+
 def test_plant_kva_over_contract_is_caught_and_nothing_else_is():
     violations = vp.validate_plan(HAND_PLAN, dataclasses.replace(HAND_INPUTS, contract_kva=80.0))
     assert vp.constraint_names(violations) == {vp.PLANT_KVA_CONTRACT}

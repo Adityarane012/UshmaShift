@@ -16,7 +16,8 @@ Tolerances. SPEC is silent on numerical tolerances, so they are chosen here and 
   scenario JSON carries about 9 significant figures, and an LP solver is exact to about 1e-9 relative, so the defaults
   (abs_floor 1e-3, rel 1e-6) are far below any real modelling error (a 1% mistake is 1e4 times larger) and far above
   serialisation noise (observed worst balance residual on the shipped scenarios is about 6e-6 kW_th).
-  A flow may sit `negative_floor` below zero (solver and rounding noise), no more.
+  A flow may sit `negative_floor` below zero (solver and rounding noise), no more. A tank state (kWh_th) is a sum of many flows
+  and is judged like the recursion and the upper bound: it may sit `abs_floor + rel x capacity` below zero.
 """
 from __future__ import annotations
 
@@ -295,12 +296,16 @@ def check_tank(slots: Sequence[DispatchSlot], inputs: PlanInputs, tol: Tolerance
     end = after(n - 1)
     if not _near(end, soc[0], tol):
         out.append(Violation(n - 1, TANK_CYCLIC, soc[0], end, tol.band(end, soc[0]), "end-of-day soc against soc[0]"))
+    # State quantity (kWh_th): the lower bound gets the same slack as the upper bound and the recursion, abs_floor + rel x capacity,
+    # not the tighter flow `negative_floor`. LP/CBC noise on the state (observed -3.2e-6 kWh_th on a 121 kWh_th tank) is not a
+    # real violation; a tank clearly below empty still is.
+    empty_slack_kwh_th = tol.band(0.0, inputs.tank_capacity_kwh_th)
     for t, value in enumerate(soc):
-        if value < -tol.negative_floor:
-            out.append(Violation(t, TANK_SOC_RANGE, 0.0, value, tol.negative_floor, "below empty"))
+        if value < -empty_slack_kwh_th:
+            out.append(Violation(t, TANK_SOC_RANGE, 0.0, value, empty_slack_kwh_th, "below empty"))
         if value > inputs.tank_capacity_kwh_th + tol.band(value, inputs.tank_capacity_kwh_th):
             out.append(Violation(t, TANK_SOC_RANGE, inputs.tank_capacity_kwh_th, value, tol.band(value, inputs.tank_capacity_kwh_th), "above capacity"))
-    if end < -tol.negative_floor or end > inputs.tank_capacity_kwh_th + tol.band(end, inputs.tank_capacity_kwh_th):
+    if end < -empty_slack_kwh_th or end > inputs.tank_capacity_kwh_th + tol.band(end, inputs.tank_capacity_kwh_th):
         out.append(Violation(n - 1, TANK_SOC_RANGE, inputs.tank_capacity_kwh_th, end, tol.band(end, inputs.tank_capacity_kwh_th), "end-of-day state out of range"))
     return out
 
@@ -333,13 +338,14 @@ def check_contract(slots: Sequence[DispatchSlot], inputs: PlanInputs, tol: Toler
 
 _NON_NEGATIVE = (
     "demand_eligible_kw_th", "demand_boiler_only_kw_th", "demand_non_recipe_kw_th", "recovered_kw_th",
-    "hp_kw_e", "hp_kw_th", "hp_to_process_kw_th", "hp_to_tank_kw_th", "tank_to_process_kw_th", "tank_soc_kwh_th",
+    "hp_kw_e", "hp_kw_th", "hp_to_process_kw_th", "hp_to_tank_kw_th", "tank_to_process_kw_th",
     "boiler_eligible_kw_th", "boiler_only_kw_th", "boiler_kw_th", "boiler_output_kw_th", "plant_kva",
 )
 
 
 def check_non_negative(slots: Sequence[DispatchSlot], tol: Tolerance) -> list[Violation]:
-    """No flow, state or demand is below zero.   (SPEC section 8: variables >= 0)"""
+    """No flow or demand is below zero (to `negative_floor`).   (SPEC section 8: variables >= 0)
+    The tank state `tank_soc_kwh_th` is not here: `check_tank` bounds it below by 0 with the state tolerance instead."""
     out: list[Violation] = []
     for s in slots:
         for name in _NON_NEGATIVE:
