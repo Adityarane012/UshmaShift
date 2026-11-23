@@ -7,3 +7,6 @@ node_modules/
 .next/
 .env*
 !.env.example
+
+# Local copy of the MERC tariff order (D39 cites it by page); not tracked
+docs/MSEDCL-Order_75-of-2025_25032026.pdf
