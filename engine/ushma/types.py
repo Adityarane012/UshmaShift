@@ -647,3 +647,78 @@ class FaultConfig:
     condensate_return_pct: float
     fouling_stack_rise_c_per_efficiency_pp: float
     ranges: Mapping[str, Range]         # "<kind>.<parameter>" -> Range; every value is an assumption
+
+
+# ---------------------------------------------------------------- detectors (SPEC §7, §7a)
+DETECTED_EVENT_KINDS: tuple[str, ...] = ("excess_air", "condensate_dump", "hx_fouling", "batch_slip")
+"""Kinds boiler.detect_waste_events can return. SPEC §7a: a condensate dump and a steam trap (open or closed) look
+alike in telemetry, so one kind, "condensate_dump", stands for both. boiler fouling is a trend (health.py), not an event."""
+
+CleaningState = Literal["predicted", "no_date", "insufficient_data", "overdue"]
+
+
+@dataclass(frozen=True)
+class DetectedEvent:
+    """One waste event found in telemetry (SPEC §7a symptoms). The window is [start_min, end_min) in time_min units.
+
+    channel   the telemetry column the symptom was read from
+    baseline  that channel's typical value over the run (None where the rule has no baseline)
+    observed  the channel's median value inside the window; for batch_slip, the mean delay of the day's load
+              centroid in minutes
+    Both are `simulated` while the telemetry is. Rupees and coal are not here: SPEC gives no formula for them.
+    """
+    kind: str
+    start_min: float
+    end_min: float
+    channel: str
+    baseline: Valued | None
+    observed: Valued | None
+    evidence: str
+
+
+@dataclass(frozen=True)
+class CleaningForecast:
+    """Boiler-fouling forecast (SPEC §7 "Fouling (E6)"). Days count from time_min == 0 (day 0 = 00:00 of the first run day).
+
+    state  predicted | no_date (flat or falling stack temperature) | insufficient_data | overdue (payback already passed)
+    cleaning_day  the day cumulative extra coal cost reaches the cleaning cost; None unless predicted or overdue
+    The other fields describe the current trend since the last cleaning and are None when no trend was fitted.
+    """
+    state: CleaningState
+    cleaning_day: float | None
+    history_days: float
+    last_cleaning_day: float | None
+    trend_onset_day: float | None
+    stack_rise_c_per_day: float | None
+    stack_rise_now_c: float | None
+    extra_coal_rs_per_day_now: float | None
+    cumulative_extra_coal_rs: float | None
+    provenance: Provenance = "simulated"
+
+
+@dataclass(frozen=True)
+class DetectorConfig:
+    """config/detectors.yaml: detection thresholds, minimum durations and de-bounce gaps (every one an assumption), and
+    the SPEC §7 stack-rise-per-efficiency-point rule of thumb. Units live in the names; `inputs` keeps the tags."""
+    excess_air_o2_rise_pct: float
+    excess_air_min_duration_min: float
+    excess_air_debounce_gap_min: float
+    condensate_return_drop_pct: float
+    condensate_min_duration_min: float
+    condensate_debounce_gap_min: float
+    hx_ramp_attainment_shortfall_frac: float
+    hx_min_duration_min: float
+    hx_debounce_gap_min: float
+    batch_slip_min_reference_days: float
+    batch_slip_min_displaced_energy_frac: float
+    batch_slip_min_centroid_lag_min: float
+    batch_slip_hx_guard_days: float
+    fouling_min_history_days: float
+    fouling_min_segment_days: float
+    fouling_cleaning_drop_c: float
+    fouling_min_trend_c_per_day: float
+    fouling_bin_min: float
+    fouling_onset_step_min: float
+    fouling_min_ramp_days: float
+    stack_rise_c_per_efficiency_pp: float
+    inputs: Mapping[str, Valued] = field(default_factory=dict)

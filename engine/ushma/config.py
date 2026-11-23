@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-from ushma.types import (PROVENANCES, Batch, BatchPlan, FaultConfig, Machine, Plant, Range, Recipe, RecipeStep,
-                         Tariff, TariffWindow, Valued)
+from ushma.types import (PROVENANCES, Batch, BatchPlan, DetectorConfig, FaultConfig, Machine, Plant, Range, Recipe,
+                         RecipeStep, Tariff, TariffWindow, Valued)
 from ushma.units import MINUTES_PER_DAY
 
 
@@ -369,3 +369,46 @@ def load_dev_seed() -> int:
     if set(d) != {"dev_seed"} or isinstance(d["dev_seed"], bool) or not isinstance(d["dev_seed"], int):
         raise ValueError(f"{path}: expected exactly one integer key, dev_seed")
     return d["dev_seed"]
+
+
+# DetectorConfig field -> (YAML section, YAML key, unit, may be zero)
+_DETECTOR_NUMBERS: dict[str, tuple[str, str, str, bool]] = {
+    "excess_air_o2_rise_pct": ("excess_air", "o2_rise_pct", "%", False),
+    "excess_air_min_duration_min": ("excess_air", "min_duration_min", "min", False),
+    "excess_air_debounce_gap_min": ("excess_air", "debounce_gap_min", "min", True),
+    "condensate_return_drop_pct": ("condensate", "return_drop_pct", "%", False),
+    "condensate_min_duration_min": ("condensate", "min_duration_min", "min", False),
+    "condensate_debounce_gap_min": ("condensate", "debounce_gap_min", "min", True),
+    "hx_ramp_attainment_shortfall_frac": ("hx_fouling", "ramp_attainment_shortfall_frac", "-", False),
+    "hx_min_duration_min": ("hx_fouling", "min_duration_min", "min", False),
+    "hx_debounce_gap_min": ("hx_fouling", "debounce_gap_min", "min", True),
+    "batch_slip_min_reference_days": ("batch_slip", "min_reference_days", "days", False),
+    "batch_slip_min_displaced_energy_frac": ("batch_slip", "min_displaced_energy_frac", "-", False),
+    "batch_slip_min_centroid_lag_min": ("batch_slip", "min_centroid_lag_min", "min", False),
+    "batch_slip_hx_guard_days": ("batch_slip", "hx_guard_days", "days", True),
+    "fouling_min_history_days": ("fouling", "min_history_days", "days", False),
+    "fouling_min_segment_days": ("fouling", "min_segment_days", "days", False),
+    "fouling_cleaning_drop_c": ("fouling", "cleaning_drop_c", "°C", False),
+    "fouling_min_trend_c_per_day": ("fouling", "min_trend_c_per_day", "°C/day", False),
+    "fouling_bin_min": ("fouling", "bin_min", "min", False),
+    "fouling_onset_step_min": ("fouling", "onset_step_min", "min", False),
+    "fouling_min_ramp_days": ("fouling", "min_ramp_days", "days", False),
+    "stack_rise_c_per_efficiency_pp": ("fouling", "stack_rise_c_per_efficiency_pp", "°C per efficiency point", False),
+}
+
+
+def load_detector_config() -> DetectorConfig:
+    """Load config/detectors.yaml: detection thresholds, minimum durations, de-bounce gaps and the SPEC §7 stack-rise
+    coefficient. Every number must be tagged; a threshold must be positive (a gap may be zero)."""
+    path = config_dir() / "detectors.yaml"
+    d = _read(path)
+    inputs: dict[str, Valued] = {}
+    for name, (section, key, unit, may_be_zero) in _DETECTOR_NUMBERS.items():
+        where = f"{path.name}: {section}.{key}"
+        if section not in d or not isinstance(d[section], dict) or key not in d[section]:
+            raise ValueError(f"{where}: missing")
+        v = _valued(d[section][key], unit, where)
+        if v.value != v.value or v.value in (float("inf"), float("-inf")) or v.value < 0 or (v.value == 0 and not may_be_zero):
+            raise ValueError(f"{where}: must be {'non-negative' if may_be_zero else 'positive'} and finite, got {v.value}")
+        inputs[name] = v
+    return DetectorConfig(inputs=inputs, **{name: v.value for name, v in inputs.items()})

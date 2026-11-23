@@ -1,0 +1,62 @@
+# Detection thresholds for boiler.detect_waste_events and health.predict_cleaning (SPEC §7, §7a).
+# Every number is an ASSUMPTION chosen by physical reasoning, not fitted to data. The telemetry has no noise
+# (SPEC §7a), so a threshold here is a materiality floor, not a noise margin.
+# Read by ushma.config.load_detector_config. Detector code takes nothing else from config.
+provenance: assumption
+
+excess_air:
+  # TODO verify: O2 rise over the run's typical O2 above which combustion air is called excessive.
+  # 1.5 points of O2 is about +8 points of excess air (SPEC §7: excess_air = O2 / (21 - O2)).
+  o2_rise_pct: {value: 1.5, provenance: assumption}
+  # TODO verify: shorter symptoms are treated as a transient, not an event
+  min_duration_min: {value: 15, provenance: assumption}
+  # TODO verify: two symptom stretches closer than this are one event (PLAN 6d: one fault, one event)
+  debounce_gap_min: {value: 5, provenance: assumption}
+
+condensate:
+  # TODO verify: drop in condensate return below the run's typical return that counts as a loss
+  return_drop_pct: {value: 10, provenance: assumption}
+  # TODO verify
+  min_duration_min: {value: 15, provenance: assumption}
+  # TODO verify
+  debounce_gap_min: {value: 5, provenance: assumption}
+
+hx_fouling:
+  # TODO verify: ramp attainment is 1 when no machine is slowed (SPEC §7a); below 1 - shortfall counts as slowed
+  ramp_attainment_shortfall_frac: {value: 0.05, provenance: assumption}
+  # TODO verify
+  min_duration_min: {value: 5, provenance: assumption}
+  # TODO verify: ramps are minutes long and the same plan repeats every day (SPEC §7a), so one fouled exchanger shows up
+  # at about the same time each day; stretches closer than one day are one event (PLAN 6d: one fault, one event).
+  # First dev-seed score with 360 min gave 6 events for 1 fault; moved to 1440 on that reasoning (reported).
+  debounce_gap_min: {value: 1440, provenance: assumption}
+
+batch_slip:
+  # TODO verify: complete days needed to form the reference daily load profile (median over days).
+  # Above 3 so that short runs never trigger day-comparison logic.
+  min_reference_days: {value: 5, provenance: assumption}
+  # TODO verify: share of a day's heat that must sit at different minutes than in the reference profile
+  min_displaced_energy_frac: {value: 0.01, provenance: assumption}
+  # TODO verify: the day's load centroid must sit at least this much later than the reference ("later", SPEC §7a)
+  min_centroid_lag_min: {value: 0.5, provenance: assumption}
+  # TODO verify: days around a heat-exchanger event that are not judged for slip (it also changes the load profile)
+  hx_guard_days: {value: 1, provenance: assumption}
+
+fouling:
+  # UI_SPEC §4.5: "Need 7 days to project a date."
+  # TODO verify
+  min_history_days: {value: 7, provenance: assumption, source: "UI_SPEC §4.5, PLAN 6e"}
+  # TODO verify: days of data needed after a cleaning before a new trend is fitted
+  min_segment_days: {value: 2, provenance: assumption}
+  # TODO verify: a drop of stack temperature between consecutive samples at least this large is a cleaning (SPEC §7a)
+  cleaning_drop_c: {value: 5, provenance: assumption}
+  # TODO verify: a trend flatter than this is "flat" and gets no date
+  min_trend_c_per_day: {value: 0.1, provenance: assumption}
+  # TODO verify: samples are averaged in bins this long before the trend is fitted
+  bin_min: {value: 60, provenance: assumption}
+  # TODO verify: spacing of the candidate start days of the linear rise
+  onset_step_min: {value: 360, provenance: assumption}
+  # TODO verify: the linear rise must span at least this many days of the data
+  min_ramp_days: {value: 1, provenance: assumption}
+  # TODO verify: SPEC §7 rule of thumb "~1% efficiency per ~22 degC stack-temperature rise" [BEE guidance, cite page]
+  stack_rise_c_per_efficiency_pp: {value: 22, provenance: assumption, source: "SPEC §7 (BEE guidance, page to cite)"}
