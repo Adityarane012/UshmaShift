@@ -9,7 +9,8 @@ ushmashift/
 ├─ CLAUDE.md                  # invariants + commands (short; loaded every agent session)
 ├─ PROJECT.md  DECISIONS.md  THIRD_PARTY.md  README.md
 ├─ pytest.ini  requirements.lock    # one test config; exact versions the tests passed on
-├─ docs/                      # SPEC_MODELS.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
+├─ docs/                      # HANDOFF.md (read first)  PLAN.md  SPEC_MODELS.md  UI_SPEC.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
+│  └─ handoff/                # ready-to-paste prompts for the Phase 6 sessions (D40); local reference PDFs here are gitignored
 ├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
@@ -30,7 +31,8 @@ ushmashift/
 │  │  ├─ health.py            # E6 fouling trend
 │  │  ├─ mv.py                # M&V baseline regression — SPEC §10
 │  │  ├─ carbon.py            # Scope 1/2 per kg fabric
-│  │  ├─ simulate.py          # SIM process-house simulator + fault injection hooks
+│  │  ├─ simulate.py          # SIM process-house simulator + fault injection (Phase 6 session A; detectors never import it)
+│  │  ├─ evalseed.py          # evaluation seed: generated once after the `detectors-frozen` tag, stored outside the repo (D40)
 │  │  ├─ payloads.py          # engine results → tagged JSON; shared by scenario files and the API (D32)
 │  │  └─ scenarios.py         # `python -m ushma.scenarios build` → data/scenarios/*.json
 │  └─ tests/
@@ -40,6 +42,7 @@ ushmashift/
 │     ├─ test_scenarios.py         # the command line, end to end; generated files fresh and repeatable
 │     ├─ test_payloads.py          # every number tagged, tags and sources right
 │     ├─ test_types.py             # the provenance rule (D31)
+│     ├─ test_detector_isolation.py # boiler.py / health.py never import the simulator or touch the evaluation seed (D40)
 │     ├─ test_<module>.py     # mirrors ushma/ one-to-one
 │     └─ oracle/              # optional cross-checks (e.g. OpenPinch) — never imported by ushma/
 ├─ api/
@@ -53,7 +56,7 @@ ushmashift/
 ├─ web/
 │  ├─ CLAUDE.md               # web-only rules
 │  ├─ app/
-│  │  ├─ (landing)/page.tsx   # animated hero (GSAP + Lenis allowed here only)
+│  │  ├─ (landing)/page.tsx   # animated hero (motion only; gsap and lenis are not used, D35)
 │  │  └─ (app)/               # overview/  dispatch/  planner/  recipes/  health/  operator/
 │  ├─ components/
 │  │  ├─ charts/              # TariffRibbon.tsx  SupplyStack.tsx  CompositeCurves.tsx  ClockFlipBars.tsx …

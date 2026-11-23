@@ -340,11 +340,15 @@ screen, provenance tags. Tag the commit `m2-p0-complete`.
 One unit per sitting, each ≤ 3 hours, each merged alone with its tests. **Never leave one half-done on `main`.**
 If a sitting is lost to study, the unit is dropped in the cut order, not carried over.
 
+**Status (24 Nov): not started.** Runs as **two Claude Code sessions** (D40): Session A = 6a, 6b, 6c; Session B (fresh session) =
+6d, 6e, 6f, then the local tag `detectors-frozen`. Prompts: `docs/handoff/phase6-session-a.md`, `phase6-session-b.md`.
+Session B needs the BEE Guide Book 2 Ch. 2 PDF in `docs/` (Q17). Handoff state: `docs/HANDOFF.md`.
+
 | # | Date | Unit | Edge cases |
 |---|---|---|---|
 | 6a | 24 Nov | **E3**: composite curves + time-slice cascade + required tank | single stream; hot only; cold only; ΔT_min 0; ΔT_min larger than any driving force (recovery 0); two streams with identical temperatures; curves monotone and ending at total duty; slice of 24 h reproduces the time-average result; slice of 1 h recovers ≤ time-average; placement check per SPEC §6 |
 | 6b | 26 Nov | **Recipe & Pinch screen** | Gantt with one batch, with 20 batches, with a midnight wrap; empty plan; curves with no overlap region |
-| 6c | 28 Nov | **SIM boiler telemetry + fault injection** (injector sitting — no detector code open) | seed determinism; evaluation seed read from an env var outside the repo and absent from the code; fault at t=0, at the last minute, overlapping faults; sensor dropout (NaN run), stuck sensor, spike |
+| 6c | 28 Nov | **SIM boiler telemetry + fault injection** (injector sitting — no detector code open) | seed determinism; no evaluation seed anywhere in the repo (it is generated after the `detectors-frozen` tag into a file outside the repo, D40); fault at t=0, at the last minute, overlapping faults; sensor dropout (NaN run), stuck sensor, spike |
 | 6d | 29 Nov | **E2** indirect efficiency + waste events (detector sitting — injector code closed) | BEE worked example ±0.5 pp (R4); O₂ = 21% and O₂ > 21% → rejected, not ∞; O₂ = 0; stack below ambient; boiler off (no flow) → no efficiency reported; NaN gaps skipped, never interpolated across more than 5 min; event de-bounce so one fault is one event |
 | 6e | 30 Nov | **E6** fouling trend + Health screen | flat trend → no date; falling trend → no date; < 7 days of data → "not enough history"; cleaning event resets the baseline; load or O₂ change is not mistaken for fouling (residual, not raw stack temperature); predicted date in the past → "overdue" |
 | 6f | 1 Dec | **M&V** baseline regression | < 14 baseline days → refuses; CV(RMSE) > 20% → reports "baseline too noisy to claim savings"; kg and compiled heat collinear → falls back to one regressor with a note; negative savings reported as negative; interval always shown with the point value |

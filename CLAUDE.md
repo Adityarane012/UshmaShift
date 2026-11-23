@@ -4,6 +4,7 @@ You are helping a 3-person student team build the **prototype** of UshmaShift fo
 Schneider Electric *Yuva Yodha Energy Tech Hackathon 2026*, Challenge 04 (Smart Manufacturing).
 Prototype & judging window: **21 Oct – 7 Dec 2026**. Read these before writing code:
 
+0. `docs/HANDOFF.md` — where the project stands, what is next, the Phase 6 session protocol. Read it first.
 1. `PROJECT.md` — what we are building, scope tiers, repo layout, build plan.
 2. `docs/SPEC_MODELS.md` — every formula, unit and **golden test value**. Code must reproduce them.
 3. `DECISIONS.md` — why things are the way they are. Do not silently reverse a decision; propose a new D-entry.
@@ -34,7 +35,7 @@ These are correctness rules, not style preferences. A PR that breaks one is wron
    Never a bare `energy` or `cost`. Thermal vs electric kW are different quantities — suffix `_th` / `_e`.
 7. **Tariffs, fuel prices and emission factors are config, never code.** Load from `config/`.
 8. **Fault injection and fault detection are written by different people.** The simulator's injection
-   seed for evaluation runs is not read by detector code (see `PROJECT.md §8`).
+   seed for evaluation runs is not read by detector code (see `PROJECT.md §8`). Protocol and reading ban: `DECISIONS.md` D40.
 9. **Human approval.** Recommendations are proposals with Accept / Modify / Reject. Nothing writes
    setpoints to equipment in the prototype.
 

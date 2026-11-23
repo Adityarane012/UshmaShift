@@ -18,7 +18,7 @@ uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 ## What exists today
 | Part | State |
 |---|---|
-| `config/` | reference plant, recipes, MSEDCL HT-I tariff (unverified), flat test tariff |
+| `config/` | reference plant, recipes, MSEDCL HT-I tariff (base rates and ToD checked against the MERC order, D39), flat test tariff |
 | `engine/ushma/` | config, tariff, boiler heat cost, heat pump, storage, carbon, planner (E4 staged plan), pinch problem table, water-only recipe heat |
 | E1 recipe-to-heat compiler | batch plan → 96 slots of eligible and boiler-only heat, chart bands, effluent drains |
 | Reference day | `config/batch_plan_reference.yaml`, seeded; `python -m ushma.scenarios report` prints it |
@@ -32,5 +32,5 @@ uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 | Recipe & Pinch, Health screens; boiler simulator | not built yet |
 
 ## Where to read
-`docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·
+**`docs/HANDOFF.md` current state and next steps (start here)** · `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·
 `docs/STRUCTURE.md` layout · `CLAUDE.md` rules for coding agents · `THIRD_PARTY.md` outside code.

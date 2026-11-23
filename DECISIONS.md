@@ -145,9 +145,13 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   here is committed yet.
 
 ## D23. One person covers roles A, B and C — Accepted (12 Nov)
-- Weakens invariant 8 (injector ≠ detector author). Mitigation kept: the evaluation seed stays outside the
-  repo, detector code never reads it, and injector and detectors are written in separate sessions.
-  State this limitation in the write-up rather than claiming blind evaluation.
+- Weakens invariant 8 (injector ≠ detector author): **one developer wrote both sides.** Mitigations, as set on 24 Nov
+  (full protocol in D40): injector and detectors are written in separate Claude Code sessions with separate prompts; an
+  isolation test (`engine/tests/test_detector_isolation.py`) fails if detector code imports the simulator, mentions the
+  evaluation seed or reads a SEED environment variable; detectors are tuned only on the committed `dev_seed`; the
+  evaluation seed is generated only after the detectors are frozen (local tag `detectors-frozen`), stored outside the
+  repo and never printed; the freeze commit hash is recorded in the evaluation report.
+- **The write-up MUST state this as a limitation** rather than claim blind evaluation.
 
 ## D24. Pinch result reports a pinch region — Accepted (12 Nov)
 - The golden case has zero heat flow from 55 °C down to 35 °C shifted and needs no cold utility (a threshold
@@ -468,6 +472,24 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - **Q3, maximum-demand interval:** not in this order (searched). One secondary source says "30-minute (or 15-minute) block";
   still open, and it matters only if the demand charge is ever modelled.
 
+## D40. Phase 6 runs as two sessions under an isolation protocol — Accepted (24 Nov)
+- **Sessions.** Session A = 6a E3 pinch curves, 6b Recipe & Pinch screen, 6c simulator + fault injection + isolation scaffolding.
+  Session B (a fresh session, after A is merged) = 6d E2, 6e E6 + Health screen, 6f M&V, then the local tag `detectors-frozen`.
+  Ready-to-paste prompts: `docs/handoff/phase6-session-a.md` and `phase6-session-b.md`. 6c and 6d/6e never share a session.
+- **Reading ban for Session B.** It may read SPEC §7, §7a, §10, `config/eval.yaml`, `types.py` and only the signature and docstring
+  of `simulate()`. It must not open the body of `simulate.py`, any injector code, `config/faults.yaml` or the simulator's tests.
+- **SPEC §7a is the detector contract** (telemetry channels, units, interval, NaN convention, fault kinds and symptoms), written by
+  Session A. It holds no injection times, magnitudes or seeds. The telemetry dataclass lives in `types.py`, so detectors never
+  import `simulate.py`.
+- **Isolation test.** `engine/tests/test_detector_isolation.py` fails if `boiler.py` or `health.py` imports `simulate` or the
+  injector, references `eval_seed` or `.ushmashift`, or reads an environment variable whose name contains "SEED".
+- **Seeds.** Detectors are tuned only on `dev_seed` in `config/eval.yaml` (committed). The evaluation seed does not exist until the
+  freeze: `ushma.evaluate` generates it once with Python's `secrets`, writes `%USERPROFILE%\.ushmashift\eval_seed.txt` (outside the
+  repo), never prints or commits it, and `evalseed.py` refuses to generate it without the `detectors-frozen` tag. Scores on the dev
+  seed are labelled "dev seed, not the evaluation". **This replaces the plan's earlier "evaluation seed read from an environment
+  variable".**
+- **Handoff.** `docs/HANDOFF.md` is the read-first file for every new session; each unit updates it before its last commit.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -489,3 +511,5 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
 | Q15 | ~~LT/HT threshold~~ answered, one check left: LT is up to 160 kW / 200 kVA (D39); is a plant at exactly 200 kVA allowed to choose HT? | A | Dec 4 |
 | Q16 | ~~Upgrade Next.js?~~ Done: 16.4.6, all tests pass (D37) | A | done |
+| Q17 | BEE Guide Book 2, Chapter 2 PDF in `docs/` (gitignored): needed for the 6d worked example (±0.5 pp). Must be transcribed from the book, not from memory | user | before Session B |
+| Q18 | MERC Table 8 prints peak as "+20%#" with no footnote; does industry carry a different peak %? Check Case 217 of 2024. Effect if +25%: peak ~4% dearer (D39) | A | Dec 4 |

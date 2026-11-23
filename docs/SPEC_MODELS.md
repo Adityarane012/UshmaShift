@@ -13,7 +13,9 @@ Notation: `_th` thermal, `_e` electric. GJ = 277.78 kWh. Water c_p = 4.186 MJ/(t
 price_rs_per_kwh(window) = energy_rs_per_kvah / pf × multiplier(window)
 windows (MSEDCL HT-I):  normal 00:00–09:00 ×1.00 | solar 09:00–17:00 ×0.80 | peak 17:00–24:00 ×1.20
 ```
-- ×0.80 is the annual average of a ~15% (Apr–Sep) / ~25% (Oct–Mar) seasonal rebate. **Verify (Q2).**
+- ×0.80 is the annual average of a 15% (Apr–Sep) / 25% (Oct–Mar) seasonal solar rebate; the MERC order states the 20% average itself
+  (Case 75 of 2025, 25 Mar 2026, para 18.15). Peak +20% and night 0% are its Table 8, pp.76–77 (DECISIONS D39). From FY 2027-28 the
+  solar rebate grows to 20% / 30%. One open doubt: Q18 (the table's `#` mark on the peak figure).
 - The engine must support a **seasonal** multiplier table; golden tests use the annual average.
 - kVAh billing: `kvah = kwh / pf`. Power-factor improvements are a separate lever (out of scope).
 

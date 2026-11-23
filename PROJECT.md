@@ -19,7 +19,7 @@ across time (storage, solar-hour tariffs) — and decides both, every day — fo
 | Thermal intensity, dyeing & finishing | 10–23 MJ/kg | Vasudha Foundation 2025 |
 | Fuel saved by simple fixes, 60+ dye-house audits | up to ~20% | Good Business Lab via IDR 2025 |
 | Real audit, Tiruppur dye house (2022) | ₹63 L/yr savings for ₹20.5 L; coal ₹11/kg | IIT Madras IEAC (kisem.org) |
-| MSEDCL HT time-of-day | solar 09–17 rebate · peak 17–24 premium · no night rebate · kVAh billing | MERC MYT order (verify %s) |
+| MSEDCL HT time-of-day | solar 09–17 rebate · peak 17–24 premium · no night rebate · kVAh billing | MERC order, Case 75 of 2025, 25 Mar 2026 (checked, D39) |
 
 Owners see monthly bills; most energy tools meter electricity only. The biggest cost and emissions
 source — coal heat — is invisible, while buyers push suppliers off coal.
