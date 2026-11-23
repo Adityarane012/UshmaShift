@@ -12,6 +12,7 @@ below minimum load or above the rating are reported as warnings (D28).
 """
 from __future__ import annotations
 
+import math
 from typing import Sequence
 
 import pulp
@@ -96,6 +97,13 @@ def _non_recipe(inp: DispatchInput) -> tuple[float, ...]:
 
 
 def _validate(inp: DispatchInput) -> None:
+    """Refuse an input that cannot be a day, in plain words (ValueError), before any plan is built (SPEC §8, §1-4).
+
+    Every series and scalar is finite; series lengths equal n_slots; demands, recovered heat and base load are ≥ 0;
+        COP > 0,  slot_h > 0,  0 < pf ≤ 1,  0 < boiler_eff ≤ 1,  0 < distribution_eff ≤ 1,  0 ≤ tank_loss < 1
+    (kVAh = kWh / pf, SPEC §1; heat delivered = fuel × η_boiler × η_distribution, SPEC §2).
+    Units: kWh_th per slot, kVA, Rs/kWh, hours, fractions.
+    """
     n = inp.n_slots
     if inp.non_recipe_kwh_th and len(inp.non_recipe_kwh_th) != n:
         raise ValueError(f"DispatchInput.non_recipe_kwh_th has {len(inp.non_recipe_kwh_th)} slots, expected {n}")
@@ -106,12 +114,23 @@ def _validate(inp: DispatchInput) -> None:
             raise ValueError(f"DispatchInput.{name} has {len(getattr(inp, name))} slots, expected {n}")
     if n == 0:
         raise ValueError("DispatchInput has no slots")
+    # A NaN or an infinity is not a quantity of heat, money or power; it would otherwise reach the solver.
+    for name in ("eligible_kwh_th", "boiler_only_kwh_th", "recovered_kwh_th", "price_rs_per_kwh", "base_kva",
+                 "non_recipe_kwh_th"):
+        if not all(math.isfinite(v) for v in getattr(inp, name)):
+            raise ValueError(f"DispatchInput.{name} has a value that is not a finite number")
+    for name in ("slot_h", "cop", "hp_kw_th_max", "tank_capacity_kwh_th", "tank_loss_per_slot", "contract_kva", "pf",
+                 "boiler_rs_per_kwh_th", "boiler_eff", "distribution_eff", "boiler_rated_kw_th",
+                 "boiler_min_turndown_frac", "fuel_ef_t_per_gj", "grid_ef_t_per_mwh"):
+        if not math.isfinite(getattr(inp, name)):
+            raise ValueError(f"DispatchInput.{name} is not a finite number")
     for name in ("eligible_kwh_th", "boiler_only_kwh_th", "recovered_kwh_th", "base_kva"):
         if min(getattr(inp, name)) < 0:
             raise ValueError(f"DispatchInput.{name} has a negative value")
     if any(r > e + _TOL for r, e in zip(inp.recovered_kwh_th, inp.eligible_kwh_th)):
         raise ValueError("recovered heat exceeds eligible demand in a slot")
-    if inp.cop <= 0 or inp.slot_h <= 0 or not 0 < inp.pf <= 1 or not 0 < inp.boiler_eff <= 1:
+    if inp.cop <= 0 or inp.slot_h <= 0 or not 0 < inp.pf <= 1 or not 0 < inp.boiler_eff <= 1 \
+            or not 0 < inp.distribution_eff <= 1:
         raise ValueError("DispatchInput has a non-physical COP, slot length, power factor or efficiency")
     if min(inp.hp_kw_th_max, inp.tank_capacity_kwh_th) < 0 or not 0 <= inp.tank_loss_per_slot < 1:
         raise ValueError("DispatchInput has a negative capacity or an impossible tank loss")
