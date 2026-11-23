@@ -126,22 +126,34 @@ def _symptom_events(times: Sequence[float], values: Sequence[float], kind: str, 
     return events
 
 
-def _batch_slip_events(times: Sequence[float], load: Sequence[float], hx_events: Sequence[DetectedEvent],
-                       cfg: DetectorConfig) -> list[DetectedEvent]:
+# Numerical tolerances only (not physical thresholds): a vector shorter than this share of the day's heat has no direction,
+# and an attainment this close to 1 is 1 (float safety).
+_NO_DIRECTION_REL = 1e-9
+_ATTAINMENT_TOLERANCE_FRAC = 1e-9
+
+
+def _batch_slip_events(times: Sequence[float], load: Sequence[float], ramp: Sequence[float],
+                       hx_events: Sequence[DetectedEvent], cfg: DetectorConfig) -> list[DetectedEvent]:
     """Days whose boiler-load profile sits later than the usual daily profile (SPEC §7a: the same plan repeats every day).
 
     reference[m] = median over complete days of boiler_load_kw_th at minute-of-day m   [kW_th]
     displaced    = Σ_m |load_d[m] − reference[m]| / Σ_m reference[m]                     [-]
-    lag_min      = centroid(load_d) − centroid(reference),  centroid(x) = Σ_m m·x[m] / Σ_m x[m]   [min]
-    A day is a slip day when displaced and lag_min reach their thresholds (config) and no heat-exchanger event touches
-    it, because a fouled exchanger also moves the load profile. Only days with every minute present and not NaN are
-    judged; nothing is filled in. Consecutive slip days are one event.
+    direction(x) = atan2(Σ_m x[m]·sin(2π m/1440), Σ_m x[m]·cos(2π m/1440))               [rad], the circular centroid
+    lag_min      = wrap(direction(load_d) − direction(reference)) × 1440 / 2π             [min, wrapped to (−720, 720]]
+    The clock is a circle, so heat that a slip pushes past midnight lands early on the next day and still counts as
+    later, not earlier (a linear centroid would move the wrong way). A day whose heat has no direction (all of it spread
+    evenly, e.g. the day it moved away from entirely) is not judged; the day it lands on is. A day is a slip day when
+    displaced and lag_min reach their thresholds (config), no heat-exchanger event touches it, and its
+    ramp_attainment_frac is 1 all day: SPEC §7a makes batch_slip the fault where no other channel changes, so a day with
+    any attainment shortfall, even one under the hx threshold, is not called a slip. Only days with every minute present
+    and not NaN are judged; nothing is filled in. Consecutive slip days are one event.
     """
     days: dict[int, list[float | None]] = {}
     for t, x in zip(times, load):
         day, minute = divmod(int(t), MINUTES_PER_DAY)
         slots = days.setdefault(day, [None] * MINUTES_PER_DAY)
         slots[minute] = None if math.isnan(x) else x
+    slowed_days = {int(t) // MINUTES_PER_DAY for t, a in zip(times, ramp) if a < 1.0 - _ATTAINMENT_TOLERANCE_FRAC}
     complete = {d: slots for d, slots in days.items() if all(v is not None for v in slots)}
     if len(complete) < cfg.batch_slip_min_reference_days:
         return []
@@ -149,18 +161,32 @@ def _batch_slip_events(times: Sequence[float], load: Sequence[float], hx_events:
     ref_total = sum(reference)
     if ref_total <= 0:
         return []
-    ref_centroid = sum(m * x for m, x in enumerate(reference)) / ref_total
+    cos_m = [math.cos(2 * math.pi * m / MINUTES_PER_DAY) for m in range(MINUTES_PER_DAY)]
+    sin_m = [math.sin(2 * math.pi * m / MINUTES_PER_DAY) for m in range(MINUTES_PER_DAY)]
+
+    def direction(x: Sequence[float], total: float) -> float | None:
+        c = sum(v * k for v, k in zip(x, cos_m))
+        s_ = sum(v * k for v, k in zip(x, sin_m))
+        return None if math.hypot(c, s_) <= _NO_DIRECTION_REL * total else math.atan2(s_, c)
+
+    ref_direction = direction(reference, ref_total)
+    if ref_direction is None:
+        return []
     guard_min = cfg.batch_slip_hx_guard_days * MINUTES_PER_DAY
     lags: dict[int, float] = {}
     for d, slots in sorted(complete.items()):
         day_start, day_end = d * MINUTES_PER_DAY, (d + 1) * MINUTES_PER_DAY
-        if any(e.start_min < day_end and e.end_min > day_start - guard_min for e in hx_events):
+        if d in slowed_days or any(e.start_min < day_end and e.end_min > day_start - guard_min for e in hx_events):
             continue
         total = sum(slots)
         if total <= 0:
             continue
+        day_direction = direction(slots, total)
+        if day_direction is None:
+            continue
+        turn = (day_direction - ref_direction + math.pi) % (2 * math.pi) - math.pi     # [-pi, pi)
+        lag_min = (math.pi if turn == -math.pi else turn) * MINUTES_PER_DAY / (2 * math.pi)
         displaced = sum(abs(x - r) for x, r in zip(slots, reference)) / ref_total
-        lag_min = sum(m * x for m, x in enumerate(slots)) / total - ref_centroid
         if displaced >= cfg.batch_slip_min_displaced_energy_frac and lag_min >= cfg.batch_slip_min_centroid_lag_min:
             lags[d] = lag_min
     events: list[DetectedEvent] = []
@@ -217,5 +243,5 @@ def detect_waste_events(telemetry: Mapping[str, Sequence[float]], detector_confi
         cfg.hx_min_duration_min, cfg.hx_debounce_gap_min,
         lambda obs, base, dur: f"heating ramp at {obs * 100:.0f} % of compiled for {dur:.0f} min")
     events += hx
-    events += _batch_slip_events(times, cols["boiler_load_kw_th"], hx, cfg)
+    events += _batch_slip_events(times, cols["boiler_load_kw_th"], cols["ramp_attainment_frac"], hx, cfg)
     return tuple(sorted(events, key=lambda e: (e.start_min, e.end_min, e.kind)))

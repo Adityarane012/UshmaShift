@@ -31,7 +31,15 @@ def extra_coal_rs_per_day_per_c(*, fuel_gj_per_day: float, boiler_eff_frac: floa
     Δη per °C = 1 / stack_rise_c_per_efficiency_pp / 100                       [fraction per °C]
     extra_coal_kg_per_day per °C = fuel_gj_per_day × (Δη/η) × 1000 / gcv_mj_per_kg
     extra_coal_rs_per_day per °C = extra_coal_kg_per_day × coal_rs_per_kg
+
+    Raises ValueError for a value that is not a finite number, a negative fuel, a boiler efficiency outside (0, 1], or a
+    zero or negative coal price, GCV or °C-per-point (never ZeroDivisionError or a silently negative cost).
     """
+    _check_parameters(fuel_gj_per_day=fuel_gj_per_day, boiler_eff_frac=boiler_eff_frac, gcv_mj_per_kg=gcv_mj_per_kg,
+                      coal_rs_per_kg=coal_rs_per_kg, cleaning_cost_rs=0.0,
+                      stack_rise_c_per_efficiency_pp=stack_rise_c_per_efficiency_pp)
+    if coal_rs_per_kg <= 0:
+        raise ValueError(f"coal_rs_per_kg must be positive to price extra coal, got {coal_rs_per_kg}")
     d_eta_per_c = 1.0 / stack_rise_c_per_efficiency_pp / 100.0
     return fuel_gj_per_day * (d_eta_per_c / boiler_eff_frac) * 1000.0 / gcv_mj_per_kg * coal_rs_per_kg
 
@@ -145,7 +153,7 @@ def predict_cleaning(telemetry: Mapping[str, Sequence[float]], *, fuel_gj_per_da
         return forecast("insufficient_data", history_days, last_cleaning_day=last_cleaning_day)
     onset_day, slope_c_per_day = fit
 
-    k_rs_per_day_per_c = extra_coal_rs_per_day_per_c(
+    k_rs_per_day_per_c = 0.0 if coal_rs_per_kg == 0 else extra_coal_rs_per_day_per_c(    # free coal: no cost, no date
         fuel_gj_per_day=fuel_gj_per_day, boiler_eff_frac=boiler_eff_frac, gcv_mj_per_kg=gcv_mj_per_kg,
         coal_rs_per_kg=coal_rs_per_kg, stack_rise_c_per_efficiency_pp=stack_rise_c_per_efficiency_pp)
     trend = dict(last_cleaning_day=last_cleaning_day, trend_onset_day=onset_day, stack_rise_c_per_day=slope_c_per_day)

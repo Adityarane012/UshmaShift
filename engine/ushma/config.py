@@ -371,6 +371,9 @@ def load_dev_seed() -> int:
     return d["dev_seed"]
 
 
+# DetectorConfig fields that are fractions of something (unit "-"): they must lie in [0, 1]
+_DETECTOR_FRACTIONS = ("hx_ramp_attainment_shortfall_frac", "batch_slip_min_displaced_energy_frac")
+
 # DetectorConfig field -> (YAML section, YAML key, unit, may be zero)
 _DETECTOR_NUMBERS: dict[str, tuple[str, str, str, bool]] = {
     "excess_air_o2_rise_pct": ("excess_air", "o2_rise_pct", "%", False),
@@ -399,7 +402,7 @@ _DETECTOR_NUMBERS: dict[str, tuple[str, str, str, bool]] = {
 
 def load_detector_config() -> DetectorConfig:
     """Load config/detectors.yaml: detection thresholds, minimum durations, de-bounce gaps and the SPEC §7 stack-rise
-    coefficient. Every number must be tagged; a threshold must be positive (a gap may be zero)."""
+    coefficient. Every number must be tagged; a threshold must be positive (a gap may be zero); a fraction must not exceed 1."""
     path = config_dir() / "detectors.yaml"
     d = _read(path)
     inputs: dict[str, Valued] = {}
@@ -410,5 +413,7 @@ def load_detector_config() -> DetectorConfig:
         v = _valued(d[section][key], unit, where)
         if v.value != v.value or v.value in (float("inf"), float("-inf")) or v.value < 0 or (v.value == 0 and not may_be_zero):
             raise ValueError(f"{where}: must be {'non-negative' if may_be_zero else 'positive'} and finite, got {v.value}")
+        if name in _DETECTOR_FRACTIONS and v.value > 1:
+            raise ValueError(f"{where}: a fraction must be in [0, 1], got {v.value}")
         inputs[name] = v
     return DetectorConfig(inputs=inputs, **{name: v.value for name, v in inputs.items()})
