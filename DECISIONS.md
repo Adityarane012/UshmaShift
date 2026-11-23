@@ -505,6 +505,26 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   instructions to an agent, not technical locks; only the commit guards and the detector-isolation test (D40) are enforced by code. The
   write-up must say this, not claim independent verification.
 
+## D42. How the detectors read the gaps in SPEC 7 and 7a — Proposed (24 Nov), needs the user's confirmation
+Written by the main session after the detector sitting and its review; the detector session could not decide these, SPEC is silent.
+- **Thresholds.** SPEC gives no detection thresholds, minimum durations or de-bounce gaps. They live in `config/detectors.yaml`, each
+  `provenance: assumption` with `TODO verify`, and no threshold is a constant in code (invariant 7).
+- **Baselines are the run median** for O2 and condensate return, because SPEC 7a says channels are constant without a fault. Known
+  limitation: a symptom covering more than half the run, or a slip on more than half the days, is read as normal.
+- **Condensate kind.** Dump and steam trap look alike in the telemetry (SPEC 7a), so every condensate event is labelled `condensate_dump`.
+- **Fouling trend** is stack temperature above the level just after the last cleaning, with no load or O2 term (SPEC 7a: stack
+  temperature has no load or O2 dependence in this version). Flat until an onset day, then linear; cumulative extra coal is
+  k·b·(t−t0)²/2 and the cleaning is due at t0 + sqrt(2·cost/(k·b)).
+- **Seven days.** UI_SPEC 4.5 says "need 7 days to project a date". Read as 7 days of total history; after a cleaning the trend may be
+  fitted on as little as 2 days (`min_segment_days`). If that is too eager, raise `min_segment_days` to 7.
+- **Tuning history.** One threshold was moved once after the first dev-seed score: the heat-exchanger de-bounce gap, 360 to 1440 min,
+  because the same ramp repeats daily (SPEC 7a, PLAN 6d "one fault, one event"). It was the only change made after scoring. Dev-seed
+  scores are development numbers, not results.
+- **Missing, not invented:** indirect boiler efficiency (waits on the BEE Guide Book 2 worked example, Q17), rupees or coal per waste
+  event (SPEC 7 has no formula), `cleaning_cost_rs` (not in config; the dev scoring script uses a labelled placeholder).
+- **SPEC 7a wording to correct:** it says detectors may use the Fault classes from `types.py`; D40 and `test_detector_isolation.py`
+  forbid them in detector code.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
