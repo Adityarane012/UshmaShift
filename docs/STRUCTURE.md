@@ -58,7 +58,7 @@ ushmashift/
 │  ├─ components/
 │  │  ├─ charts/              # TariffRibbon.tsx  SupplyStack.tsx  CompositeCurves.tsx  ClockFlipBars.tsx …
 │  │  └─ ui/                  # Valued.tsx (number + unit + provenance chip)  shadcn components
-│  └─ lib/                    # api.ts (fetch + offline fallback)  types.ts  tokens.css
+│  └─ lib/                    # api.ts (fetch + offline fallback)  types.ts  tokens.css  limits.ts  plan-view.ts  grid.ts  latest-only.ts  quote.ts
 └─ data/scenarios/            # generated JSON, committed, so the demo runs with the API down
 ```
 

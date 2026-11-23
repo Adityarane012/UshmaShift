@@ -28,7 +28,8 @@ uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 | `api/` | FastAPI: overview, dispatch, re-plan, planner, recipes; same data as the scenario files |
 | `web/lib/types.ts` | TypeScript mirror of the API contract, checked by a test |
 | `web/` | scroll-scrubbed landing day, then the Dispatcher (Next.js); works with the API down; needs npm 11.21.1+; `cd web; npm install; npm run dev` |
-| Overview, Planner, Recipe & Pinch, Health screens; boiler simulator | not built yet |
+| Overview and Planner screens | what the heat costs and what to do first; go / go-if / not-yet with the coal price that would flip it; live or offline |
+| Recipe & Pinch, Health screens; boiler simulator | not built yet |
 
 ## Where to read
 `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·

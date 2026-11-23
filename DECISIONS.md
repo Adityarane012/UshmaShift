@@ -377,6 +377,49 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - Tests: 49 Vitest; 41 Playwright, run against both a live and a refused engine (3 live-only tests skip offline),
   including the hero at 01:00, 12:00 and 20:30, reduced motion, and the picker's open/close.
 
+## D36. Planner verdict, flip price, Overview and Planner screens (M2) — Accepted (23 Nov)
+- **Verdict rules (engine, `planner.verdict`):** net ≤ 0 → `not_yet` (reason `window_dearer_than_coal`, or `no_saving` at
+  exactly 0), whatever the quote; net > 0 and no quote → `go_if_at_most` at the breakeven (net × payback target);
+  with a quote, payback = quote ÷ net; payback ≤ target (relative tolerance 1e-9) → `go`, otherwise `go_if_at_most`
+  with `gap_rs` = quote − breakeven. A quote equal to the breakeven is `go` with payback = target. A quote ≤ 0 or
+  non-finite is refused. The UI chooses sentences; it never decides the state.
+- **Flip price (`planner.flip_coal_rs_per_kg`):** Stage 3 net is linear in the coal price, so the price at which a
+  run window saves exactly nothing is closed-form: `hp_elec_kwh × price × gcv_mj_per_kg ÷ (fuel_saved_gj × 1000)`.
+  Reference plant: **₹7.09 solar, ₹8.87 normal, ₹10.64 peak, ₹3.99 own PV** per kg. It does not depend on the plant's
+  coal price or the payback target. "Night is marginal" (D26) is the ₹8.87 normal-window figure.
+- **Contract additions beyond the prompt's list (asked and approved):** Stage 3 split into fuel saved (GJ/day, ₹/yr),
+  electricity added (kWh/day, ₹/yr) and net, in the decision and in every planner-grid point (invariant 2 on the
+  verdict card, and offline without any UI subtraction); `flip_direction`; `verdict_state` per grid window; planner-grid
+  top-level `flip_coal_rs_per_kg`, `fuel_saved_gj_per_day`, `electricity_added_kwh_per_day`. Also added (as listed in
+  the plan): planner `window_cost_rs_per_gj` (incl. own PV), `assumption_keys`, and `verdict` on the Overview's heat-pump action.
+- **Offline planner:** sliders step by the grid's own steps (₹0.5, 1 yr) and select the nearest precomputed point; the
+  card says "nearest precomputed point". Everything else on the page comes from `reference_day` and is identical at
+  any coal price (a test proves it). The quote box is disabled offline: payback for a typed quote is a division (D32).
+  A test proves the grid equals the live `/plan` answer for every point and window.
+- **Requests:** one in flight, newest wins (`lib/latest-only.ts`); a stale answer is dropped. The fast-drag test runs
+  the engine slowed to 350 ms and sees peak concurrency 1.
+- **Overview loads the whole scenario**, not `GET /overview`: that route has no clock-flip prices, tariff or plan
+  series, and extending it was out of scope. Layout: SEC hero + price bars, four tiles, heat clock + ranked actions.
+- **Choices against UI_SPEC:** the staged plan is simple descending bars (a waterfall needs subtraction); bars on the
+  price chart are coloured by what they are (boiler, heat pump), not by "cheaper/dearer than coal" (a UI comparison);
+  the "not yet" sentence is built from the selected window's name and hours, not a fixed "8 PM"; the flip marker for
+  own PV (₹3.99) is off the ₹7–12 axis, so it is listed in text instead; no 30-day chart; health and recipe action
+  rows say "screen coming later".
+- **Accessibility:** provenance chips are buttons, so inside a segmented control they sit beside the option, not
+  inside it (nested interactive content). Chips and dots are exempt from the 44 px rule (they are hover/focus
+  disclosures, not primary actions); the sliders, option buttons, inputs and links are not.
+- **Tests added:** 34 pytest (351 total), 30 Vitest (79 total), 39 Playwright tests (113 runs pass across the online and
+  offline projects; 9 live-only runs skip offline).
+  Client JavaScript ~389 KB gzipped (+27 KB).
+- **Landing:** "Open the plant" now goes to the Overview.
+
+## D37. Next.js security advisory — Open (23 Nov)
+- `npm` reports a known security vulnerability in Next.js 16.4.3 (npm advisory registry). `next build` and
+  `next start` print an upgrade reminder; in an AI-agent shell the **first** run in a session stops with a
+  `SecurityFatalError` and the retry continues (a normal terminal is not affected). The package's message also
+  asks the agent to run `next upgrade`; that was not done, because a version change needs your approval (Q16).
+- 16.4.6 was published 9 Nov; the project rule is "at least two weeks old", which it reaches on 23 Nov.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -397,3 +440,4 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
 | Q15 | MSEDCL LT/HT threshold under the MERC Supply Code 2021: is 200 kVA still HT-I? (D33) | A | Dec 4 |
+| Q16 | Upgrade Next.js 16.4.3 to a patched release (16.4.6 or newer) to clear the advisory in D37? Needs a re-run of every test | A | before Dec 4 |

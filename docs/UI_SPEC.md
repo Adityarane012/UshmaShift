@@ -362,3 +362,13 @@ toward exactly this frame, so nothing is thrown away.
 ## 8. What is deliberately absent
 Pie charts, 3D, gradients on data, gauges with needles, a login screen, settings pages, dark/light toggle,
 notification centre, any control that writes to equipment.
+
+## 9. Built in Phase 5 — where the build differs from this spec (D36)
+- **Overview:** loads the whole scenario, not `GET /overview`. Row order: SEC hero + price bars, four tiles, heat clock +
+  "Do these first". The 30-day chart is not built (Phase 7). Actions for screens that do not exist yet say "screen coming later".
+- **Heat clock:** one focusable ring (arrow keys, Shift for an hour, pointer) instead of 96 tab stops; the readout shows
+  that slot's boiler, heat pump and tank values.
+- **Clock-flip bars:** coloured by what they are (boiler, heat pump); the dashed line is coal after fixes.
+- **Planner:** staged plan as descending bars, not a waterfall; own-PV flip price listed in text when off the axis;
+  a "View as table" toggle on the sensitivity chart; sliders step by the precomputed grid's steps; the "not yet" sentence
+  names the selected window and its hours.
