@@ -33,13 +33,6 @@ ALLOW: dict[str, str] = {
     "$.batches[*].steps[*].heat_start_min": "minute-of-day marker, a clock position (D32)",
     "$.tariff.windows[*].start_min": "minute-of-day marker of a tariff window edge (D32)",
     "$.tariff.windows[*].end_min": "minute-of-day marker of a tariff window edge (D32)",
-    # The next four are DURATIONS in minutes, not positions. They are exempt only because D32 says "any key ending
-    # _min"; they are real quantities (recipe times, the user's delay) and a human should decide whether they
-    # should become Valued. Listed here so the exemption is visible and cannot grow to other fields unnoticed.
-    "$.batches[*].steps[*].heat_min": "DURATION; exempt via D32 '_min' rule; arguably should be a Valued",
-    "$.batches[*].steps[*].hold_min": "DURATION; exempt via D32 '_min' rule; arguably should be a Valued",
-    "$.batches[*].steps[*].drain_min": "DURATION; exempt via D32 '_min' rule; arguably should be a Valued",
-    "$.disruption.delays[*].delay_min": "DURATION echo of the user's own request input; D32 '_min' rule",
 }
 
 _INDEX = re.compile(r"\[\d+\]")
@@ -254,3 +247,30 @@ def test_series_in_responses_have_one_value_per_quarter_hour_slot(api_responses)
     found = list(series(r.json))
     assert found
     assert [p for p, s in found if len(s["values"]) != 96] == []
+
+
+DURATION_PATHS = ("$.batches[*].steps[*].heat_min", "$.batches[*].steps[*].hold_min",
+                  "$.batches[*].steps[*].drain_min", "$.disruption.delays[*].delay_min")
+
+
+def test_the_four_duration_fields_are_simulated_valued_in_minutes(api_responses):
+    """heat_min, hold_min, drain_min and delay_min carry a provenance tag (decision of 24 Nov); they are no longer
+    on the allow-list, so a bare one would already fail test_no_bare_numbers_or_bad_tags_in_any_response."""
+    assert not [p for p in ALLOW if p.endswith(("heat_min", "hold_min", "drain_min", "delay_min"))]
+    seen: dict[str, int] = {}
+
+    def walk(x: Any, path: str = "$") -> None:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                sub = f"{path}.{k}"
+                if normalise(sub) in DURATION_PATHS:
+                    seen[normalise(sub)] = seen.get(normalise(sub), 0) + 1
+                    assert set(v) == _VALUED_KEYS, sub
+                    assert (v["unit"], v["provenance"]) == ("min", "simulated") and v["source"], sub
+                walk(v, sub)
+        elif isinstance(x, list):
+            for i, v in enumerate(x):
+                walk(v, f"{path}[{i}]")
+    for r in api_responses:
+        walk(r.json)
+    assert set(seen) == set(DURATION_PATHS), "every duration path must appear in some response"

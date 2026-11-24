@@ -292,7 +292,9 @@ def test_series_have_one_value_per_slot(ref):
 
 
 def test_scenarios_differ_where_they_should(built, ref):
-    assert built["delay_3h"]["disruption"]["delays"] == [{"batch_ids": ["B01", "B02", "B03"], "delay_min": 180}]
+    (group,) = built["delay_3h"]["disruption"]["delays"]
+    assert group["batch_ids"] == ["B01", "B02", "B03"]
+    assert (group["delay_min"]["value"], group["delay_min"]["unit"], group["delay_min"]["provenance"]) == (180, "min", "simulated")
     assert len(built["delay_3h"]["disruption"]["diff"]["changed_slots"]) > 0
     assert ref["disruption"] is None
     assert any("Contract demand (200 kVA) limits the heat pump" in b
@@ -387,7 +389,11 @@ def test_infeasible_scenario_has_one_failing_check(built):
     assert d["plan"]["status"] == "infeasible" and d["plan"]["slots"] is None
     assert d["plan"]["checks"] == [{"id": "feasible", "status": "fail", "message": d["plan"]["message"], "margin": None}]
     assert "Contract demand" in d["plan"]["message"]
-    assert d["baselines"]["no_heat_pump"]["status"] == "optimal"
+    # Decision of 24 Nov: a baseline that breaks the contract demand is a bug, so (a) is infeasible here too, like (b).
+    for strategy in ("no_heat_pump", "run_on_demand"):
+        baseline = d["baselines"][strategy]
+        assert baseline["status"] == "infeasible" and baseline["slots"] is None and baseline["totals"] is None
+        assert "Contract demand" in baseline["message"]
 
 
 def test_tank_capacity_is_published(ref, plant):

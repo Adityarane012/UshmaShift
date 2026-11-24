@@ -81,7 +81,7 @@ def test_bad_replan_is_422_with_the_reason(client, delays, message):
 
 
 def test_replan_request_shape_is_enforced(client):
-    assert client.post("/dispatch/replan", json={"delays": []}).status_code == 422
+    assert client.post("/dispatch/replan", json={}).status_code == 422                # delays is required ([] is allowed)
     assert client.post("/dispatch/replan", json={"delays": [{"batch_id": "B01"}]}).status_code == 422
     assert replan(client, ("B01", 60), surprise=1).status_code == 422                # extra="forbid"
     r = replan(client, ("B01", 60), scenario="ghost")
