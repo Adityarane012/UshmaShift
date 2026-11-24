@@ -8,11 +8,15 @@ SPEC §10 gives three lines and this module implements exactly them:
 
 The 20 % limit and the 14-day minimum are config (config/mv.yaml, ushma.config.load_mv_limits), both tagged `assumption`.
 Pure Python: no numpy. Fuel only (GJ): SPEC §10 has no electricity or rupee rule, so none is computed (invariant 2).
+D43 (user-approved 24 Nov) adds four rules where SPEC §10 is silent: a collinearity fallback, a minimum reporting window, the
+`estimated` tag for the counterfactual and a lag-1 autocorrelation warning (A3, A5, A7, A8, A9 below). The five limits are config
+(config/mv.yaml, ushma.config.load_mv_limits), all tagged `assumption`.
 
 Failure convention. Malformed input (unequal lengths, negative or infinite values, nothing to report) raises ValueError in
 plain words. Input that is well formed but cannot support a claim returns status != "ok" with a reason: "refused" (too few
-valid days, no held-out days, ...) or "too_noisy" (CV(RMSE) above the limit). A refused or too-noisy result carries no
-savings figure. No function returns NaN or inf.
+valid baseline days, no held-out days, ...), "too_noisy" (CV(RMSE) above the limit) or, for a savings report, "insufficient_data"
+(fewer valid reporting days than the config minimum, D43). A refused, too-noisy or insufficient result carries no savings
+figure. No function returns NaN or inf.
 
 ASSUMPTIONS where SPEC §10 is silent (each is a convention of this module, not a citation):
   A1  ASSUMPTION A1 (revised 24 Nov): divisor n_heldout, out-of-sample.
@@ -22,16 +26,38 @@ ASSUMPTIONS where SPEC §10 is silent (each is a convention of this module, not 
       required; none is refused with a reason. (The divisor is a SPEC GAP; SPEC §10 gives only the 20 % limit.)
   A2  The fit uses ordinary least squares on the valid baseline days. A day with NaN in any of the three series is dropped
       and does not count toward the minimum. The minimum counts FIT days only; the held-out days are extra (SPEC GAP).
-  A3  A regressor with no variation across the fit days (constant, so collinear with the intercept) is dropped. If kg and
-      compiled heat are collinear (|r| within 1e-9 of 1; a numerical guard, not a physical limit) only kg_fabric is kept.
-      A dropped regressor has coefficient 0.0 and the fit carries a note ("collinear" or "no variation").
+  A3  A regressor with no variation across the fit days (constant, so collinear with the intercept) is dropped; the fit
+      carries a note ("no variation"). A dropped regressor has coefficient 0.0. (The old "keep kg only" rule for exactly
+      duplicated regressors is replaced by A7: compiled heat is the regressor that is kept, D43.)
   A4  Prediction interval of the summed savings, N reporting days, at level 90 % (the SPEC §10 figure):
           var = s^2 * N  +  g' C g ,   g = (N, sum kg_t, sum heat_t),   half-width = t(0.95, dof) * sqrt(var)
       s^2 = (SSR_fit + SSR_heldout) / (dof)   pooled, dof = (n_fit - p) + n_heldout;   C = s^2 (X'X)^-1 is the parameter
       covariance. The first term is the metered-day noise, the second the baseline's parameter error, shared by all N days.
       Metered noise is assumed to have the same variance as the baseline noise. t is the Student-t quantile, computed here.
-  A5  Provenance of every output = types.derive_provenance(input tags + the fit's tag): simulated inputs stay `simulated`.
+  A5  Provenance of every output = types.derive_provenance(input tags + the fit's tag): simulated inputs stay `simulated`,
+      EXCEPT that a result which derive_provenance would call `measured` is tagged `estimated` (D43: the baseline and the
+      savings are a regression counterfactual, what the plant WOULD have burnt, even when every input is metered). Other
+      outcomes (benchmark, simulated, estimated) follow derive_provenance unchanged. The same holds on the refused, fallback
+      and insufficient_data paths.
   A6  For savings, a reporting day with NaN in kg, heat or metered fuel is dropped and counted in `n_days_dropped`.
+  A7  Collinearity (D43). r = Pearson correlation of kg_fabric and compiled_heat_gj over the valid fit days only (not the
+      held-out days, not NaN days). If |r| is STRICTLY above max_abs_r (config collinearity.max_abs_r, 0.98) the baseline is
+      fitted on compiled heat only: kg coefficient 0.0, regressors = (compiled_heat_gj,), collinear_fallback True, and `note`
+      says so in plain words. r is stored in kg_heat_correlation whether or not it triggers. It is never a reason to refuse:
+      the CV(RMSE) gate decides ok / too_noisy as usual (stable predictions matter, interpretable coefficients do not). r is
+      None (and no fallback) when a regressor has no variation (A3). Numerical guard: if 1 - |r| < 1e-9 the two regressors are
+      the same line and the fallback is taken even when the configured limit is 1.0, because the normal equations would be
+      singular.
+  A8  Reporting window (D43). Fewer valid (non-NaN) reporting days than reporting.min_days (config, 7) gives status
+      "insufficient_data" and no savings figure; n_reporting_days is the valid count, the reason names the minimum and the
+      count. Zero valid days is the same status, not an exception. A fit that is itself refused or too noisy keeps its own
+      status (the baseline is the more basic failure).
+  A9  Autocorrelation (D43). e_1..e_n = baseline-fit residuals on the valid fit days in day order, m = mean(e):
+          r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2
+      None for fewer than 3 residuals or a variance of exactly zero. It is stored in BaselineFit.residual_autocorr_lag1 and
+      copied to SavingsReport.residual_autocorr_lag1; interval_may_be_narrow = r1 > autocorrelation.warn_above_lag1 (config,
+      0.3, strictly above) and `note` then says in plain words that the interval may be too narrow. This is a warning only:
+      the interval of A4 is not widened.
 """
 from __future__ import annotations
 
@@ -83,6 +109,12 @@ def _limits(limits: Mapping[str, Valued] | None) -> tuple[float, int]:
     return lim["cv_rmse_max_pct"].value, int(lim["min_baseline_days"].value)
 
 
+def _tag(input_tags: Sequence[str]):
+    """Output tag (A5, D43): types.derive_provenance, except that `measured` becomes `estimated` (a counterfactual)."""
+    tag = derive_provenance(input_tags)
+    return "estimated" if tag == "measured" else tag
+
+
 # ------------------------------------------------------------------------------------------------ small linear algebra
 def _mean(xs: Sequence[float]) -> float:
     return math.fsum(xs) / len(xs)
@@ -104,6 +136,37 @@ def _invert(m: list[list[float]]) -> list[list[float]]:
                 f = a[r][c]
                 a[r] = [v - f * w for v, w in zip(a[r], a[c])]
     return [row[n:] for row in a[:n]]
+
+
+# ------------------------------------------------------------------------------------------------ D43 statistics
+def _pearson(xs: Sequence[float], ys: Sequence[float]) -> float | None:
+    """Pearson r = sum (x - mx)(y - my) / sqrt(sum (x - mx)^2 sum (y - my)^2) (dimensionless, A7).
+    None when either series has no variation (the same flatness test as A3) or fewer than two points."""
+    n = len(xs)
+    if n < 2:
+        return None
+    mx, my = _mean(xs), _mean(ys)
+    sxx = math.fsum((x - mx) ** 2 for x in xs)
+    syy = math.fsum((y - my) ** 2 for y in ys)
+    if math.sqrt(sxx / n) <= _FLAT_TOL * abs(mx) or math.sqrt(syy / n) <= _FLAT_TOL * abs(my):
+        return None
+    sxy = math.fsum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    return max(-1.0, min(1.0, sxy / math.sqrt(sxx * syy)))
+
+
+def _lag1_autocorr(residuals_gj_per_day: Sequence[float]) -> float | None:
+    """Lag-1 autocorrelation of the residuals in day order (A9, D43), dimensionless:
+        r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2 ,  m = mean(e)
+    None for fewer than 3 residuals or exactly zero variance."""
+    e = list(residuals_gj_per_day)
+    if len(e) < 3:
+        return None
+    m = _mean(e)
+    denom = math.fsum((v - m) ** 2 for v in e)
+    if denom == 0.0:
+        return None
+    cross = math.fsum((e[t] - m) * (e[t - 1] - m) for t in range(1, len(e)))
+    return max(-1.0, min(1.0, cross / denom))
 
 
 # ------------------------------------------------------------------------------------------------ Student t quantile
@@ -196,9 +259,10 @@ def _refused(n_days: int, reason: str, prov: str, n_held: int = 0) -> BaselineFi
                        provenance=prov, n_heldout_days=n_held)  # type: ignore[arg-type]
 
 
-def _ols(kg: list[float], heat: list[float], fuel: list[float]):
+def _ols(kg: list[float], heat: list[float], fuel: list[float], collinear_note: str | None = None):
     """OLS of fuel on [1, kg, heat] via centred and scaled regressors. Returns
-    (intercept, kg coef, heat coef, kept names, note, unit covariance 3x3 in original units, n coefficients)."""
+    (intercept, kg coef, heat coef, kept names, note, unit covariance 3x3 in original units, n coefficients).
+    collinear_note: when given (A7), kg_fabric is dropped in favour of compiled heat and the note is recorded."""
     n = len(fuel)
     ybar = _mean(fuel)
     stats = {}
@@ -216,11 +280,9 @@ def _ols(kg: list[float], heat: list[float], fuel: list[float]):
         else:
             kept.append(name)
     z = {name: [(v - stats[name][0]) / stats[name][1] for v in stats[name][2]] for name in kept}
-    if len(kept) == 2:
-        r = math.fsum(a * b for a, b in zip(z[KG_NAME], z[HEAT_NAME])) / n
-        if 1.0 - abs(r) < _COLLINEAR_TOL:
-            notes.append(f"{KG_NAME} and {HEAT_NAME} are collinear (|r| = {abs(r):.9f}); fitted on {KG_NAME} alone")
-            kept = [KG_NAME]
+    if collinear_note is not None and len(kept) == 2:
+        notes.append(collinear_note)
+        kept = [HEAT_NAME]
     k = len(kept)
     r_inv = _invert([[math.fsum(a * b for a, b in zip(z[ni], z[nj])) for nj in kept] for ni in kept]) if k else []
     dy = [v - ybar for v in fuel]
@@ -261,13 +323,17 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
         CV(RMSE) = sqrt( sum(res^2) / n_heldout ) / mean(held-out fuel) * 100     (held-out days, assumption A1 revised)
 
     Units: kg_fabric kg/day, compiled_heat_gj GJ/day, fuel GJ/day -> a in GJ/day, b in GJ/kg, c in GJ/GJ, CV in percent.
+    D43: if |Pearson r(kg_fabric, compiled_heat_gj)| over the valid fit days is strictly above the config limit (0.98), the fit
+    uses compiled heat only (kg coefficient 0.0, collinear_fallback True, a note); r is always reported in kg_heat_correlation.
+    The lag-1 autocorrelation of the fit-day residuals (day order) goes to residual_autocorr_lag1 (A9).
     The fit days and the held-out days are separate series. Valid fit days (no NaN) must reach the config minimum (14);
     fewer is a refusal whose reason states the number. CV(RMSE) above the config limit (20 %) gives status "too_noisy",
     reason "baseline too noisy to claim savings ...", with the coefficients and the CV still filled in.
-    input_provenances: tags of the input series; the output tag is types.derive_provenance(...) (A5).
+    input_provenances: tags of the input series; the output tag is types.derive_provenance(...), with measured -> estimated
+    (A5, D43).
     Raises ValueError for unequal lengths, negative or infinite values, or no provenance tags.
     """
-    prov = derive_provenance(input_provenances)
+    prov = _tag(input_provenances)
     _same_length(kg_fabric=kg_fabric, compiled_heat_gj=compiled_heat_gj, fuel_gj_per_day=fuel_gj_per_day)
     _same_length(heldout_kg_fabric=heldout_kg_fabric, heldout_compiled_heat_gj=heldout_compiled_heat_gj,
                  heldout_fuel_gj_per_day=heldout_fuel_gj_per_day)
@@ -277,6 +343,7 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
                                   _clean("heldout_compiled_heat_gj", heldout_compiled_heat_gj),
                                   _clean("heldout_fuel_gj_per_day", heldout_fuel_gj_per_day))
     limit_pct, min_days = _limits(limits)
+    max_abs_r = (config.load_mv_limits() if limits is None else limits)["max_abs_kg_heat_correlation"].value
     n, n_held = len(fuel), len(hfuel)
 
     if n < min_days:
@@ -285,7 +352,11 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     if n_held == 0:
         return _refused(n, "no valid held-out baseline days, so CV(RMSE) cannot be checked", prov, n_held)
 
-    intercept, b_kg, b_heat, kept, note, c_unit, p = _ols(kg, heat, fuel)
+    r_kg_heat = _pearson(kg, heat)
+    collinear = r_kg_heat is not None and (abs(r_kg_heat) > max_abs_r or 1.0 - abs(r_kg_heat) < _COLLINEAR_TOL)
+    collinear_note = (f"{KG_NAME} and {HEAT_NAME} are collinear (correlation r = {r_kg_heat:.4f}, limit {max_abs_r:g}); the "
+                      f"baseline is fitted on compiled heat only, so the {KG_NAME} coefficient is 0") if collinear else None
+    intercept, b_kg, b_heat, kept, note, c_unit, p = _ols(kg, heat, fuel, collinear_note)
     if n <= p:
         return _refused(n, f"{n} baseline days cannot fit {p} coefficients", prov, n_held)
     if _mean(hfuel) <= 0:
@@ -302,13 +373,15 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     cov = tuple(tuple(var * v for v in row) for row in c_unit)
     cv = cv_rmse_pct(hfuel, held_pred)
     ok = baseline_quality_ok(cv, limits)
+    lag1 = _lag1_autocorr([y - predict_one(k_, h_) for k_, h_, y in zip(kg, heat, fuel)])
     return BaselineFit(
         status="ok" if ok else "too_noisy",
         reason=None if ok else (f"baseline too noisy to claim savings: CV(RMSE) {cv:.1f} % on held-out days is above "
                                 f"the {limit_pct:g} % limit"),
         n_baseline_days=n, intercept_gj_per_day=intercept, kg_coef_gj_per_kg=b_kg, heat_coef_gj_per_gj=b_heat,
         regressors=kept, cv_rmse_pct=cv, note=note, provenance=prov, n_heldout_days=n_held,
-        residual_sd_gj_per_day=math.sqrt(var), residual_dof=dof, coef_cov_gj2=cov)
+        residual_sd_gj_per_day=math.sqrt(var), residual_dof=dof, coef_cov_gj2=cov, kg_heat_correlation=r_kg_heat,
+        collinear_fallback=collinear, residual_autocorr_lag1=lag1)
 
 
 def predict_baseline_gj_per_day(fit: BaselineFit, kg_fabric: Sequence[float],
@@ -338,11 +411,15 @@ def verify_savings(fit: BaselineFit, kg_fabric: Sequence[float], compiled_heat_g
         fuel_saved_gj = sum_t savings_t        interval = fuel_saved_gj +/- t(0.95, dof) * sqrt(s^2 N + g' C g)
 
     Units: GJ/day per day, GJ for the sum and the interval. Negative savings stay negative (never clamped).
-    A fit that is refused or too noisy gives status != "ok" and no savings figure (PLAN row 6f). The tag is
-    derive_provenance(input_provenances + the fit's tag) (A5); the interval is always returned with the point value.
-    ValueError for unequal lengths, no reporting days, or negative / infinite values; NaN days are dropped (A6).
+    A fit that is refused or too noisy gives status != "ok" and no savings figure (PLAN row 6f). Fewer valid reporting days
+    than config reporting.min_days (7) gives "insufficient_data" and no figure (A8, D43). The tag is
+    derive_provenance(input_provenances + the fit's tag), with measured -> estimated (A5, D43); the interval is always
+    returned with the point value. D43: when the fit's residual autocorrelation is above the config level (0.3) the report
+    sets interval_may_be_narrow and says so in `note`; the interval itself is not changed (A9).
+    ValueError for unequal lengths, no reporting days (an empty input), or negative / infinite values; NaN days are
+    dropped (A6).
     """
-    prov = derive_provenance([*input_provenances, fit.provenance])
+    prov = _tag([*input_provenances, fit.provenance])
     _same_length(kg_fabric=kg_fabric, compiled_heat_gj=compiled_heat_gj, metered_fuel_gj_per_day=metered_fuel_gj_per_day)
     if len(metered_fuel_gj_per_day) == 0:
         raise ValueError("no reporting days: there is nothing to sum")
@@ -359,8 +436,12 @@ def verify_savings(fit: BaselineFit, kg_fabric: Sequence[float], compiled_heat_g
 
     if fit.status != "ok" or fit.intercept_gj_per_day is None:
         return none_report(fit.status if fit.status != "ok" else "refused", fit.reason or "the baseline fit was refused")
-    if not kg:
-        return none_report("refused", "every reporting day has a missing value, so there is nothing to sum")
+    lim = config.load_mv_limits()
+    min_reporting = int(lim["min_reporting_days"].value)
+    if len(kg) < min_reporting or not kg:
+        return none_report("insufficient_data",
+                           f"{len(kg)} valid reporting days; at least {min_reporting} are needed to verify savings "
+                           f"(days with a missing value do not count)")
 
     baseline = predict_baseline_gj_per_day(fit, kg, heat)
     per_day = tuple(b - m for b, m in zip(baseline, metered))
@@ -371,7 +452,13 @@ def verify_savings(fit: BaselineFit, kg_fabric: Sequence[float], compiled_heat_g
     sd = fit.residual_sd_gj_per_day or 0.0
     var = max(0.0, sd * sd * n_days + param_var)
     half = _t_two_sided_quantile(_PI_LEVEL, fit.residual_dof) * math.sqrt(var)
+    lag1 = fit.residual_autocorr_lag1
+    narrow = lag1 is not None and lag1 > lim["autocorr_warn_above_lag1"].value
+    if narrow:
+        warning = (f"the baseline's daily errors are autocorrelated (lag-1 r = {lag1:.2f}); the interval assumes independent "
+                   f"daily noise, so it may be too narrow")
+        note = f"{note}; {warning}" if note else warning
     return SavingsReport(status="ok", reason=None, fuel_saved_gj=total, fuel_saved_gj_per_day=per_day,
                          fuel_saved_low_gj=total - half, fuel_saved_high_gj=total + half,
                          baseline_gj=math.fsum(baseline), provenance=prov, n_reporting_days=n_days,
-                         n_days_dropped=dropped, note=note)
+                         n_days_dropped=dropped, note=note, residual_autocorr_lag1=lag1, interval_may_be_narrow=narrow)
