@@ -645,3 +645,350 @@ def test_placement_sink_boundary_is_pinch_top(plant):
     r, t_etp = _golden_pinch(plant)
     assert _placement(r, 30, 50, t_etp, plant.pinch_dt_min_k)[1] is True
     assert _placement(r, 30, 49.5, t_etp, plant.pinch_dt_min_k)[1] is False
+
+
+# =====================================================================================================
+# P1 review round (DECISIONS D44): time-slice tank rules and the placement check, tested from the rules.
+#
+# Rules under test (D44, pinch.time_slice_pinch docstring), all numbers below derived by hand, not from the code:
+#   * recovery_gj = sum over slices of the in-slice max recovery.
+#   * released_i = Q_c,min of slice i (hot heat left over); needed_i = Q_h,min of slice i (cold demand left).
+#   * cross_gj = max_recovery(all streams as one slice) - recovery_gj: the cap on heat moved across slices.
+#   * A slice draws only from stock released by EARLIER slices (never its own surplus); no wrap-around.
+#   * Draws are spent against the cap in time order, so the LATEST draws are trimmed first.
+#   * Matching is FIFO (oldest stock is drawn first). FIFO is a conservative simplification: the tank it reports
+#     is an upper bound of what a smarter matching would need. The tests pin the FIFO figure on purpose.
+#   * required_tank_gj = max over slice boundaries b of the heat released before b that is drawn at or after b.
+# CP is in the K = 1000 convention of this file: duty_GJ = CP x dT / 1000, so CP 200 over 50 K is 10 GJ. dT_min = 10 K.
+# =====================================================================================================
+import typing
+
+from ushma.types import HeatPumpPlacement, TimeSlicePinchResult
+
+DT10 = 10.0
+
+
+def H(t_from_c, t_to_c, cp):
+    """Hot stream shorthand."""
+    return Stream(t_from_c, t_to_c, cp)
+
+
+def C(t_from_c, t_to_c, cp):
+    """Cold stream shorthand."""
+    return Stream(t_from_c, t_to_c, cp)
+
+
+IDLE = ([], [])
+
+
+@pytest.mark.parametrize("name, slices, recovery_gj, tank_gj", [
+    pytest.param(
+        "multi_origin_fifo",
+        [([H(100, 50, 200)], []), ([H(100, 50, 200)], []), ([], [C(40, 90, 200)]), ([], [C(40, 90, 200)])], 0, 20,
+        id="1-multi-origin-fifo"),
+    pytest.param(
+        "partly_drawn_parcel",
+        [([H(100, 50, 400)], []), ([], [C(40, 90, 200)]), ([], [C(40, 90, 200)])], 0, 20,
+        id="2-partly-drawn-parcel"),
+    pytest.param(
+        "no_wrap_around",
+        [([], [C(40, 90, 200)]), ([H(100, 50, 200)], [])], 0, 0,
+        id="3-no-wrap-around"),
+    pytest.param(
+        "cap_binds_fully",
+        [([H(45, 35, 1000)], []), ([], [C(60, 90, 1000)])], 0, 0,
+        id="4-cap-binds-fully"),
+    pytest.param(
+        "cap_trims_partly",
+        [([H(45, 35, 1000), H(100, 90, 500)], []), ([], [C(60, 90, 1000)])], 0, 5,
+        id="5-cap-trims-partly"),
+    pytest.param(
+        "no_self_draw",
+        [([H(60, 40, 1000)], [C(70, 90, 1000)]), ([H(100, 50, 1000)], [])], 0, 0,
+        id="6-no-self-draw"),
+    pytest.param(
+        "undrawn_stock_is_not_stored",
+        [([H(100, 50, 200)], []), ([H(100, 50, 200)], []), ([], [C(40, 90, 200)])], 0, 10,
+        id="8-undrawn-stock-is-not-stored"),
+    pytest.param(
+        "cold_slice_before_hot_slice_draws_nothing",
+        [([], [C(40, 90, 200)]), ([H(100, 50, 200)], []), ([], [C(40, 90, 200)])], 0, 10,
+        id="9-first-slice-need-is-unfed"),
+    pytest.param(
+        "in_slice_recovery_is_not_stored_again",
+        [([H(100, 50, 200)], [C(40, 90, 200)]), ([], [C(40, 90, 200)])], 10, 0,
+        id="10-in-slice-recovery-not-stored"),
+])
+def test_tank_hand_cases(name, slices, recovery_gj, tank_gj):
+    """D44 tank rules, hand-derived (dT_min 10 K, duty = CP x dT / 1000).
+
+    1 multi-origin FIFO. S0, S1: hot 100->50 CP 200 (10 GJ released each); S2, S3: cold 40->90 CP 200 (10 GJ needed each).
+      Shifted ranges coincide, so the time-average recovers min(20, 20) = 20; slices alone recover 0, so cap = 20.
+      S2 draws 10 (S0 parcel), S3 draws 10 (S1 parcel). Held at boundaries 1|2|3 = 10, 20, 10 -> tank 20, recovery 0.
+    2 partly drawn parcel. S0 hot 100->50 CP 400 releases 20; S1, S2 need 10 each; cap 20. Boundaries hold 20, 10 -> tank 20.
+    3 no wrap-around. S0 needs 10 but nothing is released before it; S1's heat has no later slice. No draw -> tank 0.
+    4 cap binds fully. S0 hot 45->35 (10 GJ), S1 cold 60->90 (30 GJ). Shifted hot 40->30, cold 65->95: no overlap, so the
+      time-average recovery is 0 and the cap is 0. The tank is 0 although 10 GJ is released and 30 GJ is needed.
+    5 cap trims partly. S0 adds hot 100->90 CP 500 (5 GJ): S0 releases 15. Time-average: shifted hot 95->85 meets cold 65->95
+      over 85-95: net -5 there, -20 on 65-85, 0 on 40-65, +10 on 30-40 -> cascade 0,-5,-25,-25,-15 -> Q_h,min 25, recovery
+      30 - 25 = 5 = cap. S1 would draw min(30, 15) = 15, trimmed to 5 -> tank 5.
+    6 no self-draw. S0 holds hot 60->40 and cold 70->90 (recovery 0, needs 20, releases 20), S1 holds hot 100->50.
+      All streams as one slice recover 20, so the cap is 20; but S0's need can only come from slices BEFORE S0 (none) -> 0.
+    8 undrawn stock is not stored. S0, S1 release 10 each; only S2 (needs 10) draws, FIFO from S0. Boundaries hold 10, 10
+      -> tank 10, not the 20 of 'everything released'.
+    9 S0 needs but has no earlier stock; S1 releases 10; S2 draws it. Boundaries hold 0, 10 -> tank 10 (time-average
+      recovers 10 of 20 cold demand, cap 10).
+    10 S0 recovers 10 inside (hot and cold exactly dT_min apart); time-average recovery 10, so cap = 10 - 10 = 0 and S1's
+      demand cannot be fed: tank 0, recovery 10.
+    """
+    r = _time_slice(slices, DT10)
+    assert r.recovery_gj == pytest.approx(recovery_gj, abs=1e-9), name
+    assert r.required_tank_gj == pytest.approx(tank_gj, abs=1e-9), name
+
+
+def test_idle_slice_between_slices_leaves_the_result_unchanged():
+    """An idle slice (no streams) contributes 0 and holds the stock as it is (docstring). Case 1 with an idle slice
+    between S0 and S1, at the start, and at the end: tank 20, recovery 0 as without it."""
+    s = [([H(100, 50, 200)], []), ([H(100, 50, 200)], []), ([], [C(40, 90, 200)]), ([], [C(40, 90, 200)])]
+    for pos in range(len(s) + 1):
+        r = _time_slice(s[:pos] + [IDLE] + s[pos:], DT10)
+        assert r.recovery_gj == pytest.approx(0, abs=1e-9), pos
+        assert r.required_tank_gj == pytest.approx(20, abs=1e-9), pos
+
+
+@pytest.mark.parametrize("n", [1, 2, 5])
+def test_all_idle_slices_give_zero_and_zero(n):
+    """Docstring: if every slice is idle the result is 0 and 0."""
+    r = _time_slice([IDLE] * n, DT10)
+    assert (r.recovery_gj, r.required_tank_gj) == (0, 0)
+
+
+def test_tank_is_zero_for_a_single_slice_whatever_it_holds():
+    """'One slice holding everything gives 0': stock released in a slice is never drawn by that same slice."""
+    for hot, cold in ((TEXT_HOT, TEXT_COLD), ([H(100, 50, K)], []), ([], [C(40, 90, K)]),
+                      ([H(60, 40, K)], [C(70, 90, K)])):
+        assert _time_slice([(hot, cold)], DT10).required_tank_gj == pytest.approx(0, abs=1e-9)
+
+
+def test_order_of_slices_matters_hot_first_stores_cold_first_does_not():
+    """Heat has a clock: hot slice then cold slice needs a 10 GJ store; the same two slices in the other order need none
+    (no wrap-around). Both recover 0 inside slices."""
+    hot_s, cold_s = ([H(100, 50, 200)], []), ([], [C(40, 90, 200)])
+    assert _time_slice([hot_s, cold_s], DT10).required_tank_gj == pytest.approx(10, abs=1e-9)
+    assert _time_slice([cold_s, hot_s], DT10).required_tank_gj == pytest.approx(0, abs=1e-9)
+
+
+def test_time_slice_inputs_are_not_mutated_and_result_is_repeatable():
+    """engine/CLAUDE.md: pure functions."""
+    slices = [([H(100, 50, 200)], []), ([], [C(40, 90, 200)])]
+    snapshot = [(list(h), list(c)) for h, c in slices]
+    a = pinch.time_slice_pinch(slices, DT10)
+    b = pinch.time_slice_pinch(slices, DT10)
+    assert slices == snapshot
+    assert a == b
+    assert isinstance(a, TimeSlicePinchResult)
+
+
+# ------------------------------------------------------------------ time-slice: invalid input
+_GOOD_SLICES = [([H(100, 50, 200)], []), ([], [C(40, 90, 200)])]
+
+
+def test_time_slice_rejects_no_slices():
+    """Docstring: ValueError for no slices."""
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch([], DT10)
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch((), DT10)
+
+
+@pytest.mark.parametrize("make_bad_slice", [
+    pytest.param(lambda: ([H(100, 50, 200)],), id="one-tuple"),
+    pytest.param(lambda: ([H(100, 50, 200)], [], []), id="triple"),
+    pytest.param(lambda: (x for x in ([H(100, 50, 200)], [])), id="generator-even-with-two-items"),
+    pytest.param(lambda: None, id="None"),
+    pytest.param(lambda: 42, id="number"),
+    pytest.param(lambda: ["not a stream"], id="bare-list-of-text"),
+])
+def test_time_slice_rejects_a_slice_that_is_not_a_hot_cold_pair(make_bad_slice):
+    """A slice must be a (hot_streams, cold_streams) pair (docstring). Anything else is a ValueError, never TypeError,
+    AttributeError or a silent wrong number (reviewer finding: a generator used to raise TypeError)."""
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch([_GOOD_SLICES[0], make_bad_slice()], DT10)
+
+
+@pytest.mark.parametrize("hot, cold", [
+    pytest.param(["not a stream"], [], id="hot-item-not-a-Stream"),
+    pytest.param([], ["not a stream"], id="cold-item-not-a-Stream"),
+    pytest.param([Stream(40, 100, 200)], [], id="hot-stream-pointing-up"),
+    pytest.param([], [Stream(90, 40, 200)], id="cold-stream-pointing-down"),
+    pytest.param([Stream(100, 50, -200)], [], id="negative-cp"),
+    pytest.param([Stream(100, 50, math.nan)], [], id="nan-cp"),
+    pytest.param([], [Stream(math.inf, 90, 200)], id="inf-temperature"),
+])
+def test_time_slice_rejects_malformed_streams(hot, cold):
+    """Docstring: ValueError for malformed streams (same checks as problem_table)."""
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch(_GOOD_SLICES + [(hot, cold)], DT10)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, -10.0, -0.001])
+def test_time_slice_rejects_bad_dt_min(bad):
+    """Docstring: ValueError for a bad dt_min_k (NaN, infinite, negative)."""
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch(_GOOD_SLICES, bad)
+
+
+# ------------------------------------------------------------------ time-slice: properties
+_slice = st.tuples(_hots, _colds)
+_slices = st.lists(_slice, min_size=1, max_size=4)
+
+
+def _slice_figures(slices, dt):
+    """Per-slice problem-table figures (rec, released, needed) and the all-in-one-slice recovery."""
+    rec, rel, need = [], [], []
+    for h, c in slices:
+        if not h and not c:
+            rec.append(0.0), rel.append(0.0), need.append(0.0)
+            continue
+        r = pinch.problem_table(h, c, dt)
+        rec.append(r.max_recovery_gj), rel.append(r.q_cold_min_gj), need.append(r.q_hot_min_gj)
+    all_h = [s for h, _ in slices for s in h]
+    all_c = [s for _, c in slices for s in c]
+    return rec, rel, need, pinch.problem_table(all_h, all_c, dt).max_recovery_gj
+
+
+@PROP
+@given(_slices, _dt)
+def test_property_tank_bounds(slices, dt):
+    """D44: tank <= heat moved across slices <= cap; tank <= heat released by slices that have a later slice;
+    tank <= demand left unmet by slices that have an earlier slice; recovery is the sum of in-slice recoveries;
+    recovery + tank never exceeds the time-average recovery (the cap is average minus in-slice recovery)."""
+    assume(any(h or c for h, c in slices))
+    rec, rel, need, avg = _slice_figures(slices, dt)
+    r = _time_slice(slices, dt)
+    cross = avg - sum(rec)
+    assert r.recovery_gj == pytest.approx(sum(rec), abs=TOL)
+    assert r.required_tank_gj >= -TOL
+    assert r.required_tank_gj <= cross + TOL
+    assert r.required_tank_gj <= sum(rel[:-1]) + TOL           # the last slice's surplus has no later slice to use it
+    assert r.required_tank_gj <= sum(need[1:]) + TOL           # the first slice's need has no earlier stock to draw
+    assert r.recovery_gj + r.required_tank_gj <= avg + TOL
+
+
+@PROP
+@given(_slice, _dt)
+def test_property_single_slice_needs_no_tank(one, dt):
+    """One slice holding everything gives tank 0 and the time-average recovery."""
+    assume(one[0] or one[1])
+    r = _time_slice([one], dt)
+    assert r.required_tank_gj == pytest.approx(0, abs=TOL)
+    assert r.recovery_gj == pytest.approx(pinch.problem_table(one[0], one[1], dt).max_recovery_gj, abs=TOL)
+
+
+@PROP
+@given(_slices, _dt, st.integers(0, 4))
+def test_property_idle_slice_anywhere_changes_nothing(slices, dt, pos):
+    """Metamorphic: an idle slice inserted at any position leaves recovery and tank unchanged."""
+    assume(any(h or c for h, c in slices))
+    pos = min(pos, len(slices))
+    a = _time_slice(slices, dt)
+    b = _time_slice(slices[:pos] + [IDLE] + slices[pos:], dt)
+    assert b.recovery_gj == pytest.approx(a.recovery_gj, abs=TOL)
+    assert b.required_tank_gj == pytest.approx(a.required_tank_gj, abs=TOL)
+
+
+@PROP
+@given(_slices, _dt, st.integers(1, 5))
+def test_property_cp_scaling_scales_recovery_and_tank(slices, dt, k):
+    """Metamorphic: every duty and the cap are linear in CP, so recovery and tank scale by k."""
+    assume(any(h or c for h, c in slices))
+    big = [([dataclasses.replace(s, cp_mj_per_k=k * s.cp_mj_per_k) for s in h],
+            [dataclasses.replace(s, cp_mj_per_k=k * s.cp_mj_per_k) for s in c]) for h, c in slices]
+    a, b = _time_slice(slices, dt), _time_slice(big, dt)
+    assert b.recovery_gj == pytest.approx(k * a.recovery_gj, abs=TOL * k)
+    assert b.required_tank_gj == pytest.approx(k * a.required_tank_gj, abs=TOL * k)
+
+
+# ------------------------------------------------------------------ heat-pump placement (hand-built PinchResult)
+# The 90 C sink limit of invariant 4 is NOT tested here: the caller (E1/E5) enforces it before asking for a placement,
+# and heat_pump_placement only compares temperatures against the pinch (SPEC §6, D24).
+_HAND_PINCH = PinchResult(q_hot_min_gj=0.0, q_cold_min_gj=0.0, pinch_shifted_c=50.0, pinch_shifted_top_c=70.0,
+                          cold_duty_gj=0.0, max_recovery_gj=0.0)
+_EFFLUENT_TARGET_C = 40.0
+
+
+@pytest.mark.parametrize("source_c, sink_c, expect", [
+    pytest.param(30.0, 80.0, (True, True), id="source-passes-sink-passes"),
+    pytest.param(45.0, 80.0, (False, True), id="source-fails-sink-passes"),
+    pytest.param(30.0, 60.0, (True, False), id="source-passes-sink-fails"),
+    pytest.param(45.0, 60.0, (False, False), id="both-fail"),
+])
+def test_placement_the_two_checks_are_independent(source_c, sink_c, expect):
+    """SPEC §6 / D24 on a hand-built PinchResult (pinch region 50-70 shifted, dT_min 10, effluent target 40 C).
+    source test: inlet <= 40. sink test: sink + 5 >= 70, i.e. sink >= 65 C. 45 C fails the source test (45 > 40);
+    60 C fails the sink test (65 < 70); 30 C and 80 C pass."""
+    assert _placement(_HAND_PINCH, source_c, sink_c, _EFFLUENT_TARGET_C, 10.0) == expect
+
+
+def test_placement_sink_uses_pinch_shifted_top_not_the_cold_end_of_the_region():
+    """D24: the sink must clear the HOTTEST zero-flow temperature (70), not pinch_shifted_c (50). A 50 C sink shifts to 55:
+    above 50 but below 70, so it fails. 65 C shifts to exactly 70 and passes (equality passes); 64.9 C fails."""
+    assert _placement(_HAND_PINCH, 30, 50, _EFFLUENT_TARGET_C, 10.0)[1] is False
+    assert _placement(_HAND_PINCH, 30, 65, _EFFLUENT_TARGET_C, 10.0)[1] is True
+    assert _placement(_HAND_PINCH, 30, 64.9, _EFFLUENT_TARGET_C, 10.0)[1] is False
+
+
+@pytest.mark.parametrize("dt, pass_c, fail_c", [(0.0, 70.0, 69.9), (10.0, 65.0, 64.9), (20.0, 60.0, 59.9)])
+def test_placement_sink_shift_is_half_dt_min(dt, pass_c, fail_c):
+    """The sink is a cold stream, shifted by +dt_min/2: threshold 70 - dt/2 (70, 65, 60 C for dt 0, 10, 20 K)."""
+    assert _placement(_HAND_PINCH, 30, pass_c, _EFFLUENT_TARGET_C, dt)[1] is True
+    assert _placement(_HAND_PINCH, 30, fail_c, _EFFLUENT_TARGET_C, dt)[1] is False
+
+
+def test_placement_source_depends_on_effluent_target_only():
+    """The source test ignores the pinch and the sink: inlet <= effluent target, equality passes."""
+    for target in (35.0, 40.0, 60.0):
+        assert _placement(_HAND_PINCH, target, 80, target, 10.0)[0] is True
+        assert _placement(_HAND_PINCH, target + 0.1, 80, target, 10.0)[0] is False
+
+
+def test_placement_returns_a_frozen_heat_pump_placement_of_plain_bools():
+    r = pinch.heat_pump_placement(_HAND_PINCH, source_inlet_c=30, sink_temp_c=80, effluent_target_c=40, dt_min_k=10)
+    assert isinstance(r, HeatPumpPlacement)
+    assert type(r.source_outside_pinch_streams) is bool and type(r.sink_above_pinch) is bool
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        r.sink_above_pinch = False                                       # type: ignore[misc]
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("where", ["source_inlet_c", "sink_temp_c", "effluent_target_c"])
+def test_placement_rejects_non_finite_temperatures(where, bad):
+    """Docstring: ValueError for non-finite inputs."""
+    kw = dict(source_inlet_c=30.0, sink_temp_c=80.0, effluent_target_c=40.0, dt_min_k=10.0)
+    kw[where] = bad
+    with pytest.raises(ValueError):
+        pinch.heat_pump_placement(_HAND_PINCH, **kw)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, -10.0, -0.001])
+def test_placement_rejects_bad_dt_min(bad):
+    """Docstring: ValueError for non-finite dt_min_k or dt_min_k < 0."""
+    with pytest.raises(ValueError):
+        pinch.heat_pump_placement(_HAND_PINCH, source_inlet_c=30, sink_temp_c=80, effluent_target_c=40, dt_min_k=bad)
+
+
+# ------------------------------------------------------------------ units in names (new result types)
+def test_new_result_types_carry_units_or_clear_names():
+    """Invariant 6: TimeSlicePinchResult fields are energies in GJ (suffix _gj, thermal by context: stored heat in GJ_th);
+    HeatPumpPlacement fields are booleans, so they carry no unit but must read as the question they answer, and the
+    function parameters carry _c / _k."""
+    assert [f.name for f in dataclasses.fields(TimeSlicePinchResult)] == ["recovery_gj", "required_tank_gj"]
+    for f in dataclasses.fields(TimeSlicePinchResult):
+        assert f.name.endswith("_gj"), f.name
+    assert [f.name for f in dataclasses.fields(HeatPumpPlacement)] == ["source_outside_pinch_streams", "sink_above_pinch"]
+    hints = typing.get_type_hints(HeatPumpPlacement)
+    assert all(hints[f.name] is bool for f in dataclasses.fields(HeatPumpPlacement))
+    assert "dt_min_k" in inspect.signature(pinch.time_slice_pinch).parameters
+    params = inspect.signature(pinch.heat_pump_placement).parameters
+    for name in ("source_inlet_c", "sink_temp_c", "effluent_target_c", "dt_min_k"):
+        assert name in params and params[name].kind is inspect.Parameter.KEYWORD_ONLY, name
