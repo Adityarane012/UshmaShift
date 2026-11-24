@@ -344,6 +344,23 @@ class PinchResult:
     max_recovery_gj: float
 
 
+@dataclass(frozen=True)
+class TimeSlicePinchResult:
+    """Time-slice pinch (SPEC §6 P1). recovery_gj: heat recovered by direct exchange inside slices, summed over slices.
+    required_tank_gj: stored heat (GJ_th) needed to move recoverable heat across slices, defined as the PEAK cumulative
+    stored heat (the largest running surplus of heat released over heat used), counting only heat that is later used."""
+    recovery_gj: float
+    required_tank_gj: float
+
+
+@dataclass(frozen=True)
+class HeatPumpPlacement:
+    """Heat-pump placement check (SPEC §6, D24). source_outside_pinch_streams: source inlet <= effluent target temperature.
+    sink_above_pinch: sink temperature shifted by +dt_min/2 is >= pinch_shifted_top_c."""
+    source_outside_pinch_streams: bool
+    sink_above_pinch: bool
+
+
 # ---------------------------------------------------------------- dispatch and events
 @dataclass(frozen=True)
 class DispatchInput:
