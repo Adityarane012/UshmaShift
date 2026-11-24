@@ -3871,6 +3871,45 @@
   "baselines": {
    "no_heat_pump": {
     "binding": [],
+    "check_parts": {
+     "warning_1": [
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "Boiler below "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "plant.boiler.min_turndown_frac",
+        "unit": "fraction",
+        "value": 0.3
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " load in "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "simulated",
+        "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+        "unit": "slots",
+        "value": 60.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ". Part-load efficiency is not modelled yet, so fuel use there is understated."
+      }
+     ]
+    },
     "checks": [
      {
       "id": "demand_met",
@@ -3919,6 +3958,7 @@
      }
     ],
     "message": "",
+    "message_parts": null,
     "slots": {
      "boiler_eligible_kw_th": {
       "provenance": "simulated",
@@ -5756,6 +5796,77 @@
     "binding": [
      "Heat pump at full capacity (645 kW_th) in 26 slots"
     ],
+    "check_parts": {
+     "binding_1": [
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "Heat pump at full capacity ("
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "plant.stage3_heat_pump.hp_kw_th_max",
+        "unit": "kW_th",
+        "value": 645.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ") in "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "simulated",
+        "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+        "unit": "slots",
+        "value": 26.0
+       },
+       "text": null
+      }
+     ],
+     "warning_1": [
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "Boiler below "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "plant.boiler.min_turndown_frac",
+        "unit": "fraction",
+        "value": 0.3
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " load in "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "simulated",
+        "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+        "unit": "slots",
+        "value": 83.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ". Part-load efficiency is not modelled yet, so fuel use there is understated."
+      }
+     ]
+    },
     "checks": [
      {
       "id": "demand_met",
@@ -5810,6 +5921,7 @@
      }
     ],
     "message": "",
+    "message_parts": null,
     "slots": {
      "boiler_eligible_kw_th": {
       "provenance": "simulated",
@@ -7711,6 +7823,94 @@
     "Heat pump at full capacity (645 kW_th) in 59 slots",
     "Tank full in 1 slots"
    ],
+   "check_parts": {
+    "binding_1": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Heat pump at full capacity ("
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "plant.stage3_heat_pump.hp_kw_th_max",
+       "unit": "kW_th",
+       "value": 645.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ") in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "simulated",
+       "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+       "unit": "slots",
+       "value": 59.0
+      },
+      "text": null
+     }
+    ],
+    "binding_2": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Tank full in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "simulated",
+       "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+       "unit": "slots",
+       "value": 1.0
+      },
+      "text": null
+     }
+    ],
+    "warning_1": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Boiler below "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "plant.boiler.min_turndown_frac",
+       "unit": "fraction",
+       "value": 0.3
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " load in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "simulated",
+       "source": "batch_plan_reference, plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.heat_demand.non_recipe_heat_gj_per_day, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.fabric_t_per_day, plant.production.step_changeover_min, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.hp_kw_th_max, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.stage3_heat_pump.tank_delta_t_k, plant.stage3_heat_pump.tank_loss_per_day, plant.stage3_heat_pump.tank_m3, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes, tariffs/msedcl_ht1",
+       "unit": "slots",
+       "value": 94.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ". Part-load efficiency is not modelled yet, so fuel use there is understated."
+     }
+    ]
+   },
    "checks": [
     {
      "id": "demand_met",
@@ -7771,6 +7971,7 @@
     }
    ],
    "message": "",
+   "message_parts": null,
    "slots": {
     "boiler_eligible_kw_th": {
      "provenance": "simulated",

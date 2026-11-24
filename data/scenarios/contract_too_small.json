@@ -3871,6 +3871,75 @@
   "baselines": {
    "no_heat_pump": {
     "binding": [],
+    "check_parts": {
+     "feasible": [
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "Contract demand: the plant's own load is above the "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "scenarios.contract_too_small.overrides.contract_kva",
+        "unit": "kVA",
+        "value": 10.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " contract in "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+        "unit": "slots",
+        "value": 96.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " "
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "("
+      },
+      {
+       "clock": "00:00",
+       "quantity": null,
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "–"
+      },
+      {
+       "clock": "24:00",
+       "quantity": null,
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ")"
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+      }
+     ]
+    },
     "checks": [
      {
       "id": "feasible",
@@ -3880,6 +3949,73 @@
      }
     ],
     "message": "Contract demand: the plant's own load is above the 10 kVA contract in 96 slots (00:00–24:00), before any heat pump runs. Raise the contract demand or move electrical load out of those hours.",
+    "message_parts": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Contract demand: the plant's own load is above the "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "kVA",
+       "value": 10.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " contract in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "slots",
+       "value": 96.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " "
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "("
+     },
+     {
+      "clock": "00:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "–"
+     },
+     {
+      "clock": "24:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ")"
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+     }
+    ],
     "slots": null,
     "status": "infeasible",
     "strategy": "no_heat_pump",
@@ -3888,6 +4024,75 @@
    },
    "run_on_demand": {
     "binding": [],
+    "check_parts": {
+     "feasible": [
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "Contract demand: the plant's own load is above the "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "scenarios.contract_too_small.overrides.contract_kva",
+        "unit": "kVA",
+        "value": 10.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " contract in "
+      },
+      {
+       "clock": null,
+       "quantity": {
+        "provenance": "estimated",
+        "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+        "unit": "slots",
+        "value": 96.0
+       },
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": " "
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "("
+      },
+      {
+       "clock": "00:00",
+       "quantity": null,
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": "–"
+      },
+      {
+       "clock": "24:00",
+       "quantity": null,
+       "text": null
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ")"
+      },
+      {
+       "clock": null,
+       "quantity": null,
+       "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+      }
+     ]
+    },
     "checks": [
      {
       "id": "feasible",
@@ -3897,6 +4102,73 @@
      }
     ],
     "message": "Contract demand: the plant's own load is above the 10 kVA contract in 96 slots (00:00–24:00), before any heat pump runs. Raise the contract demand or move electrical load out of those hours.",
+    "message_parts": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Contract demand: the plant's own load is above the "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "kVA",
+       "value": 10.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " contract in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "slots",
+       "value": 96.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " "
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "("
+     },
+     {
+      "clock": "00:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "–"
+     },
+     {
+      "clock": "24:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ")"
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+     }
+    ],
     "slots": null,
     "status": "infeasible",
     "strategy": "run_on_demand",
@@ -3911,6 +4183,75 @@
   "hp_heat_gj_by_window": null,
   "plan": {
    "binding": [],
+   "check_parts": {
+    "feasible": [
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "Contract demand: the plant's own load is above the "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "kVA",
+       "value": 10.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " contract in "
+     },
+     {
+      "clock": null,
+      "quantity": {
+       "provenance": "estimated",
+       "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+       "unit": "slots",
+       "value": 96.0
+      },
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": " "
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "("
+     },
+     {
+      "clock": "00:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": "–"
+     },
+     {
+      "clock": "24:00",
+      "quantity": null,
+      "text": null
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ")"
+     },
+     {
+      "clock": null,
+      "quantity": null,
+      "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+     }
+    ]
+   },
    "checks": [
     {
      "id": "feasible",
@@ -3920,6 +4261,73 @@
     }
    ],
    "message": "Contract demand: the plant's own load is above the 10 kVA contract in 96 slots (00:00–24:00), before any heat pump runs. Raise the contract demand or move electrical load out of those hours.",
+   "message_parts": [
+    {
+     "clock": null,
+     "quantity": null,
+     "text": "Contract demand: the plant's own load is above the "
+    },
+    {
+     "clock": null,
+     "quantity": {
+      "provenance": "estimated",
+      "source": "scenarios.contract_too_small.overrides.contract_kva",
+      "unit": "kVA",
+      "value": 10.0
+     },
+     "text": null
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": " contract in "
+    },
+    {
+     "clock": null,
+     "quantity": {
+      "provenance": "estimated",
+      "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva",
+      "unit": "slots",
+      "value": 96.0
+     },
+     "text": null
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": " "
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": "("
+    },
+    {
+     "clock": "00:00",
+     "quantity": null,
+     "text": null
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": "–"
+    },
+    {
+     "clock": "24:00",
+     "quantity": null,
+     "text": null
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": ")"
+    },
+    {
+     "clock": null,
+     "quantity": null,
+     "text": ", before any heat pump runs. Raise the contract demand or move electrical load out of those hours."
+    }
+   ],
    "slots": null,
    "status": "infeasible",
    "strategy": "dispatch",
