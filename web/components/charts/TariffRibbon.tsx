@@ -1,6 +1,6 @@
 "use client";
 // The 24-hour tariff band above every time chart (UI_SPEC §3.2). Positions follow the windows' own
-// start/end minutes; prices are the engine's Valued numbers.
+// start/end minutes; prices are the engine's Valued numbers, tagged with the dot form of the chip (UI_SPEC §3.1: dense).
 import { Valued } from "@/components/ui/Valued";
 import type { TariffSection } from "@/lib/types";
 import { MINUTES_PER_DAY, PLOT_LEFT, PLOT_RIGHT } from "./layout";
@@ -24,7 +24,7 @@ export function TariffRibbon({ tariff, showPrices = true }: { tariff: TariffSect
           >
             <span className="flex items-center gap-1 whitespace-nowrap px-1 font-mono text-text">
               <span className="uppercase">{w.name}</span>
-              {showPrices ? <Valued v={w.price_rs_per_kwh} chip={false} onColour className="[&_span]:text-[10px]" /> : null}
+              {showPrices ? <Valued v={w.price_rs_per_kwh} dot onColour className="[&_span]:text-[10px]" /> : null}
             </span>
           </div>
         ))}

@@ -159,6 +159,14 @@ export interface Check {
   margin: Valued | null;
 }
 
+// One piece of an engine sentence that holds numbers: plain text, a clock time ("09:00"), or a Valued (exactly one is set).
+// Print a quantity through Valued; never parse a number out of a string.
+export interface MessagePart {
+  text: string | null;
+  clock: string | null;
+  quantity: Valued | null;
+}
+
 export interface PlanOut {
   strategy: "dispatch" | "no_heat_pump" | "run_on_demand";
   status: "optimal" | "fallback" | "infeasible";
@@ -168,6 +176,8 @@ export interface PlanOut {
   totals: PlanTotals | null;
   slots: PlanSlots | null;
   checks: Check[];
+  message_parts: MessagePart[] | null;
+  check_parts: Record<string, MessagePart[]>;
 }
 
 export interface Baselines {

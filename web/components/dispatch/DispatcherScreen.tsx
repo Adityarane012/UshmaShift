@@ -10,6 +10,7 @@ import { DelayPicker } from "@/components/dispatch/DelayPicker";
 import { DiffSummary } from "@/components/dispatch/DiffSummary";
 import { Readout } from "@/components/dispatch/Readout";
 import { SlotTable } from "@/components/dispatch/SlotTable";
+import { Sentence } from "@/components/ui/Sentence";
 import { ApiError, loadScenario, loadScenarioFile, replan } from "@/lib/api";
 import { changedRuns, type SlotRun } from "@/lib/diff";
 import { enter, fade } from "@/lib/motion";
@@ -196,7 +197,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
         ) : (
           <div className="rounded-md border border-peak p-4 text-[13px]" data-testid="infeasible-plan">
             <div className="font-display font-semibold text-peak">The dispatcher could not make a plan</div>
-            <p className="mt-1">{plan.message}</p>
+            <p className="mt-1"><Sentence message={plan.message} parts={plan.message_parts} /></p>
           </div>
         )}
         <BaselineTable dispatch={view.dispatch} />

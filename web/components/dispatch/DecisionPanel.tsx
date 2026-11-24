@@ -3,22 +3,23 @@
 // (never "kWh saved", invariant 2), the engine's checks, and Accept / Modify / Reject (invariant 9).
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useState } from "react";
+import { Sentence } from "@/components/ui/Sentence";
 import { Valued } from "@/components/ui/Valued";
 import { clock } from "@/lib/format";
 import { enter, fade } from "@/lib/motion";
-import type { Check, DispatchSection } from "@/lib/types";
+import type { Check, DispatchSection, MessagePart } from "@/lib/types";
 
 const ICON = { ok: "✓", warning: "!", fail: "✕" } as const;
 const TONE = { ok: "text-text", warning: "text-solar", fail: "text-peak" } as const;
 
-export function Checks({ checks }: { checks: Check[] }) {
+export function Checks({ checks, parts }: { checks: Check[]; parts: Record<string, MessagePart[]> }) {
   return (
     <ul className="space-y-1" aria-label="Constraints checked">
       {checks.map((c, i) => (
         <motion.li {...enter(i)} key={c.id} data-check={c.id} data-status={c.status} className="flex gap-2 text-[12px] leading-[17px]">
           <span aria-label={c.status} className={`w-3 shrink-0 font-mono ${TONE[c.status]}`}>{ICON[c.status]}</span>
           <span className="min-w-0">
-            {c.message}
+            <Sentence message={c.message} parts={parts[c.id]} />
             {c.margin && <> <Valued v={c.margin} /></>}
           </span>
         </motion.li>
@@ -76,12 +77,12 @@ export function DecisionPanel({ dispatch }: { dispatch: DispatchSection }) {
       ) : (
         <div className="rounded-md border border-peak bg-[color-mix(in_srgb,var(--peak)_8%,transparent)] p-3 text-[13px]" data-testid="infeasible-card">
           <div className="font-display font-semibold text-peak">No workable plan for this day</div>
-          <p className="mt-1">{plan.message}</p>
+          <p className="mt-1"><Sentence message={plan.message} parts={plan.message_parts} /></p>
         </div>
       )}
 
       <div className="border-t border-line pt-2">
-        <Checks checks={plan.checks} />
+        <Checks checks={plan.checks} parts={plan.check_parts} />
       </div>
 
       <div className="mt-auto space-y-2 border-t border-line pt-3">

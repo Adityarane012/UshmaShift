@@ -169,6 +169,14 @@ class Check(Model):
     margin: Valued | None
 
 
+class MessagePart(Model):
+    """One piece of an engine sentence that holds numbers: plain text, a clock time ("09:00"), or a Valued.
+    Exactly one of the three is set. The UI prints a quantity through Valued and never parses a number out of a string."""
+    text: str | None
+    clock: str | None
+    quantity: Valued | None
+
+
 class PlanOut(Model):
     strategy: Literal["dispatch", "no_heat_pump", "run_on_demand"]
     status: Literal["optimal", "fallback", "infeasible"]
@@ -178,6 +186,8 @@ class PlanOut(Model):
     totals: PlanTotals | None
     slots: PlanSlots | None
     checks: list[Check]
+    message_parts: list[MessagePart] | None      # `message` as parts; None when it holds no number
+    check_parts: dict[str, list[MessagePart]]    # a check's `message` as parts, by check id; only checks with a number
 
 
 class Baselines(Model):

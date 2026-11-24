@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from ushma import boiler, config as config_keys, dispatch, heatpump, planner, recipes as recipes_mod
 from ushma import simulate, storage, tariff as tariff_mod
-from ushma.types import (BatchPlan, CompiledDay, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Tariff,
+from ushma.types import (BatchPlan, CompiledDay, DispatchInput, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Tariff,
                          Valued, ValuedSeries, derive_provenance)
 from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY
 
@@ -278,11 +278,13 @@ def _groups(t: Tagger) -> dict[str, tuple[str, ...]]:
 
 
 def plan_section(t: Tagger, p: DispatchPlan, kg_planned: float | None = None,
-                 kg_compiled: float | None = None) -> dict[str, Any]:
+                 kg_compiled: float | None = None, inp: DispatchInput | None = None) -> dict[str, Any]:
     groups = _groups(t)
+    checks = checks_section(t, p, kg_planned, kg_compiled)
+    parts = sentence_parts(t, p, inp, checks) if inp is not None else {"message": None, "checks": {}}
     out: dict[str, Any] = {"strategy": p.strategy, "status": p.status, "message": p.message,
                            "warnings": list(p.warnings), "binding": list(p.binding), "totals": None, "slots": None,
-                           "checks": checks_section(t, p, kg_planned, kg_compiled)}
+                           "checks": checks, "message_parts": parts["message"], "check_parts": parts["checks"]}
     if p.totals is not None:
         out["totals"] = {key: t.derived(getattr(p.totals, field) * scale, unit,
                                         t.dispatch_deps + (EMISSIONS if key.startswith("co2") else ()))
@@ -290,6 +292,130 @@ def plan_section(t: Tagger, p: DispatchPlan, kg_planned: float | None = None,
         out["slots"] = {field: t.series((getattr(s, field) for s in p.slots), unit, groups[group])
                         for field, unit, group in _SLOT_FIELDS}
     return out
+
+
+# ---------------------------------------------------------------- sentences with numbers in them (invariant 5)
+# The engine's sentences (dispatch.py owns the wording) carry numbers: a kVA limit, a count of slots. The UI may not show a
+# number without its tag, and may not parse one out of a string. So each such sentence also comes as a list of parts, built
+# here from the plan's own fields: text, a clock time, or a Valued. `message` and the parts always say the same thing:
+# a sentence is given parts only if `parts_text(parts)` spells it exactly, and one we cannot rebuild gets none (the UI then
+# shows the plain string); test_payloads fails if that happens to any committed scenario.
+Part = dict[str, Any]
+
+
+def _text(s: str) -> Part:
+    return {"text": s, "clock": None, "quantity": None}
+
+
+def _clock_part(s: str) -> Part:
+    return {"text": None, "clock": s, "quantity": None}
+
+
+def _quantity(v: dict[str, Any]) -> Part:
+    return {"text": None, "clock": None, "quantity": v}
+
+
+def parts_text(parts: Sequence[Part]) -> str:
+    """The sentence a list of parts spells, written the way dispatch.py writes it. A quantity prints as its number then its
+    unit ('10 kVA', '96 slots'); a fraction as a percent ('30%'); a duration in minutes as in '15-minute average'."""
+    out = []
+    for part in parts:
+        q = part["quantity"]
+        if q is None:
+            out.append(part["text"] if part["text"] is not None else part["clock"])
+        elif q["unit"] == "fraction":
+            out.append(f"{q['value'] * 100:.0f}%")
+        elif q["unit"] == "min":
+            out.append(f"{q['value']:.0f}-minute")
+        else:
+            out.append(f"{q['value']:.0f} {q['unit']}")
+    return "".join(out)
+
+
+def _runs(slots: Sequence[int]) -> list[tuple[int, int]]:
+    """[4, 5, 6, 20] -> [(4, 7), (20, 21)]: first slot and one past the last, for each run of neighbours."""
+    runs: list[tuple[int, int]] = []
+    for s in sorted(slots):
+        if runs and s == runs[-1][1]:
+            runs[-1] = (runs[-1][0], s + 1)
+        else:
+            runs.append((s, s + 1))
+    return runs
+
+
+def _span_parts(slots: Sequence[int], slot_h: float) -> list[Part]:
+    """'(01:00-01:45, 05:00-05:15)' as parts: every clock time is its own part, so the UI can print it on its own."""
+    out = [_text("(")]
+    for i, (a, b) in enumerate(_runs(slots)):
+        out += [_text(", ")] if i else []
+        out += [_clock_part(dispatch._clock(a, slot_h)), _text("\u2013"), _clock_part(dispatch._clock(b, slot_h))]
+    return out + [_text(")")]
+
+
+def sentence_parts(t: Tagger, p: DispatchPlan, inp: DispatchInput, checks: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Parts for the plan's message and for each check's message that holds a number.
+
+    Returns {"message": parts | None, "checks": {check id: parts}}. Each candidate sentence is rebuilt from the plan's
+    own slots and the day's DispatchInput with the same rules dispatch.py uses; it is attached only where it spells the
+    engine's sentence exactly. Every quantity is a derived number (D31): its source names the config keys it comes from, so
+    a limit read from config (the contract's kVA) is tagged `estimated`, not with the raw input's own tag.
+    """
+    h, tol = inp.slot_h, dispatch._TOL
+    deps = t.dispatch_deps
+
+    def count(n: int, d: Iterable[str] = deps) -> Part:
+        return _quantity(t.derived(n, "slots", d))
+
+    def contract() -> Part:
+        return _quantity(t.derived(inp.contract_kva, "kVA", ("contract_kva",)))
+
+    over = dispatch._over_contract(inp)
+    over_deps = PLANT_LOAD + ("contract_kva",)
+
+    candidates: list[list[Part]] = []
+    if over:
+        candidates.append([_text("Contract demand: the plant's own load is above the "), contract(), _text(" contract in "),
+                           count(len(over), over_deps), _text(" "), *_span_parts(over, h),
+                           _text(", before any heat pump runs. Raise the contract demand or move electrical load out of those hours.")])
+        candidates.append([_text("The plant's own load is above the "), contract(), _text(" contract in "),
+                           count(len(over), over_deps), _text(".")])
+    candidates.append([_text("The solver gave no optimum within "),
+                       _quantity(t.derived(dispatch.TIME_LIMIT_S, "s", deps)),
+                       _text("; showing the run-on-demand plan instead.")])
+    if p.slots:
+        above = [s.slot for s in p.slots if s.boiler_output_kw_th > inp.boiler_rated_kw_th + tol]
+        if above and p.totals is not None:
+            candidates.append([_text("Demand above boiler rating in "), count(len(above)), _text(" "), *_span_parts(above, h),
+                               _text(": "), _quantity(t.derived(h * 60, "min", BATCH)),
+                               _text(" average boiler output up to "),
+                               _quantity(t.derived(p.totals.peak_boiler_output_kw_th, "kW_th", deps)),
+                               _text(" against "), _quantity(t.derived(inp.boiler_rated_kw_th, "kW_th", ("boiler_rated_kw_th",))),
+                               _text(" rated. A real plant rides this out by ramping more slowly.")])
+        floor = inp.boiler_min_turndown_frac * inp.boiler_rated_kw_th
+        low = [s.slot for s in p.slots if tol < s.boiler_output_kw_th < floor - tol]
+        if low:
+            candidates.append([_text("Boiler below "), _quantity(t.derived(inp.boiler_min_turndown_frac, "fraction", ("boiler_min_turndown_frac",))), _text(" load in "),
+                               count(len(low)), _text(". Part-load efficiency is not modelled yet, so fuel use there is understated.")])
+        size_kwh = inp.hp_kw_th_max * h
+        limit = dispatch._hp_limit_kwh_th(inp)
+        q = [s.hp_kw_th * h for s in p.slots]
+        at_size = [i for i in range(len(q)) if size_kwh > tol and dispatch._at_limit(q[i], size_kwh)]
+        at_kva = [i for i in range(len(q)) if limit[i] < size_kwh - tol and limit[i] > tol
+                  and dispatch._at_limit(q[i], limit[i])]
+        full = [s.slot for s in p.slots
+                if inp.tank_capacity_kwh_th > tol and dispatch._at_limit(s.tank_soc_kwh_th, inp.tank_capacity_kwh_th)]
+        candidates += [
+            [_text("Heat pump at full capacity ("), _quantity(t.derived(inp.hp_kw_th_max, "kW_th", ("hp_kw_th_max",))), _text(") in "), count(len(at_size))],
+            [_text("Contract demand ("), contract(), _text(") limits the heat pump in "), count(len(at_kva))],
+            [_text("Tank full in "), count(len(full))],
+        ]
+    by_text = {parts_text(c): c for c in candidates}
+
+    def attach(sentence: str) -> list[Part] | None:
+        return by_text.get(sentence) if any(ch.isdigit() for ch in sentence) else None
+
+    by_check = {c["id"]: attach(c["message"]) for c in checks}
+    return {"message": attach(p.message), "checks": {k: v for k, v in by_check.items() if v is not None}}
 
 
 def checks_section(t: Tagger, p: DispatchPlan, kg_planned: float | None, kg_compiled: float | None) -> list[dict[str, Any]]:
@@ -343,7 +469,8 @@ def comparison(t: Tagger, plan: DispatchPlan, baseline: DispatchPlan) -> dict[st
 
 def dispatch_section(t: Tagger, tariff: Tariff, season: str,
                      plans: tuple[DispatchPlan, DispatchPlan, DispatchPlan],
-                     kg_planned: float | None = None, kg_compiled: float | None = None) -> dict[str, Any]:
+                     kg_planned: float | None = None, kg_compiled: float | None = None,
+                     inp: DispatchInput | None = None) -> dict[str, Any]:
     best, none, on_demand = plans
     by_window: dict[str, float] = {w: 0.0 for w in _window_names(tariff)}
     for s in best.slots:
@@ -351,9 +478,9 @@ def dispatch_section(t: Tagger, tariff: Tariff, season: str,
         by_window[w] += s.hp_kw_th * 24 / len(best.slots) / KWH_PER_GJ
     return {
         "season": season,
-        "plan": plan_section(t, best, kg_planned, kg_compiled),
-        "baselines": {"no_heat_pump": plan_section(t, none, kg_planned, kg_compiled),
-                      "run_on_demand": plan_section(t, on_demand, kg_planned, kg_compiled)},
+        "plan": plan_section(t, best, kg_planned, kg_compiled, inp),
+        "baselines": {"no_heat_pump": plan_section(t, none, kg_planned, kg_compiled, inp),
+                      "run_on_demand": plan_section(t, on_demand, kg_planned, kg_compiled, inp)},
         "tank_capacity_kwh_th": t.derived(storage.capacity_kwh_th(t.plant.tank_m3, t.plant.tank_delta_t_k),
                                          "kWh_th", ("tank_m3", "tank_delta_t_k")),
         "comparison": {"vs_no_heat_pump": comparison(t, best, none),
@@ -553,12 +680,19 @@ def apply_overrides(plant: Plant, overrides: Mapping[str, tuple[Valued, str]]) -
     return dataclasses.replace(plant, **fields)
 
 
-def run_day(plant: Plant, tariff: Tariff, recipe_book: Mapping[str, Recipe], batches, season: str):
-    """Compile a day and solve it three ways. Raises ValueError for an unworkable batch list."""
+def solve_day(plant: Plant, tariff: Tariff, recipe_book: Mapping[str, Recipe], batches, season: str):
+    """Compile a day and solve it three ways. Returns (day, the DispatchInput, the three plans).
+    Raises ValueError for an unworkable batch list."""
     day = recipes_mod.compile_day(batches, plant, recipe_book)
     recovered = planner.staged(plant, tariff, season).recovered_gj_per_day
     inp = dispatch.build_input(plant, tariff, day, recovered, season)
-    return day, (dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp))
+    return day, inp, (dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp))
+
+
+def run_day(plant: Plant, tariff: Tariff, recipe_book: Mapping[str, Recipe], batches, season: str):
+    """solve_day without the DispatchInput: (day, the three plans)."""
+    day, _, plans = solve_day(plant, tariff, recipe_book, batches, season)
+    return day, plans
 
 
 def apply_delays(batches, delays: Sequence[Mapping[str, Any]]):
@@ -578,11 +712,12 @@ def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, ta
     delays = list(spec.get("delays", []))
     batches = apply_delays(plan.batches, delays)
     t = Tagger(run_plant, tariff, recipes_provenance=recipes_provenance, batch_plan=plan, overrides=overrides)
-    day, plans = run_day(run_plant, tariff, recipe_book, batches, season)
+    day, day_input, plans = solve_day(run_plant, tariff, recipe_book, batches, season)
     staged = planner.staged(run_plant, tariff, season)
     planner_part = planner_section(t, tariff, season, staged)
     dispatch_part = dispatch_section(t, tariff, season, plans,
-                                     kg_planned=sum(b.kg_fabric for b in batches), kg_compiled=day.kg_fabric)
+                                     kg_planned=sum(b.kg_fabric for b in batches), kg_compiled=day.kg_fabric,
+                                     inp=day_input)
     disruption = None
     if delays:
         _, base_plans = run_day(run_plant, tariff, recipe_book, plan.batches, season)
