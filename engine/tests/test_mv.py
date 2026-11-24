@@ -1,11 +1,11 @@
 """M&V tests: production-normalised baseline regression, savings verification, CV(RMSE) gate (SPEC §10; PLAN row 6f).
 
 Written from SPEC §10, PLAN 6f, PROJECT §8, UI_SPEC (M&V chart), CLAUDE.md invariants 2, 5, 6 and `types.py` only. ushma.mv did
-not exist when this file was written, so every test fails with "missing ..." until it does. The module body was never read.
+not exist when this file was first written (it does now; the module body was never read, only its pydoc: assumptions A1-A6).
 
 SPEC §10 is three lines. It gives the model (fuel = a + b*kg + c*compiled_heat + e, >= 14 baseline days), savings_t = baseline_pred_t -
 metered_t, a 90 % prediction interval on the sum, and "CV(RMSE) <= 20 % on held-out baseline days". It gives NO CV(RMSE) formula, no
-interval formula, no held-out protocol, no bias formula, no electricity or rupee M&V. Where a test needs one of those it is a skip
+interval formula (section 11 pins the module's own, assumption A4), no held-out protocol, no bias formula, no electricity or rupee M&V. Where a test needs one of those it is a skip
 marked "SPEC GAP" (bottom of the file) or it is written so that every reasonable reading gives the same verdict.
 """
 import importlib
@@ -44,6 +44,9 @@ from ushma.types import PROVENANCES, Valued
 #       fuel_saved_low_gj / fuel_saved_high_gj (the 90 % interval of the sum), baseline_gj, provenance. When the baseline is
 #       refused or too noisy, fuel_saved_gj is None (no savings figure) and status != "ok".
 #   Any numeric field may be a types.Valued instead of a float: the accessors unwrap .value.
+#   Added with section 11 (reviewer's gaps): fit_baseline(..., limits=Mapping[str, Valued]) overrides config/mv.yaml; the fit also
+#   exposes n_heldout_days, residual_dof, residual_sd_gj_per_day, coef_cov_gj2 (types.BaselineFit); and the Student-t oracle test
+#   imports the PRIVATE ushma.mv._t_two_sided_quantile(level, dof) (two-sided level).
 # =====================================================================================================================
 try:
     _mv = importlib.import_module("ushma.mv")
@@ -55,7 +58,8 @@ except ModuleNotFoundError as _exc:   # until mv.py exists
 STATUS_OK = "ok"
 FIT = dict(status="status", reason="reason", n_days="n_baseline_days", intercept="intercept_gj_per_day",
            kg_coef="kg_coef_gj_per_kg", heat_coef="heat_coef_gj_per_gj", regressors="regressors", cv="cv_rmse_pct",
-           note="note", provenance="provenance")
+           note="note", provenance="provenance", n_heldout="n_heldout_days", dof="residual_dof",
+           sd="residual_sd_gj_per_day", cov="coef_cov_gj2")
 REPORT = dict(status="status", reason="reason", total="fuel_saved_gj", per_day="fuel_saved_gj_per_day",
               low="fuel_saved_low_gj", high="fuel_saved_high_gj", baseline_total="baseline_gj", provenance="provenance")
 SIM = ("simulated",)
@@ -70,11 +74,12 @@ def _fn(name):
     return fn
 
 
-def fit_baseline(kg, heat, fuel, held=None, prov=SIM):
+def fit_baseline(kg, heat, fuel, held=None, prov=SIM, limits=None):
     hk, hh, hf = held if held is not None else held_out(0.0)
+    extra = {} if limits is None else {"limits": limits}      # `limits=` is the explicit override of config/mv.yaml
     return _fn("fit_baseline")(tuple(kg), tuple(heat), tuple(fuel), heldout_kg_fabric=tuple(hk),
                                heldout_compiled_heat_gj=tuple(hh), heldout_fuel_gj_per_day=tuple(hf),
-                               input_provenances=tuple(prov))
+                               input_provenances=tuple(prov), **extra)
 
 
 def predict(fit, kg, heat):
@@ -252,16 +257,16 @@ def test_baseline_cv_small_noise_is_positive_and_passes(mv_present):
     assert field(fit, FIT, "status") == STATUS_OK
 
 
-@pytest.mark.skip(reason=(
-    "SPEC GAP: SPEC §10 names CV(RMSE) but gives no formula. Held-out errors +1,-1,+1,-1 on metered mean 22.0 GJ/day: with divisor n "
-    "(n=4) CV = 1/22 = 4.5455 %; with the ASHRAE G14 divisor n-p (p=3) CV = 2/22 = 9.0909 %. A human decides which, then edit "
-    "EXPECTED_CV_PCT and remove this skip."))
 def test_cv_rmse_noisy_dataset_hand_computed(mv_present):
     # SPEC §10 quality line, exact value. Fit days are exact, so the held-out residuals are exactly the planted errors.
-    EXPECTED_CV_PCT = 100.0 / 22.0     # divisor n; the n-p reading would be 200 / 22
+    # ASSUMPTION (main-session decision, replaces A1's n - p): CV(RMSE) on HELD-OUT days uses divisor n_heldout, because the
+    # days are out-of-sample. Hand: errors +1,-1,+1,-1 -> sum(res^2) = 4; sqrt(4 / 4) = 1; mean metered = (21+21+23+23)/4 = 22.0
+    # (held_out: 20+1, 22-1, 22+1, 24-1 = 21, 21, 23, 23); CV = 1 / 22 x 100 = 4.5455 %.
+    EXPECTED_CV_PCT = 100.0 / 22.0       # = 4.5455
     fit = fit_baseline(*clean_days(16), held=held_out(1.0))
     assert num(field(fit, FIT, "cv")) == pytest.approx(EXPECTED_CV_PCT, abs=1e-6)
     assert cv_rmse_pct(held_out(1.0)[2], HELD_TRUE_GJ) == pytest.approx(EXPECTED_CV_PCT, abs=1e-6)
+    assert num(field(fit, FIT, "cv")) == pytest.approx(4.5455, abs=1e-4)
 
 
 # =====================================================================================================================
@@ -514,8 +519,8 @@ def test_very_few_baseline_days_are_refused(mv_present, n):
     assert out.rejected
 
 
-@pytest.mark.skip(reason=("SPEC GAP: does '>= 14 baseline days' count the held-out days too? 10 fit + 4 held-out = 14 total is "
-                          "accepted on one reading and refused on the other. A human decides; then replace this skip with a test."))
+@pytest.mark.skip(reason=("Superseded: module assumption A2 (docstring, not SPEC §10) counts FIT days only, so 10 fit + 4 held-out is "
+                          "refused. See test_ten_fit_days_plus_four_held_out_do_not_reach_the_minimum in section 11."))
 def test_fourteen_total_days_including_held_out(mv_present):
     assert not attempt_fit(*clean_days(10)).rejected
 
@@ -623,12 +628,17 @@ def test_constant_fuel_gives_exact_mean_model_and_zero_cv(mv_present):
 
 
 def test_constant_regressors_predict_the_mean_or_are_refused(mv_present):
-    # SPEC §10 baseline line: kg and heat identical every day carry no information (collinear with the intercept). Either
-    # refuse, or predict that same day as the mean fuel, 22.0, and stay finite.
-    out = attempt_fit([1000.0] * 16, [10.0] * 16, [21.0, 23.0] * 8, held=((1000.0,) * 4, (10.0,) * 4, (21.0, 23.0, 21.0, 23.0)))
-    if not out.rejected:
-        assert _finite_fit(out.value)
-        assert predict(out.value, [1000.0], [10.0]) == pytest.approx((22.0,), **TOL)
+    # SPEC §10 baseline line: kg and heat identical every day carry no information (collinear with the intercept). PINNED
+    # (was either/or): both are dropped (p = 1), the fit predicts that day as the mean fuel, 22.0, and carries a note (A3).
+    fit = fit_baseline([1000.0] * 16, [10.0] * 16, [21.0, 23.0] * 8,
+                       held=((1000.0,) * 4, (10.0,) * 4, (21.0, 23.0, 21.0, 23.0)))
+    assert field(fit, FIT, "status") == "ok"
+    assert _finite_fit(fit)
+    assert predict(fit, [1000.0], [10.0]) == pytest.approx((22.0,), **TOL)      # hand: (21 x 8 + 23 x 8) / 16 = 22.0
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(22.0, **TOL)
+    assert num(field(fit, FIT, "kg_coef")) == 0.0 and num(field(fit, FIT, "heat_coef")) == 0.0
+    assert tuple(field(fit, FIT, "regressors")) == ()
+    assert "no variation" in str(field(fit, FIT, "note")).lower()
 
 
 def test_all_zero_production_baseline_is_finite_or_refused(mv_present):
@@ -640,11 +650,12 @@ def test_all_zero_production_baseline_is_finite_or_refused(mv_present):
 
 
 def test_zero_mean_fuel_cannot_give_a_cv(mv_present):
-    # SPEC §10 quality line: CV(RMSE) divides by the mean fuel; all-zero fuel has no CV. Refuse (or raise); never NaN/inf.
+    # SPEC §10 quality line: CV(RMSE) divides by the mean metered fuel; all-zero fuel has no CV. PINNED (was either/or): the
+    # fit comes back status "refused" with a reason (not a raise, not a NaN/inf CV).
     kg, heat, _ = clean_days(16)
-    out = attempt_fit(kg, heat, [0.0] * 16, held=(HELD_KG, HELD_HEAT, (0.0,) * 4))
-    if not out.rejected:
-        assert _finite_fit(out.value)
+    fit = fit_baseline(kg, heat, [0.0] * 16, held=(HELD_KG, HELD_HEAT, (0.0,) * 4))
+    assert field(fit, FIT, "status") == "refused"
+    assert str(field(fit, FIT, "reason")).strip()
 
 
 def test_cv_rmse_primitive_rejects_mismatched_or_empty_input(mv_present):
@@ -713,16 +724,50 @@ def test_estimated_with_simulated_inputs_is_simulated(mv_present):
     assert field(fit, FIT, "provenance") == "simulated"
 
 
-def test_every_valued_number_in_the_outputs_carries_the_output_tag(mv_present):
-    # CLAUDE.md invariant 5 + UI_SPEC M&V chart (CV(RMSE) as Valued): a number returned as a Valued has a valid, matching tag.
-    fit, report = _typical_report_and_fit()
-    for obj in (fit, report):
-        for name in _public_names(obj):
-            value = getattr(obj, name)
+def test_output_provenance_is_derive_provenance_of_the_input_tags(mv_present):
+    # CLAUDE.md invariant 5, assumption A5. REPLACES the old "every Valued carries the output tag" test, which passed vacuously
+    # (ushma.mv returns plain floats, so no field is ever a Valued). The tag is a known tag and is what derive_provenance gives.
+    # Expected values typed from types.derive_provenance's rules (measured only if ALL measured; simulated beats estimated):
+    table = [(("measured", "measured"), "measured"), (("measured", "simulated"), "simulated"),
+             (("estimated", "measured"), "estimated"), (("benchmark", "benchmark"), "benchmark"),
+             (("simulated", "estimated"), "simulated"), (("assumption",), "estimated")]
+    from ushma.types import derive_provenance
+    for tags, expected in table:
+        assert derive_provenance(tags) == expected        # the oracle itself, so a changed rule is noticed here
+        fit = fit_baseline(*clean_days(16), prov=tags)
+        assert field(fit, FIT, "provenance") in PROVENANCES
+        assert field(fit, FIT, "provenance") == expected
+        kg, heat = reporting_days(30)
+        report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0), prov=tags)
+        # A5: report tag = derive_provenance(report input tags + the fit's tag); all-same-tag inputs keep that tag.
+        assert field(report, REPORT, "provenance") in PROVENANCES
+        assert field(report, REPORT, "provenance") == derive_provenance(tags + (field(fit, FIT, "provenance"),)) == expected
+    for obj in _typical_report_and_fit():                 # today every number is a plain float; if a field becomes a Valued
+        for n in _public_names(obj):                      # (UI_SPEC: CV(RMSE) as Valued) its tag must match the result's tag
+            value = getattr(obj, n)
             if isinstance(value, Valued):
-                assert value.provenance == "simulated"
-                assert value.provenance in PROVENANCES
-                assert value.unit
+                assert value.provenance == obj.provenance and value.unit
+
+
+def test_report_tag_is_never_upgraded_above_the_fit_tag(mv_present):
+    # Invariant 5 / A5: a simulated fit with all-measured reporting inputs stays simulated (derive_provenance includes the fit's tag).
+    fit = fit_baseline(*clean_days(16), prov=("simulated",))
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0), prov=("measured", "measured"))
+    assert field(fit, FIT, "provenance") == "simulated"
+    assert field(report, REPORT, "provenance") == "simulated"
+
+
+def test_known_limitation_all_measured_inputs_tag_the_counterfactual_measured(mv_present):
+    # KNOWN LIMITATION, documents CURRENT behaviour and is NOT the desired behaviour. The baseline prediction and the savings
+    # are a regression counterfactual (what the plant WOULD have burnt), not a measurement; the reviewer's concern is that
+    # derive_provenance(all measured) -> "measured" labels it as one. Nobody has decided what the tag should be (SPEC gap).
+    # If this test starts failing because the tag changed to `estimated`, that is the fix landing: update the test.
+    fit = fit_baseline(*clean_days(16), prov=("measured", "measured", "measured"))
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0), prov=("measured", "measured"))
+    assert field(fit, FIT, "provenance") == "measured"
+    assert field(report, REPORT, "provenance") == "measured"
 
 
 def test_provenance_tag_is_a_known_tag(mv_present):
@@ -865,9 +910,323 @@ def test_savings_report_separates_fuel_gj_electricity_kwh_and_rupees():
     raise AssertionError("unreachable")
 
 
-@pytest.mark.skip(reason=("SPEC GAP: SPEC §10 gives no formula for the 90 % prediction interval of the summed savings (t or normal "
-                          "quantile, degrees of freedom, whether the parameter error is shared across days, whether held-out "
-                          "residuals feed the variance) and no held-out split protocol. Only structure, zero width on a perfect "
-                          "fit, widening with noise and ~90 % coverage are tested above."))
-def test_interval_exact_width():
-    raise AssertionError("unreachable")
+def test_interval_exact_width(mv_present):
+    # Was a SPEC GAP skip. The module docstring (A4) now states the formula, so the exact width is pinned here from a hand case
+    # (full arithmetic in section 11, `test_interval_pinned_half_width_hand_computed`). Short form: 3.8864 = 1.9432 x 2.
+    fit = _pinned_fit(*_PINNED_HELD_4)
+    report = verify(fit, _PINNED_REPORT_KG, _PINNED_HEAT_5, _PINNED_METERED)
+    half = num(field(report, REPORT, "high")) - num(field(report, REPORT, "total"))
+    assert half == pytest.approx(3.8864, rel=1e-3)
+
+
+# =====================================================================================================================
+# 11. EXACT CV(RMSE), PINNED 90 % INTERVAL, STUDENT-t QUANTILES, STATUS WORDS  (reviewer's gaps; hand arithmetic in comments)
+# =====================================================================================================================
+# ASSUMPTION recorded here (main-session decision, replaces the n - p convention of module assumption A1): CV(RMSE) on
+# HELD-OUT days is computed with divisor n_heldout, because those days are out-of-sample (the coefficients were not fitted on
+# them):    CV = sqrt( sum(residual^2) / n_heldout ) / mean(held-out metered fuel) x 100.
+# So fit.cv_rmse_pct and the bare cv_rmse_pct(actual, predicted) must agree on the same held-out days, and at least ONE valid
+# held-out day is needed (no p + 1 rule). Tests that depend on this fail until mv.py is changed to match.
+def held_const(e_gj, mean_actual_gj):
+    """(fit days, held-out days) where every held-out day is metered = predicted + e_gj and the metered mean is mean_actual_gj.
+    Fit days are exact (a0 + 0.01 kg + 0.5 heat). Hand: the held-out model mean at a = 0 is (15+17+17+19)/4 = 17, so
+    a0 + 17 + e = mean_actual -> a0 = mean_actual - e - 17."""
+    a0 = mean_actual_gj - e_gj - 17.0
+    fit_days = clean_days(16, a=a0)
+    held = (HELD_KG, HELD_HEAT, tuple(model(k, h, a=a0) + e_gj for k, h in zip(HELD_KG, HELD_HEAT)))
+    return fit_days, held
+
+
+def test_cv_hand_computed_four_errors_on_mean_22(mv_present):
+    # sqrt(sum(res^2) / n_heldout) = sqrt((1+1+1+1)/4) = sqrt(1) = 1.0; mean(21, 21, 23, 23) = 22.0 -> 1/22 x 100 = 4.5455 %.
+    fit = fit_baseline(*clean_days(16), held=held_out(1.0))
+    assert num(field(fit, FIT, "cv")) == pytest.approx(4.5455, abs=1e-4)
+    assert cv_rmse_pct((21.0, 21.0, 23.0, 23.0), (20.0, 22.0, 22.0, 24.0)) == pytest.approx(4.5455, abs=1e-4)
+
+
+def test_cv_constant_error_10_on_mean_50_is_exactly_20_percent(mv_present):
+    # Constant error 10 on mean 50: sqrt(4 x 100 / 4) = 10 -> 10 / 50 x 100 = 20.0 %, the SPEC §10 boundary.
+    assert cv_rmse_pct([48.0, 50.0, 50.0, 52.0], [38.0, 40.0, 40.0, 42.0]) == pytest.approx(20.0, abs=1e-9)
+    fit_days, held = held_const(10.0, 50.0)
+    fit = fit_baseline(*fit_days, held=held)
+    # the status at the exact boundary is not asserted: OLS float noise of 1e-13 could land either side of 20.0
+    assert num(field(fit, FIT, "cv")) == pytest.approx(20.0, abs=1e-6)
+
+
+def test_cv_just_inside_and_just_outside_the_limit_through_the_fit(mv_present):
+    # Constant error e on mean 50: CV = e / 50 x 100. e = 9.9 -> 19.8 % (ok); e = 10.1 -> 20.2 % (too_noisy).
+    fit_days, held = held_const(9.9, 50.0)
+    ok_fit = fit_baseline(*fit_days, held=held)
+    assert num(field(ok_fit, FIT, "cv")) == pytest.approx(19.8, abs=1e-6)
+    assert field(ok_fit, FIT, "status") == "ok"
+    fit_days, held = held_const(10.1, 50.0)
+    bad_fit = fit_baseline(*fit_days, held=held)
+    assert num(field(bad_fit, FIT, "cv")) == pytest.approx(20.2, abs=1e-6)
+    assert field(bad_fit, FIT, "status") == "too_noisy"
+
+
+def test_fit_cv_equals_the_bare_primitive_on_the_same_held_out_days(mv_present):
+    # The reviewer's mismatch trap: fit.cv_rmse_pct and cv_rmse_pct(actual, predicted) must be the same number.
+    # Case 1: two regressors kept (p = 3), errors +1,-1,+1,-1. Case 2: heat constant, so p = 2, uneven errors
+    # +1, -2, +0.5, -0.5 on fuel = 10 + 0.01 kg: sum(res^2) = 1+4+0.25+0.25 = 5.5 -> sqrt(5.5/4) = sqrt(1.375) = 1.17260;
+    # held metered = 21, 18, 22.5, 21.5 -> mean 83/4 = 20.75; CV = 1.17260 / 20.75 x 100 = 5.6511 %.
+    f1 = fit_baseline(*clean_days(16), held=held_out(1.0))
+    hk, hh, hf = held_out(1.0)
+    assert num(field(f1, FIT, "cv")) == pytest.approx(cv_rmse_pct(hf, predict(f1, hk, hh)), abs=1e-9)
+
+    kg = [(1000.0, 1100.0, 1200.0, 1300.0)[i % 4] for i in range(16)]
+    heat = [10.0] * 16
+    fuel = [10.0 + 0.01 * k for k in kg]
+    held_fuel = (10.0 + 10.0 + 1.0, 10.0 + 10.0 - 2.0, 10.0 + 12.0 + 0.5, 10.0 + 12.0 - 0.5)
+    f2 = fit_baseline(kg, heat, fuel, held=(HELD_KG, (10.0,) * 4, held_fuel))
+    assert tuple(field(f2, FIT, "regressors")) == ("kg_fabric",)
+    assert num(field(f2, FIT, "cv")) == pytest.approx(5.6511, abs=1e-3)
+    assert num(field(f2, FIT, "cv")) == pytest.approx(cv_rmse_pct(held_fuel, predict(f2, HELD_KG, (10.0,) * 4)), abs=1e-9)
+
+    # Case 3: three held-out days, noisy fit days (coefficients still exact), errors 2, -1, 1.5 against predictions 20, 22, 22:
+    # sum(res^2) = 4+1+2.25 = 7.25, sqrt(7.25/3) = 1.55456; metered = 22, 21, 23.5 -> mean 22.1667; CV = 7.0131 %.
+    f3 = fit_baseline(*noisy_days(0.1), held=(HELD_KG[:3], HELD_HEAT[:3], (22.0, 21.0, 23.5)))
+    assert num(field(f3, FIT, "cv")) == pytest.approx(7.0131, abs=1e-3)
+    assert num(field(f3, FIT, "cv")) == pytest.approx(
+        cv_rmse_pct((22.0, 21.0, 23.5), predict(f3, HELD_KG[:3], HELD_HEAT[:3])), abs=1e-9)
+
+
+def test_zero_held_out_days_is_refused_with_a_reason(mv_present):
+    # No held-out day -> no CV(RMSE) -> no claim. status "refused", the reason names the held-out days.
+    fit = fit_baseline(*clean_days(16), held=((), (), ()))
+    assert field(fit, FIT, "status") == "refused"
+    assert "held" in str(field(fit, FIT, "reason")).lower()
+
+
+def test_one_held_out_day_is_accepted_when_the_cv_is_finite(mv_present):
+    # One held-out day (no p + 1 rule): kg 1000, heat 10 -> predicted 20.0; metered 21.0; sqrt(1 / 1) = 1; CV = 1/21 x 100 = 4.7619 %.
+    fit = fit_baseline(*clean_days(16), held=((1000.0,), (10.0,), (21.0,)))
+    assert field(fit, FIT, "status") == "ok"
+    assert num(field(fit, FIT, "cv")) == pytest.approx(4.7619, abs=1e-4)
+    assert cv_rmse_pct([21.0], [20.0]) == pytest.approx(4.7619, abs=1e-4)
+
+
+# ---- pinned 90 % interval (assumption A4): one-regressor hand case --------------------------------------------------------
+# Fit days kg = x = 0, 1, 2, 3 (4 days, so the explicit limits lower the 14-day minimum to 4); heat constant 5.0 -> dropped as
+# "no variation", leaving p = 2 (intercept + kg). Truth a = 20, b = 0.5 plus fit errors delta x (+1, -1, -1, +1): that pattern
+# sums to 0 and is orthogonal to x ((1,-1,-1,1).(0,1,2,3) = 0-1-2+3 = 0), so OLS recovers (20, 0.5) EXACTLY and SSR_fit = 4.
+#   fit fuel = 21.0, 19.5, 20.0, 22.5
+# X'X = [[4, 6], [6, 14]], det = 56 - 36 = 20, (X'X)^-1 = [[14, -6], [-6, 4]] / 20 = [[0.70, -0.30], [-0.30, 0.20]].
+# Reporting days x = 1, 2 (N = 2): g = (N, sum x) = (2, 3):  g'(X'X)^-1 g = 0.70 x 4 + 2 x (-0.30) x 2 x 3 + 0.20 x 9
+#   = 2.8 - 3.6 + 1.8 = 1.0.   var = s^2 N + s^2 x 1.0 = 3 s^2.
+# Held-out days x = 0, 1, 2, 3 with errors +1, -1, +1, -1 (SSR_ho = 4, n_ho = 4):  dof = (n_fit - p) + n_ho = (4 - 2) + 4 = 6,
+#   s^2 = (4 + 4) / 6 = 4/3, var = 3 x 4/3 = 4, sqrt(var) = 2.  half-width = t(0.95, 6) x 2 = 1.9432 x 2 = 3.8864.
+# DERIVED FROM THE MODULE DOCSTRING (A4, not SPEC §10): the pooled s^2 over fit + held-out residuals, dof = (n_fit - p) + n_ho,
+# C = s^2 (X'X)^-1 with g = (N, sum kg, sum heat) (the heat row and column are zero here because heat is dropped).
+_PINNED_LIMITS = {"cv_rmse_max_pct": Valued(20.0, "%", "assumption"), "min_baseline_days": Valued(4, "days", "assumption")}
+_PINNED_FIT_KG = (0.0, 1.0, 2.0, 3.0)
+_PINNED_FIT_HEAT = (5.0,) * 4
+_PINNED_FIT_FUEL = (21.0, 19.5, 20.0, 22.5)
+_PINNED_HELD_4 = ((0.0, 1.0, 2.0, 3.0), (1.0, -1.0, 1.0, -1.0))          # (x, error): metered = 20 + 0.5 x + error
+_PINNED_REPORT_KG = (1.0, 2.0)
+_PINNED_HEAT_5 = (5.0, 5.0)
+_PINNED_METERED = (19.5, 20.0)        # baseline predicts 20.5, 21.0 -> savings 1.0, 1.0, sum 2.0
+
+
+def _pinned_fit(xs, errors):
+    held = (tuple(xs), (5.0,) * len(xs), tuple(20.0 + 0.5 * x + e for x, e in zip(xs, errors)))
+    return fit_baseline(_PINNED_FIT_KG, _PINNED_FIT_HEAT, _PINNED_FIT_FUEL, held=held, limits=_PINNED_LIMITS)
+
+
+def test_interval_pinned_premises_of_the_hand_case(mv_present):
+    # A failure here means the FIT side is wrong; a failure in the half-width test below with this one green is the INTERVAL side.
+    fit = _pinned_fit(*_PINNED_HELD_4)
+    assert field(fit, FIT, "status") == "ok"
+    assert tuple(field(fit, FIT, "regressors")) == ("kg_fabric",)
+    assert "no variation" in str(field(fit, FIT, "note")).lower()
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(20.0, **TOL)
+    assert num(field(fit, FIT, "kg_coef")) == pytest.approx(0.5, **TOL)
+    assert num(field(fit, FIT, "heat_coef")) == 0.0
+    assert field(fit, FIT, "n_days") == 4
+    assert field(fit, FIT, "n_heldout") == 4
+    assert field(fit, FIT, "dof") == 6                                              # (4 - 2) + 4
+    assert field(fit, FIT, "sd") == pytest.approx(math.sqrt(4.0 / 3.0), rel=1e-9)     # s^2 = 8 / 6
+    # C = s^2 [[0.70, -0.30], [-0.30, 0.20]] = [[0.93333, -0.4], [-0.4, 0.26667]] (intercept, kg); the heat row/column are zero.
+    expected = ((0.7 * 4.0 / 3.0, -0.3 * 4.0 / 3.0, 0.0), (-0.3 * 4.0 / 3.0, 0.2 * 4.0 / 3.0, 0.0), (0.0, 0.0, 0.0))
+    for row, expected_row in zip(field(fit, FIT, "cov"), expected):
+        assert row == pytest.approx(expected_row, abs=1e-9)
+
+
+def test_interval_pinned_case_cv_uses_the_held_out_divisor(mv_present):
+    # Same data. Held-out errors +1,-1,+1,-1 on metered 21, 19.5, 22, 20.5 (mean 83/4 = 20.75): sqrt(4/4) = 1 -> 1 / 20.75 x 100 = 4.8193 %.
+    # Kept apart from the premises test so a divisor failure does not mask the fit/covariance checks above.
+    assert num(field(_pinned_fit(*_PINNED_HELD_4), FIT, "cv")) == pytest.approx(4.8193, abs=1e-4)
+
+
+def test_interval_pinned_half_width_hand_computed(mv_present):
+    fit = _pinned_fit(*_PINNED_HELD_4)
+    report = verify(fit, _PINNED_REPORT_KG, _PINNED_HEAT_5, _PINNED_METERED)
+    assert field(report, REPORT, "status") == "ok"
+    assert list(field(report, REPORT, "per_day")) == pytest.approx([1.0, 1.0], **TOL)
+    assert num(field(report, REPORT, "total")) == pytest.approx(2.0, **TOL)
+    assert num(field(report, REPORT, "baseline_total")) == pytest.approx(41.5, **TOL)    # 20.5 + 21.0
+    half = 1.9432 * 2.0                                                                  # t(0.95, 6) x sqrt(var) = 3.8864
+    assert num(field(report, REPORT, "low")) == pytest.approx(2.0 - half, rel=1e-3)
+    assert num(field(report, REPORT, "high")) == pytest.approx(2.0 + half, rel=1e-3)
+    assert (num(field(report, REPORT, "high")) - num(field(report, REPORT, "low"))) / 2.0 == pytest.approx(half, rel=1e-3)
+
+
+@pytest.mark.parametrize("xs, errors, dof, var, t_95", [
+    # 4 held-out days: SSR_ho = 4, dof 6, s^2 = 8/6, var = 3 s^2 = 4.0, t(0.95, 6) = 1.9432
+    ((0.0, 1.0, 2.0, 3.0), (1.0, -1.0, 1.0, -1.0), 6, 4.0, 1.9432),
+    # 8 held-out days (x = 0..3 twice, errors alternate +1/-1): SSR_ho = 8, dof = 2 + 8 = 10, s^2 = 12/10 = 1.2, var = 3.6, t = 1.8125
+    ((0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0), (1.0, -1.0) * 4, 10, 3.6, 1.8125),
+    # 1 held-out day (x = 1, error +1): SSR_ho = 1, dof = 2 + 1 = 3, s^2 = 5/3, var = 5.0, t(0.95, 3) = 2.3534
+    ((1.0,), (1.0,), 3, 5.0, 2.3534),
+], ids=["dof6", "dof10", "dof3_one_heldout_day"])
+def test_interval_half_width_follows_the_pooled_dof_and_the_student_t(mv_present, xs, errors, dof, var, t_95):
+    # Same fit and reporting days; only the held-out days change, so the dof and pooled s^2 move and so must t.
+    fit = _pinned_fit(xs, errors)
+    assert field(fit, FIT, "dof") == dof
+    report = verify(fit, _PINNED_REPORT_KG, _PINNED_HEAT_5, _PINNED_METERED)
+    half = num(field(report, REPORT, "high")) - num(field(report, REPORT, "total"))
+    assert half == pytest.approx(t_95 * math.sqrt(var), rel=1e-3)
+    assert num(field(report, REPORT, "total")) - num(field(report, REPORT, "low")) == pytest.approx(half, rel=1e-9)
+
+
+def test_interval_level_and_quantile_are_pinned_not_just_structural(mv_present):
+    # Mutation guards on the pinned case (true half-width 3.8864, sqrt(var) = 2): each wrong choice below gives a different
+    # width by far more than the 1e-3 tolerance, so none of them can pass test_interval_pinned_half_width_hand_computed.
+    fit = _pinned_fit(*_PINNED_HELD_4)
+    report = verify(fit, _PINNED_REPORT_KG, _PINNED_HEAT_5, _PINNED_METERED)
+    half = num(field(report, REPORT, "high")) - num(field(report, REPORT, "total"))
+    wrong = {
+        "normal quantile 1.645": 1.645 * 2.0,                    # 3.2900
+        "80 % level, t(0.90, 6) = 1.4398": 1.4398 * 2.0,         # 2.8796
+        "95 % level, t(0.975, 6) = 2.4469": 2.4469 * 2.0,        # 4.8938
+        "fit-only dof 2, unpooled s^2 = 4/2 = 2": 2.9200 * math.sqrt(3 * 2.0),   # 7.1528
+        "no shared parameter-error term, var = s^2 N = 8/3": 1.9432 * math.sqrt(8.0 / 3.0),   # 3.1731
+        "parameter term only, var = s^2 x 1.0 = 4/3": 1.9432 * math.sqrt(4.0 / 3.0),          # 2.2437
+    }
+    for what, width in wrong.items():
+        assert abs(half - width) > 0.1, f"the interval width is indistinguishable from: {what}"
+
+
+# ---- Student-t quantiles ----------------------------------------------------------------------------------------------------
+def _t_two_sided_quantile():
+    f = getattr(_mv, "_t_two_sided_quantile", None) if _mv is not None else None
+    if f is None:
+        pytest.fail("missing: ushma.mv._t_two_sided_quantile (a PRIVATE name; if it was renamed update these two tests)")
+    return f
+
+
+@pytest.mark.parametrize("dof, t_95", [(1, 6.3138), (2, 2.9200), (3, 2.3534), (5, 2.0150), (6, 1.9432), (10, 1.8125), (30, 1.6973)])
+def test_student_t_quantile_table_values(mv_present, dof, t_95):
+    # NUMERICAL ORACLE through a PRIVATE name (the quantile function is not public): ushma.mv._t_two_sided_quantile(level, dof)
+    # returns t with P(|T| <= t) = level (its docstring), so the ONE-sided t(0.95, dof) of a standard table is level = 0.90.
+    # The same numbers are exercised through the public interval in test_interval_half_width_follows_the_pooled_dof_...
+    assert _t_two_sided_quantile()(0.90, dof) == pytest.approx(t_95, abs=5e-4)
+
+
+def test_student_t_quantile_is_two_sided_in_its_level(mv_present):
+    # Table: t(0.975, 10) = 2.2281 (two-sided 95 %), t(0.90, 10) = 1.3722 (two-sided 80 %). Private name, as above.
+    assert _t_two_sided_quantile()(0.95, 10) == pytest.approx(2.2281, abs=5e-4)
+    assert _t_two_sided_quantile()(0.80, 10) == pytest.approx(1.3722, abs=5e-4)
+
+
+# ---- exact status words and counts ------------------------------------------------------------------------------------------
+def test_thirteen_valid_fit_days_are_refused_and_the_reason_says_14_and_13(mv_present):
+    # PLAN 6f: < 14 baseline days -> refuses. 13 fit days: status "refused", reason names the minimum 14 and the count 13.
+    fit = fit_baseline(*clean_days(13))
+    assert field(fit, FIT, "status") == "refused"
+    reason = str(field(fit, FIT, "reason"))
+    assert "14" in reason and "13" in reason
+
+
+def test_fourteen_valid_days_among_fifteen_rows_are_accepted(mv_present):
+    # 15 rows with one NaN fuel = 14 valid days = the minimum (A2: NaN days are dropped and do not count): accepted, coefficients exact.
+    kg, heat, fuel = clean_days(15)
+    fuel[6] = math.nan
+    fit = fit_baseline(kg, heat, fuel)
+    assert field(fit, FIT, "status") == "ok"
+    assert field(fit, FIT, "n_days") == 14
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(5.0, **TOL)
+    assert num(field(fit, FIT, "kg_coef")) == pytest.approx(0.01, **TOL)
+    assert num(field(fit, FIT, "heat_coef")) == pytest.approx(0.5, **TOL)
+
+
+def test_fourteen_rows_with_one_nan_are_refused(mv_present):
+    # 14 rows, one NaN = 13 valid days: refused, reason names 14 and 13.
+    kg, heat, fuel = clean_days(14)
+    heat[2] = math.nan
+    fit = fit_baseline(kg, heat, fuel)
+    assert field(fit, FIT, "status") == "refused"
+    reason = str(field(fit, FIT, "reason"))
+    assert "14" in reason and "13" in reason
+
+
+def test_a_nan_in_any_one_of_the_three_series_drops_the_day(mv_present):
+    # A2: a day with NaN in kg, heat OR fuel is dropped. 16 rows with one NaN in each series on three different days = 13 valid.
+    kg, heat, fuel = clean_days(16)
+    kg[1], heat[5], fuel[9] = math.nan, math.nan, math.nan
+    fit = fit_baseline(kg, heat, fuel)
+    assert field(fit, FIT, "status") == "refused"
+    assert "13" in str(field(fit, FIT, "reason"))
+
+
+def test_ten_fit_days_plus_four_held_out_do_not_reach_the_minimum(mv_present):
+    # A2: the 14-day minimum counts FIT days only; held-out days are extra. 10 + 4 = 14 total -> refused.
+    fit = fit_baseline(*clean_days(10), held=held_out(0.0))
+    assert field(fit, FIT, "status") == "refused"
+    assert "14" in str(field(fit, FIT, "reason"))
+
+
+def test_too_noisy_status_word_is_exactly_too_noisy_with_coefficients_filled(mv_present):
+    # Held-out errors +/-10 on metered 30, 12, 32, 14 (mean 22): sqrt(400/4) = 10 -> CV = 10 / 22 x 100 = 45.4545 % > 20 %.
+    fit = fit_baseline(*clean_days(16), held=held_out(10.0))
+    assert field(fit, FIT, "status") == "too_noisy"
+    assert "too noisy" in str(field(fit, FIT, "reason")).lower()
+    assert num(field(fit, FIT, "cv")) == pytest.approx(100.0 * 10.0 / 22.0, abs=1e-4)
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(5.0, **TOL)
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0))
+    assert field(report, REPORT, "status") != STATUS_OK
+    assert field(report, REPORT, "total") is None
+    assert tuple(field(report, REPORT, "per_day")) == ()
+
+
+def test_a_refused_fit_gives_no_savings_figure_and_cannot_predict(mv_present):
+    fit = fit_baseline(*clean_days(13))
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0))
+    assert field(report, REPORT, "status") != STATUS_OK
+    assert field(report, REPORT, "total") is None
+    assert field(report, REPORT, "low") is None and field(report, REPORT, "high") is None
+    with pytest.raises(ValueError):
+        predict(fit, [1000.0], [10.0])
+
+
+def test_zero_mean_held_out_fuel_alone_is_refused(mv_present):
+    # CV divides by the mean held-out metered fuel. Fit days are fine; the held-out days burn 0.0 GJ -> no CV -> "refused".
+    fit = fit_baseline(*clean_days(16), held=(HELD_KG, HELD_HEAT, (0.0,) * 4))
+    assert field(fit, FIT, "status") == "refused"
+    assert str(field(fit, FIT, "reason")).strip()
+
+
+def test_one_constant_regressor_is_dropped_with_a_no_variation_note(mv_present):
+    # A3: heat identical on every fit day -> dropped; coefficient 0.0; kg kept. fuel = 5 + 0.01 kg + 0.5 x 10 = 10 + 0.01 kg.
+    kg = [(1000.0, 1100.0, 1200.0, 1300.0)[i % 4] for i in range(16)]
+    fit = fit_baseline(kg, [10.0] * 16, [10.0 + 0.01 * k for k in kg],
+                       held=(HELD_KG, (10.0,) * 4, tuple(10.0 + 0.01 * k for k in HELD_KG)))
+    assert field(fit, FIT, "status") == "ok"
+    assert tuple(field(fit, FIT, "regressors")) == ("kg_fabric",)
+    assert num(field(fit, FIT, "heat_coef")) == 0.0
+    assert "no variation" in str(field(fit, FIT, "note")).lower()
+    assert predict(fit, [1500.0], [10.0]) == pytest.approx((25.0,), **TOL)        # 10 + 0.01 x 1500
+
+
+def test_constant_kg_drops_kg_and_keeps_heat(mv_present):
+    # A3 (mirror): kg identical every day -> dropped; fuel = 5 + 0.01 x 1000 + 0.5 heat = 15 + 0.5 heat; heat 16 -> 23.0.
+    heat = [(10.0, 12.0, 14.0)[i % 3] for i in range(16)]
+    fit = fit_baseline([1000.0] * 16, heat, [15.0 + 0.5 * h for h in heat],
+                       held=((1000.0,) * 4, HELD_HEAT, tuple(15.0 + 0.5 * h for h in HELD_HEAT)))
+    assert field(fit, FIT, "status") == "ok"
+    assert tuple(field(fit, FIT, "regressors")) == ("compiled_heat_gj",)
+    assert num(field(fit, FIT, "kg_coef")) == 0.0
+    assert "no variation" in str(field(fit, FIT, "note")).lower()
+    assert predict(fit, [1000.0], [16.0]) == pytest.approx((23.0,), **TOL)
