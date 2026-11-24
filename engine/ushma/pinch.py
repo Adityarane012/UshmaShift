@@ -2,14 +2,16 @@
 
 Our own implementation — no pinch framework is imported (D15).
 REVIEW LINE BY LINE before the demo; the jury will ask about this file.
-Time-slice cascade and tank sizing are P1 and not here yet; composite curves are below.
+Composite curves, the time-slice cascade with required tank, and the heat-pump placement check are below.
 """
 from __future__ import annotations
 
 import math
 from typing import Sequence
 
-from ushma.types import PinchResult, Stream
+from ushma.types import HeatPumpPlacement, PinchResult, Stream, TimeSlicePinchResult
+
+_EPS = 1e-9   # numerical tolerance for float comparisons (GJ and °C), not a physical constant
 
 
 def _check_streams(hot: Sequence[Stream], cold: Sequence[Stream]) -> None:
@@ -114,3 +116,105 @@ def composite_curves(
     """
     _check_streams(hot, cold)
     return _composite(hot), _composite(cold)
+
+
+def time_slice_pinch(
+    slices: Sequence[tuple[Sequence[Stream], Sequence[Stream]]], dt_min_k: float
+) -> TimeSlicePinchResult:
+    """Time-slice pinch: heat recovered inside slices, and the tank needed to move heat across slices (SPEC §6, P1).
+
+    `slices` is a sequence of (hot_streams, cold_streams) pairs in time order; CP in MJ/K, results in GJ_th.
+
+        recovery_gj      = Σ_i max_recovery_i                      (problem table per slice, direct exchange only)
+        released_i       = Q_c,min,i   (hot heat left over in slice i, available to store)
+        needed_i         = Q_h,min,i   (cold demand left unmet in slice i)
+        cross_gj         = max_recovery(all streams as one slice) − recovery_gj      (upper bound on heat moved)
+        stored heat      = FIFO: slice j draws min(needed_j, stock from slices < j); draws are capped so that
+                           Σ draws ≤ cross_gj, trimming the latest slices first
+        required_tank_gj = max over slice boundaries b of the stored heat that is drawn later than b
+                           (peak cumulative stored heat, counting only heat that is used; heat never drawn is not stored)
+
+    No wrap-around: stored heat is only drawn by later slices. One slice holding everything gives 0.
+    A slice with no streams is an idle period (contributes 0); if every slice is idle the result is 0 and 0.
+    Raises ValueError for no slices, malformed streams or a bad dt_min_k.
+
+    ASSUMPTION (simplification): the temperature quality of stored heat is not checked; stored heat is treated as
+    usable by any later cold demand, bounded by the time-average recovery cap above. required_tank_gj is stored
+    heat in GJ_th (not m3).
+    """
+    if not slices:
+        raise ValueError("time_slice_pinch needs at least one slice")
+    if not math.isfinite(dt_min_k) or dt_min_k < 0:
+        raise ValueError(f"dt_min_k must be finite and ≥ 0, got {dt_min_k}")
+    all_hot: list[Stream] = []
+    all_cold: list[Stream] = []
+    released_gj: list[float] = []
+    needed_gj: list[float] = []
+    recovery_gj = 0.0
+    for pair in slices:
+        if len(pair) != 2:
+            raise ValueError("each slice must be a (hot_streams, cold_streams) pair")
+        hot, cold = pair
+        _check_streams(hot, cold)
+        all_hot.extend(hot)
+        all_cold.extend(cold)
+        if not hot and not cold:
+            released_gj.append(0.0)
+            needed_gj.append(0.0)
+            continue
+        r = problem_table(hot, cold, dt_min_k)
+        recovery_gj += r.max_recovery_gj
+        released_gj.append(max(0.0, r.q_cold_min_gj))
+        needed_gj.append(max(0.0, r.q_hot_min_gj))
+    if not all_hot and not all_cold:
+        return TimeSlicePinchResult(recovery_gj=0.0, required_tank_gj=0.0)    # every slice idle
+
+    cross_gj = max(0.0, problem_table(all_hot, all_cold, dt_min_k).max_recovery_gj - recovery_gj)
+
+    n = len(released_gj)
+    parcels: list[list[float]] = []          # [origin slice, remaining GJ], oldest first
+    boundary_gj = [0.0] * (n + 1)            # difference array of stored heat that is drawn later
+    budget_gj = cross_gj
+    for j in range(n):
+        want_gj = min(needed_gj[j], budget_gj)
+        for parcel in parcels:
+            if want_gj <= _EPS:
+                break
+            take_gj = min(parcel[1], want_gj)
+            parcel[1] -= take_gj
+            want_gj -= take_gj
+            budget_gj -= take_gj
+            origin = int(parcel[0])           # this heat sits in the tank over boundaries origin .. j-1
+            boundary_gj[origin] += take_gj
+            boundary_gj[j] -= take_gj
+        if released_gj[j] > 0.0:
+            parcels.append([float(j), released_gj[j]])
+
+    peak_gj = running_gj = 0.0
+    for delta in boundary_gj[:-1]:
+        running_gj += delta
+        peak_gj = max(peak_gj, running_gj)
+    return TimeSlicePinchResult(recovery_gj=recovery_gj, required_tank_gj=peak_gj if peak_gj > _EPS else 0.0)
+
+
+def heat_pump_placement(
+    result: PinchResult, *, source_inlet_c: float, sink_temp_c: float, effluent_target_c: float, dt_min_k: float
+) -> HeatPumpPlacement:
+    """Heat-pump placement check (SPEC §6, D24).
+
+        source_outside_pinch_streams = source_inlet_c ≤ effluent_target_c
+        sink_above_pinch             = sink_temp_c + dt_min_k / 2 ≥ pinch_shifted_top_c
+
+    The source is effluent cooled below its discharge target (outside the pinch streams); the sink is a cold
+    stream, so it is shifted by +dt_min_k/2 like every cold stream. Temperatures in °C, dt_min_k in K.
+    Equality passes on both tests. Raises ValueError for non-finite inputs or dt_min_k < 0.
+    """
+    if not all(math.isfinite(v) for v in (source_inlet_c, sink_temp_c, effluent_target_c, dt_min_k,
+                                          result.pinch_shifted_top_c)):
+        raise ValueError("heat_pump_placement inputs must be finite")
+    if dt_min_k < 0:
+        raise ValueError(f"dt_min_k must be ≥ 0, got {dt_min_k}")
+    return HeatPumpPlacement(
+        source_outside_pinch_streams=source_inlet_c <= effluent_target_c + _EPS,
+        sink_above_pinch=sink_temp_c + dt_min_k / 2 >= result.pinch_shifted_top_c - _EPS,
+    )
