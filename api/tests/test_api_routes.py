@@ -117,7 +117,10 @@ def test_infeasible_plan_is_200_with_the_reason(tiny_contract_client):
     assert d["plan"]["status"] == "infeasible" and "Contract demand" in d["plan"]["message"]
     assert d["plan"]["totals"] is None and d["plan"]["slots"] is None
     assert d["comparison"] == {"vs_no_heat_pump": None, "vs_run_on_demand": None}
-    assert d["baselines"]["no_heat_pump"]["status"] == "optimal"             # nothing to schedule, so it runs
+    for name in ("no_heat_pump", "run_on_demand"):                          # D44: a baseline over the contract is infeasible too
+        base = d["baselines"][name]
+        assert base["status"] == "infeasible" and "Contract demand" in base["message"]
+        assert base["totals"] is None and base["slots"] is None
 
 
 def test_infeasible_replan_is_200_too(tiny_contract_client):

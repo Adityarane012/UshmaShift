@@ -40,7 +40,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 45.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -53,7 +58,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 0.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -67,7 +77,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "scour",
      "ramp_clamped": true,
      "seq": 1,
@@ -86,7 +101,12 @@
       "unit": "kWh_th",
       "value": 234.735556
      },
-     "drain_min": 166.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 166.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -99,7 +119,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 66.6666667,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 66.6666667
+     },
      "heat_start_min": 55.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -113,7 +138,12 @@
       "unit": "kWh_th",
       "value": 7.5
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye_htht",
      "ramp_clamped": false,
      "seq": 2,
@@ -132,7 +162,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 221.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 221.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -145,7 +180,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 176.666667,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -159,7 +199,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "reduction_clear",
      "ramp_clamped": true,
      "seq": 3,
@@ -213,7 +258,12 @@
       "unit": "kWh_th",
       "value": 76.3893333
      },
-     "drain_min": 147.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 147.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -226,7 +276,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 75.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -240,7 +295,12 @@
       "unit": "kWh_th",
       "value": 5.2
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -259,7 +319,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 232.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 232.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -272,7 +337,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 157.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -286,7 +356,12 @@
       "unit": "kWh_th",
       "value": 2.7
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -305,7 +380,12 @@
       "unit": "kWh_th",
       "value": 48.6595556
      },
-     "drain_min": 282.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 282.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -318,7 +398,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 242.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -332,7 +417,12 @@
       "unit": "kWh_th",
       "value": 1.2
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
@@ -386,7 +476,12 @@
       "unit": "kWh_th",
       "value": 172.4566
      },
-     "drain_min": 304.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 304.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -399,7 +494,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 34.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 34.0
+     },
      "heat_start_min": 225.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -413,7 +513,12 @@
       "unit": "kWh_th",
       "value": 7.65
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -432,7 +537,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 340.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 340.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -445,7 +555,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 16.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 16.0
+     },
      "heat_start_min": 314.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -459,7 +574,12 @@
       "unit": "kWh_th",
       "value": 1.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "hot_rinse",
      "ramp_clamped": false,
      "seq": 2,
@@ -478,7 +598,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 440.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 440.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -491,7 +616,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 350.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -505,7 +635,12 @@
       "unit": "kWh_th",
       "value": 4.5
      },
-     "hold_min": 60.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 60.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 3,
@@ -524,7 +659,12 @@
       "unit": "kWh_th",
       "value": 139.776333
      },
-     "drain_min": 497.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 497.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -537,7 +677,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 450.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -551,7 +696,12 @@
       "unit": "kWh_th",
       "value": 2.4375
      },
-     "hold_min": 15.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 15.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 4,
@@ -570,7 +720,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 517.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 517.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -583,7 +738,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 0.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 0.0
+     },
      "heat_start_min": 507.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -597,7 +757,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "cold_rinse",
      "ramp_clamped": false,
      "seq": 5,
@@ -651,7 +816,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 285.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 285.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -664,7 +834,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 240.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -678,7 +853,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "scour",
      "ramp_clamped": true,
      "seq": 1,
@@ -697,7 +877,12 @@
       "unit": "kWh_th",
       "value": 234.735556
      },
-     "drain_min": 406.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 406.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -710,7 +895,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 66.6666667,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 66.6666667
+     },
      "heat_start_min": 295.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -724,7 +914,12 @@
       "unit": "kWh_th",
       "value": 7.5
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye_htht",
      "ramp_clamped": false,
      "seq": 2,
@@ -743,7 +938,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 461.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 461.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -756,7 +956,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 416.666667,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -770,7 +975,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "reduction_clear",
      "ramp_clamped": true,
      "seq": 3,
@@ -824,7 +1034,12 @@
       "unit": "kWh_th",
       "value": 93.4333333
      },
-     "drain_min": 353.333333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 353.333333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -837,7 +1052,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 43.3333333,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 43.3333333
+     },
      "heat_start_min": 270.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -851,7 +1071,12 @@
       "unit": "kWh_th",
       "value": 17.3333333
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": true,
      "seq": 1,
@@ -870,7 +1095,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 438.333333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 438.333333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -883,7 +1113,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 363.333333,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -897,7 +1132,12 @@
       "unit": "kWh_th",
       "value": 9.0
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -916,7 +1156,12 @@
       "unit": "kWh_th",
       "value": 54.7333333
      },
-     "drain_min": 498.333333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 498.333333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -929,7 +1174,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 40.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "heat_start_min": 448.333333,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -943,7 +1193,12 @@
       "unit": "kWh_th",
       "value": 4.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": true,
      "seq": 3,
@@ -997,7 +1252,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 510.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 510.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1010,7 +1270,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 465.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1024,7 +1289,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "scour",
      "ramp_clamped": true,
      "seq": 1,
@@ -1043,7 +1313,12 @@
       "unit": "kWh_th",
       "value": 254.062222
      },
-     "drain_min": 631.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 631.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1056,7 +1331,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 66.6666667,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 66.6666667
+     },
      "heat_start_min": 520.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1070,7 +1350,12 @@
       "unit": "kWh_th",
       "value": 7.5
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye_htht",
      "ramp_clamped": false,
      "seq": 2,
@@ -1089,7 +1374,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 686.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 686.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1102,7 +1392,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 641.666667,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1116,7 +1411,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "reduction_clear",
      "ramp_clamped": true,
      "seq": 3,
@@ -1170,7 +1470,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 705.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 705.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1183,7 +1488,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 660.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1197,7 +1507,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "scour",
      "ramp_clamped": true,
      "seq": 1,
@@ -1216,7 +1531,12 @@
       "unit": "kWh_th",
       "value": 176.755556
      },
-     "drain_min": 826.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 826.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1229,7 +1549,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 66.6666667,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 66.6666667
+     },
      "heat_start_min": 715.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1243,7 +1568,12 @@
       "unit": "kWh_th",
       "value": 7.5
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye_htht",
      "ramp_clamped": false,
      "seq": 2,
@@ -1262,7 +1592,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 881.666667,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 881.666667
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1275,7 +1610,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 25.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 25.0
+     },
      "heat_start_min": 836.666667,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1289,7 +1629,12 @@
       "unit": "kWh_th",
       "value": 1.66666667
      },
-     "hold_min": 20.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 20.0
+     },
      "name": "reduction_clear",
      "ramp_clamped": true,
      "seq": 3,
@@ -1343,7 +1688,12 @@
       "unit": "kWh_th",
       "value": 86.24
      },
-     "drain_min": 893.333333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 893.333333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1356,7 +1706,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 43.3333333,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 43.3333333
+     },
      "heat_start_min": 810.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1370,7 +1725,12 @@
       "unit": "kWh_th",
       "value": 17.3333333
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": true,
      "seq": 1,
@@ -1389,7 +1749,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 978.333333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 978.333333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1402,7 +1767,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 903.333333,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1416,7 +1786,12 @@
       "unit": "kWh_th",
       "value": 9.0
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -1435,7 +1810,12 @@
       "unit": "kWh_th",
       "value": 49.9377778
      },
-     "drain_min": 1038.33333,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1038.33333
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1448,7 +1828,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 40.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "heat_start_min": 988.333333,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1462,7 +1847,12 @@
       "unit": "kWh_th",
       "value": 4.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": true,
      "seq": 3,
@@ -1516,7 +1906,12 @@
       "unit": "kWh_th",
       "value": 104.62
      },
-     "drain_min": 904.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 904.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1529,7 +1924,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 34.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 34.0
+     },
      "heat_start_min": 825.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1543,7 +1943,12 @@
       "unit": "kWh_th",
       "value": 7.65
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -1562,7 +1967,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 940.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 940.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1575,7 +1985,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 16.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 16.0
+     },
      "heat_start_min": 914.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1589,7 +2004,12 @@
       "unit": "kWh_th",
       "value": 1.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "hot_rinse",
      "ramp_clamped": false,
      "seq": 2,
@@ -1608,7 +2028,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1040.0,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1040.0
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1621,7 +2046,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 950.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1635,7 +2065,12 @@
       "unit": "kWh_th",
       "value": 4.5
      },
-     "hold_min": 60.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 60.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 3,
@@ -1654,7 +2089,12 @@
       "unit": "kWh_th",
       "value": 83.2458333
      },
-     "drain_min": 1097.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1097.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1667,7 +2107,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 1050.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1681,7 +2126,12 @@
       "unit": "kWh_th",
       "value": 2.4375
      },
-     "hold_min": 15.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 15.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 4,
@@ -1700,7 +2150,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1117.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1117.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1713,7 +2168,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 0.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 0.0
+     },
      "heat_start_min": 1107.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1727,7 +2187,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "cold_rinse",
      "ramp_clamped": false,
      "seq": 5,
@@ -1781,7 +2246,12 @@
       "unit": "kWh_th",
       "value": 122.504167
      },
-     "drain_min": 942.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 942.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1794,7 +2264,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 870.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1808,7 +2283,12 @@
       "unit": "kWh_th",
       "value": 6.5
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -1827,7 +2307,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1027.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1027.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1840,7 +2325,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 952.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1854,7 +2344,12 @@
       "unit": "kWh_th",
       "value": 3.375
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -1873,7 +2368,12 @@
       "unit": "kWh_th",
       "value": 78.8361111
      },
-     "drain_min": 1077.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1077.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1886,7 +2386,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1037.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1900,7 +2405,12 @@
       "unit": "kWh_th",
       "value": 1.5
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
@@ -1954,7 +2464,12 @@
       "unit": "kWh_th",
       "value": 70.886
      },
-     "drain_min": 972.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 972.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -1967,7 +2482,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 900.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -1981,7 +2501,12 @@
       "unit": "kWh_th",
       "value": 5.2
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -2000,7 +2525,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1057.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1057.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2013,7 +2543,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 982.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2027,7 +2562,12 @@
       "unit": "kWh_th",
       "value": 2.7
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -2046,7 +2586,12 @@
       "unit": "kWh_th",
       "value": 44.9906667
      },
-     "drain_min": 1107.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1107.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2059,7 +2604,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1067.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2073,7 +2623,12 @@
       "unit": "kWh_th",
       "value": 1.2
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
@@ -2127,7 +2682,12 @@
       "unit": "kWh_th",
       "value": 143.838833
      },
-     "drain_min": 1137.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1137.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2140,7 +2700,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 1065.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2154,7 +2719,12 @@
       "unit": "kWh_th",
       "value": 6.5
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -2173,7 +2743,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1222.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1222.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2186,7 +2761,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1147.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2200,7 +2780,12 @@
       "unit": "kWh_th",
       "value": 3.375
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -2219,7 +2804,12 @@
       "unit": "kWh_th",
       "value": 93.0592222
      },
-     "drain_min": 1272.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1272.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2232,7 +2822,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1232.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2246,7 +2841,12 @@
       "unit": "kWh_th",
       "value": 1.5
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
@@ -2300,7 +2900,12 @@
       "unit": "kWh_th",
       "value": 116.706167
      },
-     "drain_min": 1197.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1197.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2313,7 +2918,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 1125.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2327,7 +2937,12 @@
       "unit": "kWh_th",
       "value": 6.5
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -2346,7 +2961,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1282.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1282.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2359,7 +2979,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1207.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2373,7 +2998,12 @@
       "unit": "kWh_th",
       "value": 3.375
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -2392,7 +3022,12 @@
       "unit": "kWh_th",
       "value": 74.9707778
      },
-     "drain_min": 1332.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1332.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2405,7 +3040,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1292.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2419,7 +3059,12 @@
       "unit": "kWh_th",
       "value": 1.5
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
@@ -2473,7 +3118,12 @@
       "unit": "kWh_th",
       "value": 125.403167
      },
-     "drain_min": 1227.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1227.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2486,7 +3136,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 32.5,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 32.5
+     },
      "heat_start_min": 1155.0,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2500,7 +3155,12 @@
       "unit": "kWh_th",
       "value": 6.5
      },
-     "hold_min": 40.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 40.0
+     },
      "name": "scour_bleach",
      "ramp_clamped": false,
      "seq": 1,
@@ -2519,7 +3179,12 @@
       "unit": "kWh_th",
       "value": 0.0
      },
-     "drain_min": 1312.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1312.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2532,7 +3197,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1237.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2546,7 +3216,12 @@
       "unit": "kWh_th",
       "value": 3.375
      },
-     "hold_min": 45.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 45.0
+     },
      "name": "dye",
      "ramp_clamped": false,
      "seq": 2,
@@ -2565,7 +3240,12 @@
       "unit": "kWh_th",
       "value": 80.7687778
      },
-     "drain_min": 1362.5,
+     "drain_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 1362.5
+     },
      "eligible_kwh_th": {
       "provenance": "simulated",
       "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
@@ -2578,7 +3258,12 @@
       "unit": "°C",
       "value": 30.0
      },
-     "heat_min": 30.0,
+     "heat_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 30.0
+     },
      "heat_start_min": 1322.5,
      "heating_kwh_th": {
       "provenance": "simulated",
@@ -2592,7 +3277,12 @@
       "unit": "kWh_th",
       "value": 1.5
      },
-     "hold_min": 10.0,
+     "hold_min": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference, plant.machine_types.htht.ua_kw_per_k, plant.machine_types.jet.ua_kw_per_k, plant.machine_types.soft_flow.ua_kw_per_k, plant.machine_types.winch.ua_kw_per_k, plant.machines, plant.production.step_changeover_min, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.max_preheat_temp_c, plant.thermal.ambient_temp_c, plant.thermal.cp_fabric_kj_per_kg_k, plant.thermal.cp_steel_kj_per_kg_k, recipes",
+      "unit": "min",
+      "value": 10.0
+     },
      "name": "soap",
      "ramp_clamped": false,
      "seq": 3,
