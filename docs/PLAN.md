@@ -208,10 +208,10 @@ prints the comparison. Open: Q13 (heat outside the recipes).
 | Coal at ₹5/kg | heat pump never runs; status says so ("not yet" at dispatch level) |
 | Coal at ₹12/kg | heat pump at capacity whenever eligible demand or tank room exists |
 | Coal at the flip price (≈ ₹8.6) | deterministic output on repeated runs |
-| Contract kVA below base load | infeasible → "contract demand", slots listed |
+| Contract kVA below base load | infeasible → "contract demand", slots listed; the plan and both baselines (D44) |
 | Contract kVA just above base load | heat pump throttled in those slots; `binding` lists the kVA cap |
-| Boiler-only demand above boiler rating in a slot | infeasible → "boiler capacity" |
-| Eligible demand spike above heat pump + tank + boiler | infeasible → "heat supply" |
+| Boiler-only demand above boiler rating in a slot | warning "Demand above boiler rating in N slots"; never infeasible (D28) |
+| Eligible demand spike above heat pump + tank | the boiler serves the rest; no "heat supply" infeasibility exists in P0 (D29) |
 | Tank loss 0 and loss 3%/day | cyclic SoC closes; no simultaneous charge and discharge above 1e-6 |
 | Zero-demand day | all-zero plan, cost 0 |
 | Batch wrapped past midnight | solved as part of the cyclic day |

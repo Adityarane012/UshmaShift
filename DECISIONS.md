@@ -237,8 +237,8 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 - **Formulation:** SPEC §8 P0. Every slot's eligible heat balance is an equality; boiler-only heat is a constant the
   boiler always serves. Recipes, batch times and kg are inputs only (invariant 3).
 - **Contract demand** bounds heat-pump heat per slot: `q ≤ (contract − base) × pf × COP × Δt`. If the plant's own load
-  exceeds the contract in any slot, the plan is `infeasible` with the hours named; the no-heat-pump baseline runs and
-  warns instead. On the reference plant the cap never binds (peak 247 of 600 kVA).
+  exceeds the contract in any slot, the plan is `infeasible` with the hours named. ~~The no-heat-pump baseline runs and
+  warns instead~~ (superseded by D44: all three strategies report `infeasible`). On the reference plant the cap never binds (peak 247 of 600 kVA).
 - **Boiler price:** coal at the after-fixes efficiency (₹737/GJ useful), as the planner prices Stage 3.
 - **Tie-breakers** of 1e-5 ₹/kWh_th prefer direct supply over the tank and a steady heat pump. A test shows they
   move cost by < 0.01%. Repeated solves give identical plans.
@@ -542,6 +542,27 @@ convention in its docstring as an assumption; the main session proposes them her
 - **Open for the user:** the near-collinearity rule (today only an exact duplicate is dropped; compiled heat and kg will usually be
   correlated at ~0.99, not 1), a minimum number of valid reporting days, and whether an all-measured input set may tag a regression
   counterfactual `measured`.
+
+## D44. Decisions taken on the testing-session findings — Accepted (24 Nov)
+Made by the user after the role-separated testing session. Each item answers one finding.
+- **Pinch types.** Two additive frozen dataclasses in `types.py`: `TimeSlicePinchResult(recovery_gj, required_tank_gj)` and
+  `HeatPumpPlacement(source_outside_pinch_streams, sink_above_pinch)`. No existing field changes meaning.
+- **`required_tank_gj` is the peak cumulative stored heat**: the largest running surplus of heat released over heat used, counting only
+  heat that a later slice draws (no wrap-around). It is stored heat in GJ_th. Known simplification: the temperature quality of stored
+  heat is not checked.
+- **pandas is not added.** Telemetry stays a mapping of column name to tuple, the format the frozen detectors read.
+- **A baseline that breaks the contract reports `infeasible`, not `optimal`.** This was a bug: in `contract_too_small` baseline (a)
+  was `optimal` at about 52.6 kVA against a 10 kVA contract. Supersedes the D29 sentence that (a) "runs and warns". The plan, (a)
+  and (b) now share one rule (SPEC 8).
+- **UI numbers.** Tariff ribbon prices are `benchmark` (from config) and are rendered through `Valued`. Numbers inside constraint
+  and infeasible-day sentences render through `Valued`. The only exemption is the diff-strip slot tally, by name, in an
+  allow-list in the test.
+- **Replan replaces.** `/dispatch/replan` replaces the scenario's own delay instead of adding to it (a replan on `delay_3h` returned
+  422 because the two stacked).
+- **Duration fields.** `heat_min`, `hold_min`, `drain_min`, `delay_min` are `Valued` with provenance `simulated`.
+- **Stale docs fixed.** SPEC 5 uses the 80 C credit cap (D26); PLAN no longer lists boiler capacity or "heat supply" as infeasible
+  cases (D28, D29); SPEC 7a no longer lets detectors use the `Fault` classes (D40).
+- **Still open:** D42 and D43 stay Proposed until the user confirms them.
 
 ---
 

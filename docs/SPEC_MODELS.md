@@ -61,10 +61,13 @@ drain events → EffluentSlot(slot, temp_c = drain_temp_c, volume_m3 = m_liquor_
 ```
 - **Output to the dispatcher (D17):** two numbers per slot, `eligible_kwh_th` and `boiler_only_kwh_th`.
   ```
-  eligible share of a step's heating = (min(T_target, 90) − T_fill) / (T_target − T_fill)   (liquor, machine, fabric alike)
-  hold losses: eligible if T_target ≤ 90 °C, else boiler-only
+  eligible share of a step's heating = (min(T_target, T_cap) − T_fill) / (T_target − T_fill)   (liquor, machine, fabric alike)
+  hold losses: eligible if T_target ≤ T_cap, else boiler-only
+  T_cap = `stage3_heat_pump.max_preheat_temp_c` = 80 °C (D26): a 90 °C tank cannot deliver 90 °C into a bath through a heat
+  exchanger, so heat-pump heat is credited only up to 80 °C. The heat pump's own limit stays 90 °C (invariant 4).
   ```
-  The three bands above are for charts only. P0 ignores the heat-exchanger approach temperature at 90 °C.
+  The three bands above are for charts only and still split at 60 and 90 °C (D26). The heat-exchanger approach temperature is
+  covered by crediting the heat pump only up to T_cap, not 90 °C.
 - c_p steel 0.50 kJ/(kg·K), cotton ~1.30 kJ/(kg·K) — assumptions, config.
 - Golden sanity case uses **water only** (no machine mass, no losses) — see §9.
 
@@ -73,8 +76,8 @@ drain events → EffluentSlot(slot, temp_c = drain_temp_c, volume_m3 = m_liquor_
 timeline of one bath:  fill (instant) → ramp → hold → drain → changeover (step_changeover_min)
 ramp used  = min(recipe ramp, machine max_ramp_c_per_min)        same energy, longer time, warning recorded
 Q_loss     = UA_machine × max(T_target − T_ambient, 0) × hold_min / 60        kWh_th, hold only
-placement  : constant power. Within a ramp the eligible heat comes first (bath below 90 °C),
-             the boiler-only heat after the bath crosses 90 °C. Hold loss is spread over the hold.
+placement  : constant power. Within a ramp the eligible heat comes first (bath below T_cap = 80 °C, D26),
+             the boiler-only heat after the bath crosses T_cap. Hold loss is spread over the hold.
 past 24:00 : heat wraps to the start of the same cyclic day (matches soc_0 = soc_96 in §8)
 effluent   : one EffluentSlot per bath at the end of its hold, volume = liquor, including cold drains
 ```
@@ -131,8 +134,8 @@ cleaning pays when cumulative extra_coal_rs ≥ cleaning_cost_rs → predicted d
 ## 7a. Detector contract: simulated boiler-house telemetry (SIM → E2, E6)
 What a detector may rely on when it reads simulator output (D23, D40). It holds **no injection times, magnitudes or
 seeds**; those live only in the simulator's config and in the ground-truth log, which a detector never receives.
-Code reading this section needs `types.py` only: `TELEMETRY_COLUMNS`, `SAMPLE_INTERVAL_MIN`, `SimulationRun`, the `Fault`
-classes. It must not import `simulate.py`. Telemetry is `simulated` provenance.
+Code reading this section needs `types.py` only: `TELEMETRY_COLUMNS`, `SAMPLE_INTERVAL_MIN`, `SimulationRun`. Detector code
+must **not** use the `Fault` classes (they describe what was injected; D40) and must not import `simulate.py`. Telemetry is `simulated` provenance.
 
 **Shape.** `simulate(plant, batch_plan, faults, seed, …)` → `SimulationRun(telemetry, truth, seed, n_days)`. `telemetry` maps
 each column name to a tuple of samples, `n_days × 1440` long; sample `m` is the state averaged over minute `[m, m+1)` and
@@ -189,6 +192,8 @@ warnings, not constraints (D28): boiler output = useful ÷ η_distribution, 15-m
    0 < … < min_turndown_frac × rated → "Boiler below 30% load in N slots"
 ```
 Baselines: (a) boiler only; (b) `q_t = min(eligible_t − recovered_t, limit_t)`, no tank.
+If the plant's own `base_kva_t` exceeds `contract_kva` in any slot, **all three strategies** (plan, (a), (b)) return status
+`infeasible` with the hours named (D44). A baseline that breaks the contract is never reported `optimal`.
 Heat outside the recipes (D30): `non_recipe_kwh_th = non_recipe_heat_gj_per_day × 277.78 / 96` per slot, served
 by the boiler in every strategy; it adds equal rupees to all three and changes no decision.
 Outputs are published through `ushma/payloads.py` with provenance from `types.derive_provenance` (D31, D32).
