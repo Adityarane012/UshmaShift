@@ -515,7 +515,7 @@ def mv_metrics(ctx: Context, ok_days: list[dict], streams: dict, metrics: dict, 
     n_rep = len(ok_days) - n_fit - n_held
     names = ["n_fit_days", "n_heldout_days", "n_reporting_days", "cv_rmse_pct", "fit_accepted", "estimated_fuel_saved_gj",
              "interval_low_gj", "interval_high_gj", "interval_width_gj", "true_fuel_saved_gj", "error_gj", "error_pct_of_true", "true_inside_interval",
-             "residual_autocorr_lag1", "interval_may_be_narrow", "fit_insufficient_data", "savings_insufficient_data"]
+             "residual_autocorr_lag1", "interval_may_be_narrow", "fit_refused", "savings_insufficient_data"]
     units = ["days", "days", "days", "%", "0/1", "gj", "gj", "gj", "gj", "gj", "gj", "%", "0/1", "-", "0/1", "0/1", "0/1"]
     for n, u in zip(names, units):
         put(metrics, f"mv.{n}", None, u)
@@ -541,7 +541,7 @@ def mv_metrics(ctx: Context, ok_days: list[dict], streams: dict, metrics: dict, 
                    "autocorr_fields_present": hasattr(report, "residual_autocorr_lag1") and hasattr(report, "interval_may_be_narrow")}
     metrics.update({"mv.residual_autocorr_lag1": autocorr,
                     "mv.interval_may_be_narrow": None if narrow is None else (1.0 if narrow else 0.0),
-                    "mv.fit_insufficient_data": 1.0 if fit.status == "insufficient_data" else 0.0,
+                    "mv.fit_refused": 1.0 if fit.status == "refused" else 0.0,
                     "mv.savings_insufficient_data": 1.0 if report.status == "insufficient_data" else 0.0})
     metrics.update({"mv.n_fit_days": fit.n_baseline_days, "mv.n_heldout_days": fit.n_heldout_days,
                     "mv.n_reporting_days": report.n_reporting_days, "mv.cv_rmse_pct": fit.cv_rmse_pct,
@@ -598,11 +598,11 @@ def aggregate(results: list[dict]) -> dict:
     pooled["boiler_fouling"] = {"faults_in_log": fz, "flagged_before_cleaning": fl, "recall": fl / fz if fz else None}
     cov = [r["metrics"]["mv.true_inside_interval"] for r in results if r["metrics"]["mv.true_inside_interval"] is not None]
     flag = lambda name: [r["metrics"][name] for r in results if r["metrics"][name] is not None]      # noqa: E731
-    narrow, ins_fit, ins_sav, ac = (flag("mv.interval_may_be_narrow"), flag("mv.fit_insufficient_data"),
+    narrow, ins_fit, ins_sav, ac = (flag("mv.interval_may_be_narrow"), flag("mv.fit_refused"),
                                     flag("mv.savings_insufficient_data"), flag("mv.residual_autocorr_lag1"))
     pooled["mv"] = {"runs_with_interval": len(cov), "interval_coverage": sum(cov) / len(cov) if cov else None,
                     "nominal_level": 0.9, "runs_interval_may_be_narrow_warning": int(sum(narrow)),
-                    "runs_with_autocorr_value": len(ac), "runs_fit_insufficient_data": int(sum(ins_fit)),
+                    "runs_with_autocorr_value": len(ac), "runs_fit_refused": int(sum(ins_fit)),
                     "runs_savings_insufficient_data": int(sum(ins_sav))}
     return {"metrics": metrics, "pooled_daily": pooled_daily, "pooled_over_runs": pooled}
 
@@ -704,7 +704,7 @@ def print_summary(report: dict) -> None:
     emit(f"residual lag-1 autocorrelation        {band(m['mv.residual_autocorr_lag1'], 2)}")
     emit(f"runs warned 'interval may be narrow' (autocorr above the config limit): {p['mv']['runs_interval_may_be_narrow_warning']}"
          f"/{meta['runs']}; runs with an autocorrelation value: {p['mv']['runs_with_autocorr_value']}/{meta['runs']}")
-    emit(f"runs ended insufficient_data: fit {p['mv']['runs_fit_insufficient_data']}, savings {p['mv']['runs_savings_insufficient_data']}"
+    emit(f"runs ended with the baseline refused: {p['mv']['runs_fit_refused']}; savings insufficient_data {p['mv']['runs_savings_insufficient_data']}"
          f" of {meta['runs']}")
     emit("--- limits: see the limitations list in the JSON and the module docstring of eval/run.py")
 
