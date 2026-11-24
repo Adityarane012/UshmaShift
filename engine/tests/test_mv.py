@@ -13,11 +13,14 @@ import math
 import random
 from dataclasses import fields as dc_fields, is_dataclass
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
+import yaml
 from hypothesis import HealthCheck, assume, given, settings, strategies as st
 
+from ushma import config
 from ushma.types import PROVENANCES, Valued
 
 # =====================================================================================================================
@@ -59,9 +62,11 @@ STATUS_OK = "ok"
 FIT = dict(status="status", reason="reason", n_days="n_baseline_days", intercept="intercept_gj_per_day",
            kg_coef="kg_coef_gj_per_kg", heat_coef="heat_coef_gj_per_gj", regressors="regressors", cv="cv_rmse_pct",
            note="note", provenance="provenance", n_heldout="n_heldout_days", dof="residual_dof",
-           sd="residual_sd_gj_per_day", cov="coef_cov_gj2")
+           sd="residual_sd_gj_per_day", cov="coef_cov_gj2", corr="kg_heat_correlation", fallback="collinear_fallback")
 REPORT = dict(status="status", reason="reason", total="fuel_saved_gj", per_day="fuel_saved_gj_per_day",
-              low="fuel_saved_low_gj", high="fuel_saved_high_gj", baseline_total="baseline_gj", provenance="provenance")
+              low="fuel_saved_low_gj", high="fuel_saved_high_gj", baseline_total="baseline_gj", provenance="provenance",
+              n_reporting="n_reporting_days", n_dropped="n_days_dropped", note="note",
+              lag1="residual_autocorr_lag1", narrow="interval_may_be_narrow")     # last five: D43 (24 Nov)
 SIM = ("simulated",)
 
 
@@ -142,10 +147,39 @@ def attempt_fit(*args, **kw):
 def mv_present():
     """Fails once, before hypothesis starts shrinking, when the module or a function is missing."""
     f = fit_baseline(*clean_days(16))
-    verify(f, [1000.0], [10.0], [20.0])
+    verify(f, [1000.0] * 7, [10.0] * 7, [20.0] * 7)      # 7 days: D43 minimum, so this is a presence check only
     cv_rmse_pct([1.0], [1.0])
     quality_ok(0.0)
     predict(f, [1000.0], [10.0])
+
+
+MV_YAML = Path(__file__).resolve().parents[2] / "config" / "mv.yaml"
+MIN_REPORTING_DAYS = 7           # D43 (user, 24 Nov): fewer valid reporting days -> "insufficient_data"
+COLLINEARITY_LIMIT = 0.98        # D43: |r(kg, compiled heat)| strictly above this -> compiled heat only
+AUTOCORR_WARN_LAG1 = 0.3         # D43: lag-1 residual autocorrelation strictly above this -> warn
+
+
+def use_config_copy(tmp_path, monkeypatch, overrides):
+    """Point $USHMA_CONFIG_DIR at a copy of config/mv.yaml with some values changed.
+    overrides: {"reporting.min_days": 3, ...} (yaml section.key -> new value). verify_savings has no `limits=` argument, so the
+    reporting minimum and the autocorrelation level can only be changed through the config directory."""
+    data = yaml.safe_load(MV_YAML.read_text(encoding="utf-8"))
+    for dotted, value in overrides.items():
+        section, key = dotted.split(".")
+        data[section][key]["value"] = value
+    (tmp_path / "mv.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+
+
+@pytest.fixture
+def one_day_reporting_minimum(tmp_path, monkeypatch):
+    use_config_copy(tmp_path, monkeypatch, {"reporting.min_days": 1})
+
+
+def limits_with(**changes):
+    """The shipped five limits with some replaced by name, e.g. limits_with(max_abs_kg_heat_correlation=0.6)."""
+    base = config.load_mv_limits()
+    return dict(base, **{k: Valued(v, base[k].unit, "assumption") for k, v in changes.items()})
 
 
 # ---------------------------------------------------------------------------------------------------- test data
@@ -314,8 +348,10 @@ def test_zero_savings_when_metered_equals_baseline(mv_present):
     assert num(field(report, REPORT, "total")) == pytest.approx(0.0, **TOL)
 
 
-def test_idle_day_zero_production_uses_the_intercept(mv_present):
+def test_idle_day_zero_production_uses_the_intercept(mv_present, one_day_reporting_minimum):
     # SPEC §10 baseline line: a day with kg=0, heat=0 has baseline = a = 5.0, so metered 5.0 saves 0 and metered 4.0 saves 1.0.
+    # UPDATED (D43): two reporting days are now "insufficient_data" under the shipped 7-day minimum, so this test lowers the
+    # minimum to 1 through a config copy (fixture one_day_reporting_minimum); the SPEC §10 arithmetic is unchanged.
     report = verify(clean_fit_cached(), [0.0, 0.0], [0.0, 0.0], [5.0, 4.0])
     assert list(field(report, REPORT, "per_day")) == pytest.approx([0.0, 1.0], **TOL)
     assert num(field(report, REPORT, "total")) == pytest.approx(1.0, **TOL)
@@ -690,11 +726,14 @@ def test_report_has_fuel_gj_and_no_netted_energy_field(mv_present):
 def test_numeric_field_names_carry_units(mv_present):
     # CLAUDE.md invariant 6: units live in names. Every plain-float field of the fit and the report ends in a unit suffix.
     suffixes = ("_gj", "_per_day", "_per_kg", "_per_gj", "_pct", "_rs", "_kwh", "_frac")
+    # UPDATED (D43): two new plain-float fields are dimensionless statistics (a Pearson r and a lag-1 autocorrelation), so the
+    # unit-suffix rule cannot apply to them. They are named exactly; any other new bare number still fails.
+    dimensionless = {"kg_heat_correlation", "residual_autocorr_lag1"}
     fit, report = _typical_report_and_fit()
     for obj in (fit, report):
         for name in _public_names(obj):
             value = getattr(obj, name)
-            if isinstance(value, float) and not isinstance(value, bool):
+            if isinstance(value, float) and not isinstance(value, bool) and name not in dimensionless:
                 assert name.endswith(suffixes), f"{type(obj).__name__}.{name} is a bare number without a unit suffix"
 
 
@@ -728,12 +767,17 @@ def test_output_provenance_is_derive_provenance_of_the_input_tags(mv_present):
     # CLAUDE.md invariant 5, assumption A5. REPLACES the old "every Valued carries the output tag" test, which passed vacuously
     # (ushma.mv returns plain floats, so no field is ever a Valued). The tag is a known tag and is what derive_provenance gives.
     # Expected values typed from types.derive_provenance's rules (measured only if ALL measured; simulated beats estimated):
-    table = [(("measured", "measured"), "measured"), (("measured", "simulated"), "simulated"),
-             (("estimated", "measured"), "estimated"), (("benchmark", "benchmark"), "benchmark"),
+    # UPDATED (D43): the counterfactual is `estimated` even when every input is measured, so the all-measured row changes from
+    # "measured" to "estimated". The all-benchmark row is removed: D43 does not say whether a benchmark-only counterfactual
+    # stays `benchmark` (reported as a gap). The oracle line below therefore compares to derive_provenance only where D43 says so.
+    table = [(("measured", "measured"), "estimated"), (("measured", "simulated"), "simulated"),
+             (("estimated", "measured"), "estimated"), (("measured", "assumption"), "estimated"),
+             (("benchmark", "assumption"), "estimated"),
              (("simulated", "estimated"), "simulated"), (("assumption",), "estimated")]
     from ushma.types import derive_provenance
     for tags, expected in table:
-        assert derive_provenance(tags) == expected        # the oracle itself, so a changed rule is noticed here
+        if "simulated" in tags or "estimated" in tags or "assumption" in tags:
+            assert derive_provenance(tags) == expected    # the oracle itself, so a changed rule is noticed here
         fit = fit_baseline(*clean_days(16), prov=tags)
         assert field(fit, FIT, "provenance") in PROVENANCES
         assert field(fit, FIT, "provenance") == expected
@@ -758,16 +802,15 @@ def test_report_tag_is_never_upgraded_above_the_fit_tag(mv_present):
     assert field(report, REPORT, "provenance") == "simulated"
 
 
-def test_known_limitation_all_measured_inputs_tag_the_counterfactual_measured(mv_present):
-    # KNOWN LIMITATION, documents CURRENT behaviour and is NOT the desired behaviour. The baseline prediction and the savings
-    # are a regression counterfactual (what the plant WOULD have burnt), not a measurement; the reviewer's concern is that
-    # derive_provenance(all measured) -> "measured" labels it as one. Nobody has decided what the tag should be (SPEC gap).
-    # If this test starts failing because the tag changed to `estimated`, that is the fix landing: update the test.
+def test_all_measured_inputs_tag_the_counterfactual_estimated(mv_present):
+    # D43 (user, 24 Nov), REPLACES test_known_limitation_all_measured_inputs_tag_the_counterfactual_measured: the baseline and the
+    # savings are a regression counterfactual (what the plant WOULD have burnt), so they are `estimated` even when every input
+    # series is `measured`. The old test pinned the superseded behaviour ("measured") and is obsolete, not a bug.
     fit = fit_baseline(*clean_days(16), prov=("measured", "measured", "measured"))
     kg, heat = reporting_days(30)
     report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0), prov=("measured", "measured"))
-    assert field(fit, FIT, "provenance") == "measured"
-    assert field(report, REPORT, "provenance") == "measured"
+    assert field(fit, FIT, "provenance") == "estimated"
+    assert field(report, REPORT, "provenance") == "estimated"
 
 
 def test_provenance_tag_is_a_known_tag(mv_present):
@@ -850,9 +893,10 @@ def test_property_cv_rmse_is_unit_free(mv_present, data, lam):
 
 
 @_FAST
-@given(st.lists(st.tuples(st.floats(500.0, 2_000.0), st.floats(5.0, 30.0), st.floats(0.0, 100.0)), min_size=1, max_size=40))
+@given(st.lists(st.tuples(st.floats(500.0, 2_000.0), st.floats(5.0, 30.0), st.floats(0.0, 100.0)), min_size=7, max_size=40))
 def test_property_savings_sign_follows_baseline_minus_metered(mv_present, days):
     # SPEC §10 savings line: sign(sum saving) = sign(sum of (5 + 0.01 kg + 0.5 heat) - metered), computed here from the formula.
+    # UPDATED (D43): min_size 1 -> 7, because a reporting window under 7 valid days is "insufficient_data" with no figure.
     kg, heat, metered = [d[0] for d in days], [d[1] for d in days], [d[2] for d in days]
     expected = sum(model(k, h) - m for k, h, m in zip(kg, heat, metered))
     assume(abs(expected) > 1e-3)
@@ -910,7 +954,7 @@ def test_savings_report_separates_fuel_gj_electricity_kwh_and_rupees():
     raise AssertionError("unreachable")
 
 
-def test_interval_exact_width(mv_present):
+def test_interval_exact_width(mv_present, one_day_reporting_minimum):
     # Was a SPEC GAP skip. The module docstring (A4) now states the formula, so the exact width is pinned here from a hand case
     # (full arithmetic in section 11, `test_interval_pinned_half_width_hand_computed`). Short form: 3.8864 = 1.9432 x 2.
     fit = _pinned_fit(*_PINNED_HELD_4)
@@ -1018,7 +1062,8 @@ def test_one_held_out_day_is_accepted_when_the_cv_is_finite(mv_present):
 #   s^2 = (4 + 4) / 6 = 4/3, var = 3 x 4/3 = 4, sqrt(var) = 2.  half-width = t(0.95, 6) x 2 = 1.9432 x 2 = 3.8864.
 # DERIVED FROM THE MODULE DOCSTRING (A4, not SPEC §10): the pooled s^2 over fit + held-out residuals, dof = (n_fit - p) + n_ho,
 # C = s^2 (X'X)^-1 with g = (N, sum kg, sum heat) (the heat row and column are zero here because heat is dropped).
-_PINNED_LIMITS = {"cv_rmse_max_pct": Valued(20.0, "%", "assumption"), "min_baseline_days": Valued(4, "days", "assumption")}
+# UPDATED (D43): config.load_mv_limits now has five keys, so an explicit mapping carries all five; only the 4-day minimum differs.
+_PINNED_LIMITS = dict(config.load_mv_limits(), min_baseline_days=Valued(4, "days", "assumption"))
 _PINNED_FIT_KG = (0.0, 1.0, 2.0, 3.0)
 _PINNED_FIT_HEAT = (5.0,) * 4
 _PINNED_FIT_FUEL = (21.0, 19.5, 20.0, 22.5)
@@ -1058,7 +1103,7 @@ def test_interval_pinned_case_cv_uses_the_held_out_divisor(mv_present):
     assert num(field(_pinned_fit(*_PINNED_HELD_4), FIT, "cv")) == pytest.approx(4.8193, abs=1e-4)
 
 
-def test_interval_pinned_half_width_hand_computed(mv_present):
+def test_interval_pinned_half_width_hand_computed(mv_present, one_day_reporting_minimum):
     fit = _pinned_fit(*_PINNED_HELD_4)
     report = verify(fit, _PINNED_REPORT_KG, _PINNED_HEAT_5, _PINNED_METERED)
     assert field(report, REPORT, "status") == "ok"
@@ -1079,7 +1124,7 @@ def test_interval_pinned_half_width_hand_computed(mv_present):
     # 1 held-out day (x = 1, error +1): SSR_ho = 1, dof = 2 + 1 = 3, s^2 = 5/3, var = 5.0, t(0.95, 3) = 2.3534
     ((1.0,), (1.0,), 3, 5.0, 2.3534),
 ], ids=["dof6", "dof10", "dof3_one_heldout_day"])
-def test_interval_half_width_follows_the_pooled_dof_and_the_student_t(mv_present, xs, errors, dof, var, t_95):
+def test_interval_half_width_follows_the_pooled_dof_and_the_student_t(mv_present, one_day_reporting_minimum, xs, errors, dof, var, t_95):
     # Same fit and reporting days; only the held-out days change, so the dof and pooled s^2 move and so must t.
     fit = _pinned_fit(xs, errors)
     assert field(fit, FIT, "dof") == dof
@@ -1089,7 +1134,7 @@ def test_interval_half_width_follows_the_pooled_dof_and_the_student_t(mv_present
     assert num(field(report, REPORT, "total")) - num(field(report, REPORT, "low")) == pytest.approx(half, rel=1e-9)
 
 
-def test_interval_level_and_quantile_are_pinned_not_just_structural(mv_present):
+def test_interval_level_and_quantile_are_pinned_not_just_structural(mv_present, one_day_reporting_minimum):
     # Mutation guards on the pinned case (true half-width 3.8864, sqrt(var) = 2): each wrong choice below gives a different
     # width by far more than the 1e-3 tolerance, so none of them can pass test_interval_pinned_half_width_hand_computed.
     fit = _pinned_fit(*_PINNED_HELD_4)
@@ -1230,3 +1275,638 @@ def test_constant_kg_drops_kg_and_keeps_heat(mv_present):
     assert num(field(fit, FIT, "kg_coef")) == 0.0
     assert "no variation" in str(field(fit, FIT, "note")).lower()
     assert predict(fit, [1000.0], [16.0]) == pytest.approx((23.0,), **TOL)
+
+
+# =====================================================================================================================
+# 12. D43 (user, 24 Nov), RULE 1: COLLINEARITY  |Pearson r(kg_fabric, compiled_heat)| over the fit days ABOVE 0.98 -> heat only
+# =====================================================================================================================
+# Designed data with an EXACT, hand-derivable r. Fit days cycle through u = (-1.5, -0.5, 0.5, 1.5) and w = (+1, -1, -1, +1):
+#     kg = 1150 + 100 u        heat = 20 + k u + s w        (k = +1 or -1 sets the sign of r)
+# Per 4-day cycle: sum u = 0, sum w = 0, sum u w = 0 (-1.5 + 0.5 - 0.5 + 1.5), sum u^2 = 2.25 + 0.25 + 0.25 + 2.25 = 5, sum w^2 = 4.
+# Over 16 days (4 whole cycles) the means are kg = 1150, heat = 20, and
+#     r = k sqrt(5) / sqrt(5 k^2 + 4 s^2)   ->   s = sqrt(5 (1/r^2 - 1) / 4)  for k = +/-1.
+# Fuel = 5 + 0.01 kg + 0.5 heat exactly, so the mean fuel is 5 + 11.5 + 10 = 26.5 GJ/day, and the heat-only OLS line passes through
+# (mean heat, mean fuel): its prediction at heat = 20 GJ/day is 26.5 for ANY kg (OLS identity, no slope needed).
+# A held-out day with kg = 1500, heat = 20 has true fuel 5 + 15 + 10 = 30.0: the full fit predicts 30.0, the heat-only fit 26.5.
+_CYCLE_U = (-1.5, -0.5, 0.5, 1.5)
+_CYCLE_W = (1.0, -1.0, -1.0, 1.0)
+MEAN_FUEL_GJ = 26.5
+FREE_KG_DAY = ((1500.0,), (20.0,), (30.0,))                 # (kg, heat, true fuel): kg moves, heat stays at its mean
+
+
+def pearson(xs, ys):
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    return sxy / math.sqrt(sxx * syy)
+
+
+def correlated_days(r, n=16):
+    """n fit days (kg, heat, fuel) whose Pearson r(kg, heat) is r (see the derivation above); fuel is exactly the SPEC model."""
+    k = 1.0 if r > 0 else -1.0
+    s = math.sqrt(5.0 * (1.0 / (r * r) - 1.0) / 4.0)
+    kg = [1150.0 + 100.0 * _CYCLE_U[i % 4] for i in range(n)]
+    heat = [20.0 + k * _CYCLE_U[i % 4] + s * _CYCLE_W[i % 4] for i in range(n)]
+    return kg, heat, [model(a, b) for a, b in zip(kg, heat)]
+
+
+def correlated_held(r, extra=None):
+    """Four held-out days on the same four cells as the fit days (exact fuel), plus optional (kg, heat, fuel) tuples in `extra`."""
+    kg, heat, fuel = (c[:4] for c in correlated_days(r, 4))
+    if extra is not None:
+        kg, heat, fuel = kg + list(extra[0]), heat + list(extra[1]), fuel + list(extra[2])
+    return tuple(kg), tuple(heat), tuple(fuel)
+
+
+def test_designed_data_has_the_stated_correlation():
+    # Guard on the test data itself (no engine code): the construction above gives r to 1e-12.
+    for r in (0.97, 0.9799, 0.9801, 0.99, -0.99, 0.5):
+        kg, heat, _ = correlated_days(r)
+        assert pearson(kg, heat) == pytest.approx(r, abs=1e-12)
+        assert sum(heat) / 16 == pytest.approx(20.0, abs=1e-12)
+
+
+@pytest.mark.parametrize("r", [0.99, -0.99, 0.9801, 0.9999], ids=["r+0.99", "r-0.99 (negative also triggers)", "r+0.9801 just above", "r+0.9999"])
+def test_collinearity_above_the_limit_falls_back_to_compiled_heat_only(mv_present, r):
+    # D43 rule 1: |r| > 0.98 -> compiled heat only: kg coefficient exactly 0.0, regressors say so, flag True, r reported, status not
+    # refused (here ok: the held-out cells are close to the heat-only line), the note says so in plain words.
+    fit = fit_baseline(*correlated_days(r), held=correlated_held(r))
+    assert field(fit, FIT, "status") == "ok"
+    assert field(fit, FIT, "fallback") is True
+    assert field(fit, FIT, "corr") == pytest.approx(r, abs=1e-9)
+    assert tuple(field(fit, FIT, "regressors")) == ("compiled_heat_gj",)
+    assert num(field(fit, FIT, "kg_coef")) == 0.0
+    note = str(field(fit, FIT, "note")).lower()
+    assert "collinear" in note or "correlat" in note, f"the note must say in plain words that kg and heat are collinear: {note!r}"
+    assert "heat" in note
+    # the heat-only line passes through (mean heat 20, mean fuel 26.5): any kg gives 26.5 at heat 20
+    assert predict(fit, [1500.0, 1000.0, 1300.0], [20.0, 20.0, 20.0]) == pytest.approx((MEAN_FUEL_GJ,) * 3, **TOL)
+
+
+@pytest.mark.parametrize("r", [0.97, -0.97, 0.9799, 0.5], ids=["r+0.97", "r-0.97", "r+0.9799 just below", "r+0.5"])
+def test_correlation_below_the_limit_changes_nothing(mv_present, r):
+    # D43 rule 1 (converse): |r| <= 0.98 -> both regressors, exact SPEC-model coefficients, no flag, no note, r still reported.
+    fit = fit_baseline(*correlated_days(r), held=correlated_held(r))
+    assert field(fit, FIT, "status") == "ok"
+    assert field(fit, FIT, "fallback") is False
+    assert field(fit, FIT, "corr") == pytest.approx(r, abs=1e-9)
+    assert tuple(field(fit, FIT, "regressors")) == ("kg_fabric", "compiled_heat_gj")
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(5.0, abs=1e-6)
+    assert num(field(fit, FIT, "kg_coef")) == pytest.approx(0.01, abs=1e-8)
+    assert num(field(fit, FIT, "heat_coef")) == pytest.approx(0.5, abs=1e-7)
+    assert not field(fit, FIT, "note")
+    assert predict(fit, [1500.0], [20.0]) == pytest.approx((30.0,), abs=1e-5)
+
+
+def test_fallback_and_full_fit_predict_differently_on_a_held_out_day_where_kg_moves_alone(mv_present):
+    # D43 rule 1: same model, kg moves independently on a held-out day (kg 1500, heat at its mean 20, true fuel 30.0).
+    # Full fit (r = 0.97): 30.0. Fallback (r = 0.99): 26.5, error 3.5 GJ, which the CV on that day alone would show as
+    # 3.5 / 30 x 100 = 11.6667 %. Both fits stay status ok.
+    full = fit_baseline(*correlated_days(0.97), held=correlated_held(0.97, FREE_KG_DAY))
+    fallback = fit_baseline(*correlated_days(0.99), held=correlated_held(0.99, FREE_KG_DAY))
+    p_full = predict(full, [1500.0], [20.0])[0]
+    p_fallback = predict(fallback, [1500.0], [20.0])[0]
+    assert p_full == pytest.approx(30.0, abs=1e-5)
+    assert p_fallback == pytest.approx(26.5, abs=1e-6)
+    assert p_full - p_fallback == pytest.approx(3.5, abs=1e-4)
+    assert field(full, FIT, "fallback") is False and field(fallback, FIT, "fallback") is True
+    assert cv_rmse_pct([30.0], [26.5]) == pytest.approx(100.0 * 3.5 / 30.0, abs=1e-9)
+    assert num(field(full, FIT, "cv")) < 1.0
+    assert num(field(fallback, FIT, "cv")) > num(field(full, FIT, "cv"))
+    assert field(fallback, FIT, "status") == "ok" and field(full, FIT, "status") == "ok"
+
+
+def test_collinear_fallback_still_goes_through_the_cv_gate_and_is_not_refused(mv_present):
+    # D43 rule 1: status is "ok or too_noisy by the usual CV rule", never "refused" because of collinearity.
+    # One held-out day kg 1900, heat 20: true fuel 5 + 19 + 10 = 34.0; heat-only prediction 26.5; error 7.5;
+    # CV = 7.5 / 34 x 100 = 22.0588 % > 20 % -> too_noisy, with the coefficients, the flag and r still filled in.
+    fit = fit_baseline(*correlated_days(0.99), held=((1900.0,), (20.0,), (34.0,)))
+    assert field(fit, FIT, "status") == "too_noisy"
+    assert num(field(fit, FIT, "cv")) == pytest.approx(100.0 * 7.5 / 34.0, abs=1e-3)
+    assert field(fit, FIT, "fallback") is True
+    assert field(fit, FIT, "corr") == pytest.approx(0.99, abs=1e-9)
+    assert tuple(field(fit, FIT, "regressors")) == ("compiled_heat_gj",)
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0))
+    assert field(report, REPORT, "status") == "too_noisy"
+    assert field(report, REPORT, "total") is None
+    # the same free-kg day on the full fit (r = 0.97) predicts 34.0 and passes
+    ok_fit = fit_baseline(*correlated_days(0.97), held=((1900.0,), (20.0,), (34.0,)))
+    assert field(ok_fit, FIT, "status") == "ok"
+    assert num(field(ok_fit, FIT, "cv")) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_predictions_and_savings_work_with_the_fallback_fit(mv_present):
+    # D43 rule 1: "Predictions and savings must work with the fallback". 10 reporting days at heat 20 and varying kg: the heat-only
+    # model predicts 26.5 GJ/day whatever the kg; metered 24.0 -> 2.5 GJ/day, sum 25.0, baseline sum 265.0.
+    fit = fit_baseline(*correlated_days(0.99), held=correlated_held(0.99))
+    assert field(fit, FIT, "fallback") is True
+    kg = [1000.0, 1100.0, 1200.0, 1300.0, 1400.0, 1500.0, 1000.0, 1100.0, 1200.0, 1300.0]
+    heat = [20.0] * 10
+    report = verify(fit, kg, heat, [24.0] * 10)
+    assert field(report, REPORT, "status") == "ok"
+    assert list(field(report, REPORT, "per_day")) == pytest.approx([2.5] * 10, abs=1e-6)
+    assert num(field(report, REPORT, "total")) == pytest.approx(25.0, abs=1e-5)
+    assert num(field(report, REPORT, "baseline_total")) == pytest.approx(265.0, abs=1e-5)
+    low, total, high = (num(field(report, REPORT, k)) for k in ("low", "total", "high"))
+    assert all(math.isfinite(v) for v in (low, total, high)) and low <= total <= high
+
+
+def test_exact_duplicate_regressors_are_still_handled(mv_present):
+    # D43 rule 1 + "the exact-duplicate drop still works": heat = 0.01 kg exactly (r = +1, above 0.98). No singular-matrix failure:
+    # status ok, ONE regressor, a collinearity note, the flag set (r = 1 is above the limit), predictions exact on the line
+    # fuel = 5 + 0.015 kg = 5 + 1.5 heat: kg 1500 / heat 15 -> 27.5; kg 1000 / heat 10 -> 20.0.
+    kg = [(1000.0, 1100.0, 1200.0, 1300.0)[i % 4] for i in range(16)]
+    heat = [0.01 * k for k in kg]
+    held_kg = (1000.0, 1100.0, 1200.0, 1300.0)
+    fit = fit_baseline(kg, heat, [model(k, h) for k, h in zip(kg, heat)],
+                       held=(held_kg, tuple(0.01 * k for k in held_kg), tuple(model(k, 0.01 * k) for k in held_kg)))
+    assert field(fit, FIT, "status") == "ok"
+    assert len(field(fit, FIT, "regressors")) == 1
+    assert field(fit, FIT, "fallback") is True
+    assert field(fit, FIT, "corr") == pytest.approx(1.0, abs=1e-9)
+    assert "collinear" in str(field(fit, FIT, "note")).lower()
+    assert predict(fit, [1500.0, 1000.0], [15.0, 10.0]) == pytest.approx((27.5, 20.0), **TOL)
+    # D43 says compiled heat only above the limit: kg coefficient 0.0, heat coefficient 1.5, intercept 5.0
+    assert tuple(field(fit, FIT, "regressors")) == ("compiled_heat_gj",)
+    assert num(field(fit, FIT, "kg_coef")) == 0.0
+    assert num(field(fit, FIT, "heat_coef")) == pytest.approx(1.5, abs=1e-6)
+    assert num(field(fit, FIT, "intercept")) == pytest.approx(5.0, abs=1e-6)
+
+
+def test_constant_regressors_leave_the_correlation_undefined_and_no_fallback(mv_present):
+    # D43 rule 1: r undefined (a regressor with no variation) -> kg_heat_correlation None, no fallback flag, usual "no variation" note.
+    kg = [(1000.0, 1100.0, 1200.0, 1300.0)[i % 4] for i in range(16)]
+    heat_vary = [(10.0, 12.0, 14.0)[i % 3] for i in range(16)]
+    cases = {
+        "heat constant": (kg, [10.0] * 16, [10.0 + 0.01 * k for k in kg], ("kg_fabric",)),
+        "kg constant": ([1000.0] * 16, heat_vary, [15.0 + 0.5 * h for h in heat_vary], ("compiled_heat_gj",)),
+        "both constant": ([1000.0] * 16, [10.0] * 16, [21.0, 23.0] * 8, ()),
+    }
+    for name, (k, h, f, regressors) in cases.items():
+        held = ((k[0],) * 4, (h[0],) * 4, tuple(f[:4]))
+        fit = fit_baseline(k, h, f, held=held)
+        assert field(fit, FIT, "status") == "ok", name
+        assert field(fit, FIT, "corr") is None, name
+        assert field(fit, FIT, "fallback") is False, name
+        assert tuple(field(fit, FIT, "regressors")) == regressors, name
+        assert "no variation" in str(field(fit, FIT, "note")).lower(), name
+
+
+def test_nan_days_do_not_enter_the_correlation(mv_present):
+    # D43 rule 1: r is taken over the VALID fit days. Two NaN-fuel rows carry kg 5000 / heat 1 (they would wreck r if counted); the
+    # reported r is still the designed 0.97 and n_baseline_days is 16.
+    kg, heat, fuel = correlated_days(0.97)
+    fit = fit_baseline(kg + [5000.0, 5000.0], heat + [1.0, 1.0], fuel + [math.nan, math.nan], held=correlated_held(0.97))
+    assert field(fit, FIT, "n_days") == 16
+    assert field(fit, FIT, "corr") == pytest.approx(0.97, abs=1e-9)
+    assert field(fit, FIT, "fallback") is False
+
+
+def test_correlation_is_taken_over_the_fit_days_not_the_held_out_days(mv_present):
+    # D43 rule 1: the held-out days (here kg moving alone, so r over fit + held-out would differ) do not change the reported r.
+    fit = fit_baseline(*correlated_days(0.97), held=correlated_held(0.97, FREE_KG_DAY))
+    assert field(fit, FIT, "corr") == pytest.approx(0.97, abs=1e-9)
+
+
+# ---- the limit is config (invariant 7): explicit mapping, config file, boundary --------------------------------------------------
+def test_explicit_correlation_limit_moves_the_trigger(mv_present):
+    # config key max_abs_kg_heat_correlation: r = 0.99 is not above 0.995 (no fallback); r = 0.95 is above 0.9 (fallback).
+    high = fit_baseline(*correlated_days(0.99), held=correlated_held(0.99), limits=limits_with(max_abs_kg_heat_correlation=0.995))
+    assert field(high, FIT, "fallback") is False
+    assert tuple(field(high, FIT, "regressors")) == ("kg_fabric", "compiled_heat_gj")
+    low = fit_baseline(*correlated_days(0.95), held=correlated_held(0.95), limits=limits_with(max_abs_kg_heat_correlation=0.9))
+    assert field(low, FIT, "fallback") is True
+    assert tuple(field(low, FIT, "regressors")) == ("compiled_heat_gj",)
+
+
+def test_correlation_limit_is_read_from_the_config_file(mv_present, tmp_path, monkeypatch):
+    # invariant 7: with no explicit limits the trigger comes from config/mv.yaml. Control first: r = 0.9 is below the shipped 0.98.
+    days, held = correlated_days(0.9), correlated_held(0.9)
+    assert field(fit_baseline(*days, held=held), FIT, "fallback") is False
+    use_config_copy(tmp_path, monkeypatch, {"collinearity.max_abs_r": 0.5})
+    assert field(fit_baseline(*days, held=held), FIT, "fallback") is True
+
+
+def test_a_correlation_equal_to_the_limit_does_not_trigger_the_fallback(mv_present):
+    # D43: "above 0.98; equal to 0.98 does not trigger". Exact-integer data so r is exactly 0.6 in floating point:
+    # kg = 1100 + 100 u, heat = 20 + 3 u + 4 w, u = (-1,-1,1,1), w = (1,-1,1,-1) (sum u w = 0): sxx = 16 x 100^2 = 160000,
+    # syy = 16 x (9 + 16) = 400, sxy = 16 x 300 = 4800, r = 4800 / sqrt(160000 x 400) = 4800 / 8000 = 0.6.
+    u, w = (-1, -1, 1, 1), (1, -1, 1, -1)
+    kg = [1100.0 + 100.0 * u[i % 4] for i in range(16)]
+    heat = [20.0 + 3.0 * u[i % 4] + 4.0 * w[i % 4] for i in range(16)]
+    fuel = [model(a, b) for a, b in zip(kg, heat)]
+    held = (tuple(kg[:4]), tuple(heat[:4]), tuple(fuel[:4]))
+    assert pearson(kg, heat) == 0.6
+    at_limit = fit_baseline(kg, heat, fuel, held=held, limits=limits_with(max_abs_kg_heat_correlation=0.6))
+    assert field(at_limit, FIT, "corr") == pytest.approx(0.6, abs=1e-12)
+    assert field(at_limit, FIT, "fallback") is False
+    assert tuple(field(at_limit, FIT, "regressors")) == ("kg_fabric", "compiled_heat_gj")
+    just_under = fit_baseline(kg, heat, fuel, held=held, limits=limits_with(max_abs_kg_heat_correlation=0.5999))
+    assert field(just_under, FIT, "fallback") is True
+
+
+def test_a_correlation_equal_to_its_own_reported_value_never_triggers(mv_present):
+    # Boundary without float hand-arithmetic: read the reported r, make it the limit; "r > limit" is False. A limit a hair
+    # below it triggers.
+    r = 0.99
+    reported = field(fit_baseline(*correlated_days(r), held=correlated_held(r)), FIT, "corr")
+    equal = fit_baseline(*correlated_days(r), held=correlated_held(r), limits=limits_with(max_abs_kg_heat_correlation=reported))
+    assert field(equal, FIT, "fallback") is False
+    below = fit_baseline(*correlated_days(r), held=correlated_held(r),
+                         limits=limits_with(max_abs_kg_heat_correlation=reported - 1e-6))
+    assert field(below, FIT, "fallback") is True
+
+
+@settings(deadline=10_000, max_examples=40, suppress_health_check=[HealthCheck.too_slow])
+@given(st.floats(min_value=0.3, max_value=0.9999), st.sampled_from([1.0, -1.0]))
+def test_property_fallback_flag_is_exactly_abs_r_above_the_limit(mv_present, r_abs, sign):
+    # D43 rule 1 (property): away from the boundary the flag equals |r| > 0.98, the fit is never refused for it, the reported r is
+    # the designed r, a fallback fit ignores kg (same prediction for any kg) and every prediction is finite.
+    assume(abs(r_abs - COLLINEARITY_LIMIT) > 1e-4)
+    r = sign * r_abs
+    fit = fit_baseline(*correlated_days(r), held=correlated_held(r))
+    assert field(fit, FIT, "status") in ("ok", "too_noisy")
+    assert field(fit, FIT, "corr") == pytest.approx(r, abs=1e-9)
+    assert field(fit, FIT, "fallback") is (r_abs > COLLINEARITY_LIMIT)
+    p = predict(fit, [1000.0, 1500.0], [20.0, 20.0])
+    assert all(math.isfinite(v) for v in p)
+    if r_abs > COLLINEARITY_LIMIT:
+        assert p[0] == pytest.approx(p[1], abs=1e-9)
+        assert num(field(fit, FIT, "kg_coef")) == 0.0
+
+
+# =====================================================================================================================
+# 13. D43 RULE 2: REPORTING WINDOW  fewer than 7 VALID reporting days -> status "insufficient_data", no savings figure
+# =====================================================================================================================
+def _report_days(n_rows, nan_rows=()):
+    """n_rows reporting days at a 3.0 GJ/day saving against the clean model; metered is NaN on the days in nan_rows."""
+    kg, heat = reporting_days(n_rows)
+    metered = metered_from_model(kg, heat, 3.0)
+    for i in nan_rows:
+        metered[i] = math.nan
+    return kg, heat, metered
+
+
+def _assert_no_savings_figure(report, n_valid):
+    assert field(report, REPORT, "status") == "insufficient_data"
+    assert field(report, REPORT, "total") is None
+    assert field(report, REPORT, "low") is None and field(report, REPORT, "high") is None
+    assert field(report, REPORT, "baseline_total") is None
+    assert tuple(field(report, REPORT, "per_day")) == ()
+    assert field(report, REPORT, "n_reporting") == n_valid
+    assert field(report, REPORT, "provenance") in PROVENANCES
+
+
+def test_six_valid_reporting_days_are_insufficient_data(mv_present):
+    # D43 rule 2: 6 < 7 -> "insufficient_data", every fuel_saved_* field None/empty, n_reporting_days = 6, reason in plain words.
+    kg, heat, metered = _report_days(6)
+    report = verify(clean_fit_cached(), kg, heat, metered)
+    _assert_no_savings_figure(report, 6)
+    reason = str(field(report, REPORT, "reason"))
+    assert reason.strip()
+    assert "7" in reason and "6" in reason, f"the reason should name the minimum and the count, like the refusals do: {reason!r}"
+
+
+def test_exactly_seven_valid_reporting_days_are_enough(mv_present):
+    # D43 rule 2: 7 valid days -> ok, with the usual figure: 7 x 3.0 = 21.0 GJ.
+    kg, heat, metered = _report_days(7)
+    report = verify(clean_fit_cached(), kg, heat, metered)
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "n_reporting") == 7
+    assert field(report, REPORT, "n_dropped") == 0
+    assert num(field(report, REPORT, "total")) == pytest.approx(21.0, **TOL)
+    assert len(field(report, REPORT, "per_day")) == 7
+
+
+def test_six_valid_days_with_several_nan_days_are_insufficient_data(mv_present):
+    # D43 rule 2: NaN days are dropped, not counted. 10 rows, 4 NaN -> 6 valid -> insufficient_data; n_reporting_days = 6 (the valid
+    # count), n_days_dropped = 4.
+    kg, heat, metered = _report_days(10, nan_rows=(1, 4, 5, 9))
+    report = verify(clean_fit_cached(), kg, heat, metered)
+    _assert_no_savings_figure(report, 6)
+    assert field(report, REPORT, "n_dropped") == 4
+
+
+def test_seven_valid_days_among_ten_rows_are_enough(mv_present):
+    # D43 rule 2 (converse): 10 rows, 3 NaN -> 7 valid -> ok; total 7 x 3.0 = 21.0; per-day list has the 7 valid days.
+    kg, heat, metered = _report_days(10, nan_rows=(0, 5, 6))
+    report = verify(clean_fit_cached(), kg, heat, metered)
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "n_reporting") == 7
+    assert field(report, REPORT, "n_dropped") == 3
+    assert num(field(report, REPORT, "total")) == pytest.approx(21.0, **TOL)
+
+
+def test_a_nan_in_kg_or_heat_also_drops_the_reporting_day(mv_present):
+    # D43 rule 2 + A6: a NaN in kg or heat drops the day like a NaN metered value. 8 rows, one NaN kg, one NaN heat -> 6 valid.
+    kg, heat, metered = _report_days(8)
+    kg[2], heat[5] = math.nan, math.nan
+    _assert_no_savings_figure(verify(clean_fit_cached(), kg, heat, metered), 6)
+
+
+def test_every_reporting_day_nan_is_rejected_or_insufficient(mv_present):
+    # D43 rule 2: zero valid days is "nothing to report" (ValueError per the module docstring) or insufficient_data; never a figure.
+    kg, heat, _ = _report_days(10)
+    out = attempt(lambda: verify(clean_fit_cached(), kg, heat, [math.nan] * 10), report=True)
+    assert out.rejected
+    if out.value is not None:
+        assert field(out.value, REPORT, "status") == "insufficient_data"
+        assert field(out.value, REPORT, "total") is None
+
+
+def test_thirty_valid_days_report_the_full_count(mv_present):
+    kg, heat, metered = _report_days(30)
+    report = verify(clean_fit_cached(), kg, heat, metered)
+    assert field(report, REPORT, "n_reporting") == 30
+    assert field(report, REPORT, "n_dropped") == 0
+
+
+@settings(deadline=10_000, max_examples=60, suppress_health_check=[HealthCheck.too_slow])
+@given(st.lists(st.booleans(), min_size=1, max_size=20))
+def test_property_reporting_status_is_ok_exactly_when_seven_days_are_valid(mv_present, is_nan):
+    # D43 rule 2 (property): for any pattern of NaN days, status is "ok" iff the valid count is at least 7; the valid count is
+    # n_reporting_days; nothing else changes the verdict; insufficient_data carries no figure.
+    kg, heat, metered = _report_days(len(is_nan), nan_rows=[i for i, bad in enumerate(is_nan) if bad])
+    n_valid = len(is_nan) - sum(is_nan)
+    out = attempt(lambda: verify(clean_fit_cached(), kg, heat, metered), report=True)
+    if n_valid == 0:
+        assert out.rejected
+        return
+    if out.value is None:
+        pytest.fail(f"verify_savings raised for {n_valid} valid days: {out.text}")
+    report = out.value
+    assert field(report, REPORT, "n_reporting") == n_valid
+    if n_valid >= MIN_REPORTING_DAYS:
+        assert field(report, REPORT, "status") == "ok"
+        assert num(field(report, REPORT, "total")) == pytest.approx(3.0 * n_valid, abs=1e-6)
+    else:
+        _assert_no_savings_figure(report, n_valid)
+
+
+def test_the_reporting_minimum_is_read_from_the_config_file(mv_present, tmp_path, monkeypatch):
+    # invariant 7: verify_savings has no `limits=` argument (pydoc), so the override goes through a config copy.
+    # Controls first (shipped file: 6 insufficient, 7 ok), then minimum 3 (2 insufficient, 3 ok) and 10 (9 insufficient, 10 ok).
+    fit = clean_fit_cached()
+    assert field(verify(fit, *_report_days(6)), REPORT, "status") == "insufficient_data"
+    assert field(verify(fit, *_report_days(7)), REPORT, "status") == "ok"
+    use_config_copy(tmp_path, monkeypatch, {"reporting.min_days": 3})
+    assert field(verify(fit, *_report_days(2)), REPORT, "status") == "insufficient_data"
+    assert field(verify(fit, *_report_days(3)), REPORT, "status") == "ok"
+    assert field(verify(fit, *_report_days(6)), REPORT, "status") == "ok"           # was insufficient under the shipped 7
+    use_config_copy(tmp_path, monkeypatch, {"reporting.min_days": 10})
+    nine = verify(fit, *_report_days(9))
+    assert field(nine, REPORT, "status") == "insufficient_data"
+    assert "10" in str(field(nine, REPORT, "reason"))
+    assert field(verify(fit, *_report_days(10)), REPORT, "status") == "ok"
+    assert field(verify(fit, *_report_days(7)), REPORT, "status") == "insufficient_data"   # was ok under the shipped 7
+
+
+def test_a_too_noisy_fit_claims_nothing_whatever_the_window_length(mv_present):
+    # Combined guard: whichever refusal applies, no savings figure comes out. (Which status wins when BOTH apply is not specified.)
+    fit = fit_baseline(*clean_days(16), held=held_out(10.0))
+    for n in (3, 30):
+        report = verify(fit, *_report_days(n))
+        assert field(report, REPORT, "status") != "ok"
+        assert field(report, REPORT, "total") is None
+
+
+# =====================================================================================================================
+# 14. D43 RULE 3: TAGGING  the counterfactual is `estimated` even when every input is `measured`
+# =====================================================================================================================
+@pytest.mark.parametrize("tags, expected", [
+    (("measured", "measured", "measured"), "estimated"),         # D43: never `measured`
+    (("measured",), "estimated"),
+    (("measured", "simulated"), "simulated"),                    # derive_provenance: any simulated -> simulated
+    (("simulated", "simulated", "simulated"), "simulated"),
+    (("measured", "estimated"), "estimated"),
+    (("measured", "assumption"), "estimated"),                   # an assumption among the sources rules out measured
+    (("benchmark", "assumption"), "estimated"),                  # ... and benchmark
+    (("simulated", "assumption"), "simulated"),
+])
+def test_baseline_fit_provenance_follows_d43(mv_present, tags, expected):
+    fit = fit_baseline(*clean_days(16), prov=tags)
+    assert field(fit, FIT, "provenance") == expected
+
+
+@pytest.mark.parametrize("fit_tags, report_tags, expected", [
+    (("measured",) * 3, ("measured", "measured"), "estimated"),
+    (("measured",) * 3, ("simulated", "measured"), "simulated"),     # a simulated reporting input keeps it simulated
+    (("simulated",) * 3, ("measured", "measured"), "simulated"),     # never upgraded by the reporting inputs
+    (("measured", "assumption"), ("measured", "measured"), "estimated"),
+    (("measured",) * 3, ("measured", "assumption"), "estimated"),
+])
+def test_savings_report_provenance_follows_d43(mv_present, fit_tags, report_tags, expected):
+    fit = fit_baseline(*clean_days(16), prov=fit_tags)
+    kg, heat = reporting_days(30)
+    report = verify(fit, kg, heat, metered_from_model(kg, heat, 3.0), prov=report_tags)
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "provenance") == expected
+
+
+def test_all_measured_provenance_holds_for_the_insufficient_and_fallback_paths_too(mv_present):
+    # D43 rule 3: the tag is not decided by the happy path only. All-measured inputs: a collinear-fallback fit and an
+    # insufficient_data report are `estimated` as well, never `measured`.
+    fit = fit_baseline(*correlated_days(0.99), held=correlated_held(0.99), prov=("measured",) * 3)
+    assert field(fit, FIT, "fallback") is True
+    assert field(fit, FIT, "provenance") == "estimated"
+    short = verify(fit, *_report_days(3), prov=("measured", "measured"))
+    assert field(short, REPORT, "status") == "insufficient_data"
+    assert field(short, REPORT, "provenance") != "measured"
+
+
+# =====================================================================================================================
+# 15. D43 RULE 4: AUTOCORRELATION of the baseline-fit residuals, day order
+# =====================================================================================================================
+# Formula (stated by the user, 24 Nov), e_1..e_n the baseline-fit residuals (fit days, in the order given):
+#     r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2 ,   m = mean(e)   (m = 0 for OLS with an intercept)
+# interval_may_be_narrow  <=>  r1 > 0.3 (strictly).  None and False when n < 3 residuals or the variance is zero.
+#
+# Designs whose OLS residuals are EXACTLY known: a data set whose error pattern is orthogonal to [1, kg, heat] leaves the
+# coefficients at (5, 0.01, 0.5) and makes the in-sample residuals equal the planted errors (same trick as `noisy_days`).
+#
+# (A) noisy_days(d), n = 16: kg/heat cycle the 2x2 cells with period 4; errors +d,+d,+d,+d,-d,-d,-d,-d,+d,... (blocks of 4).
+#     Adjacent products: 4 blocks x 3 same-sign pairs = +12 d^2, 3 block boundaries = -3 d^2 -> sum 9 d^2; sum e^2 = 16 d^2;
+#     m = 0 (8 plus, 8 minus)   =>   r1 = 9/16 = 0.5625  (> 0.3: warn).
+# (B) alternating design: kg cycle (1000,1200,1200,1000), heat cycle (10,10,14,14); kg dev (-,+,+,-) x 100 and heat dev (-,-,+,+) x 2
+#     are orthogonal to each other and to the alternating sign (sum (-1)^t kgdev = -100 - 100 + 100 + 100 = 0 per cycle,
+#     sum (-1)^t heatdev = -2 + 2 + 2 - 2 = 0), so errors e_t = (-1)^t d are the residuals. All 15 adjacent products are -d^2;
+#     sum e^2 = 16 d^2   =>   r1 = -15/16 = -0.9375 (no warning).
+# (C) the SAME 16 days of (B) re-ordered so the 8 days with e = +d come first (even t) and the 8 with -d last (odd t): OLS is
+#     invariant to row order, so the residual sequence is 8 x (+d) then 8 x (-d): 7 + 7 same-sign pairs, 1 boundary:
+#     r1 = (14 - 1) / 16 = 13/16 = 0.8125 (warn).
+def alternating_days(delta, order=None):
+    cell_kg, cell_heat = (1000.0, 1200.0, 1200.0, 1000.0), (10.0, 10.0, 14.0, 14.0)
+    kg = [cell_kg[i % 4] for i in range(16)]
+    heat = [cell_heat[i % 4] for i in range(16)]
+    fuel = [model(k, h) + ((-1.0) ** i) * delta for i, (k, h) in enumerate(zip(kg, heat))]
+    idx = list(range(16)) if order is None else list(order)
+    return [kg[i] for i in idx], [heat[i] for i in idx], [fuel[i] for i in idx]
+
+
+def block_signed_days(signs, delta):
+    """noisy_days design (period-4 2x2 cells) with a +/-delta error constant on each aligned block of 4 days; len(signs) blocks.
+    Balanced signs (sum 0) keep the errors orthogonal to the constant, so the residuals are exactly delta x sign."""
+    cells = [(1000.0, 10.0), (1000.0, 14.0), (1200.0, 10.0), (1200.0, 14.0)]
+    n = 4 * len(signs)
+    kg = [cells[i % 4][0] for i in range(n)]
+    heat = [cells[i % 4][1] for i in range(n)]
+    return kg, heat, [model(k, h) + signs[i // 4] * delta for i, (k, h) in enumerate(zip(kg, heat))]
+
+
+def _narrow_report(fit, n_days=30):
+    kg, heat = reporting_days(n_days)
+    return verify(fit, kg, heat, metered_from_model(kg, heat, 3.0))
+
+
+def test_autocorrelation_of_blocked_residuals_is_nine_sixteenths_and_warns(mv_present):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    Case (A): blocks of four equal errors, hand value r1 = 9/16 = 0.5625."""
+    # Case (A): r1 = 9/16 = 0.5625 > 0.3.
+    report = _narrow_report(fit_baseline(*noisy_days(0.4), held=held_out(0.5)))
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "lag1") == pytest.approx(0.5625, abs=1e-6)
+    assert field(report, REPORT, "narrow") is True
+
+
+def test_autocorrelation_of_alternating_residuals_is_strongly_negative_and_does_not_warn(mv_present):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    Case (B): alternating errors, hand value r1 = -15/16 = -0.9375."""
+    # Case (B): r1 = -15/16 = -0.9375; negative autocorrelation does not make the interval too narrow.
+    fit = fit_baseline(*alternating_days(0.4), held=held_out(0.0))
+    assert num(field(fit, FIT, "kg_coef")) == pytest.approx(0.01, abs=1e-8)        # premise: errors orthogonal to the design
+    report = _narrow_report(fit)
+    assert field(report, REPORT, "lag1") == pytest.approx(-0.9375, abs=1e-6)
+    assert field(report, REPORT, "narrow") is False
+
+
+def test_autocorrelation_is_taken_in_day_order(mv_present):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    Case (C) vs (B): same days, different order, 13/16 vs -15/16."""
+    # Case (C) vs (B): the same 16 days, re-ordered. Alternating order -0.9375 (no warning); even days first then odd days gives
+    # 13/16 = 0.8125 (warning). OLS does not care about the order, the autocorrelation does.
+    even_then_odd = list(range(0, 16, 2)) + list(range(1, 16, 2))
+    alternating = _narrow_report(fit_baseline(*alternating_days(0.4), held=held_out(0.0)))
+    drifting = _narrow_report(fit_baseline(*alternating_days(0.4, order=even_then_odd), held=held_out(0.0)))
+    assert field(alternating, REPORT, "lag1") == pytest.approx(-0.9375, abs=1e-6)
+    assert field(drifting, REPORT, "lag1") == pytest.approx(0.8125, abs=1e-6)
+    assert field(alternating, REPORT, "narrow") is False
+    assert field(drifting, REPORT, "narrow") is True
+
+
+def test_the_autocorrelation_warning_is_in_the_note_in_plain_words(mv_present):
+    # D43 rule 4: when interval_may_be_narrow is True the report's `note` says so; when False it does not.
+    warned = _narrow_report(fit_baseline(*noisy_days(0.4), held=held_out(0.5)))
+    assert field(warned, REPORT, "narrow") is True
+    note = str(field(warned, REPORT, "note")).lower()
+    assert "autocorrel" in note or "narrow" in note, f"the note must carry the warning in plain words: {note!r}"
+    assert "interval" in note
+    quiet = _narrow_report(fit_baseline(*alternating_days(0.4), held=held_out(0.0)))
+    quiet_note = str(field(quiet, REPORT, "note") or "").lower()
+    assert "autocorrel" not in quiet_note and "too narrow" not in quiet_note
+
+
+def test_the_interval_is_unchanged_by_the_warning(mv_present):
+    # D43 rule 4 is a warning only: the point value and the interval are what A4 gives (no widening). Same data and held-out
+    # errors, two residual orders: the sum and the interval are identical, only lag1 and narrow differ.
+    even_then_odd = list(range(0, 16, 2)) + list(range(1, 16, 2))
+    a = _narrow_report(fit_baseline(*alternating_days(0.4), held=held_out(0.5)))
+    b = _narrow_report(fit_baseline(*alternating_days(0.4, order=even_then_odd), held=held_out(0.5)))
+    assert field(a, REPORT, "narrow") is False and field(b, REPORT, "narrow") is True
+    for key in ("total", "low", "high"):
+        assert num(field(a, REPORT, key)) == pytest.approx(num(field(b, REPORT, key)), abs=1e-9)
+
+
+def test_three_residuals_are_enough_and_use_the_mean(mv_present):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    Three residuals (-2, +2, 0): r1 = -4/8 = -0.5."""
+    # Smallest computable case: 3 fit days, both regressors constant (dropped), so OLS = the mean and the residuals are
+    # fuel - mean. Fuel (20, 24, 22): mean 22, e = (-2, +2, 0): sum_{t=2..3} e_t e_{t-1} = (2)(-2) + (0)(2) = -4; sum e^2 = 8;
+    # r1 = -4 / 8 = -0.5 (no warning). Limits lowered to 3 fit days through an explicit mapping.
+    limits = limits_with(min_baseline_days=3)
+    fit = fit_baseline([1000.0] * 3, [10.0] * 3, [20.0, 24.0, 22.0], held=((1000.0,), (10.0,), (22.0,)), limits=limits)
+    assert field(fit, FIT, "status") == "ok"
+    report = _narrow_report(fit, 10)
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "lag1") == pytest.approx(-0.5, abs=1e-9)
+    assert field(report, REPORT, "narrow") is False
+
+
+def test_two_residuals_cannot_give_an_autocorrelation(mv_present):
+    # D43 rule 4: fewer than 3 residuals -> None and False (not an exception, not a warning).
+    fit = fit_baseline([1000.0] * 2, [10.0] * 2, [21.0, 23.0], held=((1000.0,), (10.0,), (22.0,)),
+                       limits=limits_with(min_baseline_days=2))
+    assert field(fit, FIT, "status") == "ok"
+    report = _narrow_report(fit, 10)
+    assert field(report, REPORT, "status") == "ok"
+    assert field(report, REPORT, "lag1") is None
+    assert field(report, REPORT, "narrow") is False
+
+
+def test_zero_variance_residuals_give_none_and_no_warning(mv_present):
+    # D43 rule 4: all residuals exactly zero (constant fuel 20.0, constant regressors dropped, mean = 20.0 exactly) -> variance 0
+    # -> None and False; no division by zero, no NaN.
+    fit = fit_baseline([1000.0] * 3, [10.0] * 3, [20.0] * 3, held=((1000.0,), (10.0,), (20.0,)),
+                       limits=limits_with(min_baseline_days=3))
+    assert field(fit, FIT, "status") == "ok"
+    report = _narrow_report(fit, 10)
+    assert field(report, REPORT, "lag1") is None
+    assert field(report, REPORT, "narrow") is False
+
+
+@pytest.mark.skip(reason=("SPEC GAP: D43 says lag1 is None when the residual variance is zero, but a noise-free OLS fit leaves "
+                          "residuals of about 1e-15 (rounding), not exact zeros, so a literal implementation may compute an r1 "
+                          "from rounding noise and warn. A near-zero variance tolerance is not decided. Exact zero variance is "
+                          "tested in test_zero_variance_residuals_give_none_and_no_warning."))
+def test_a_noise_free_baseline_does_not_warn(mv_present):
+    # D43 rule 4: a perfect fit has residuals of about 1e-15 (rounding), which is "no noise", not an autocorrelated signal:
+    # no warning, whatever the rounding pattern. (Whether lag1 is None or a number here is not pinned.)
+    report = _narrow_report(clean_fit_cached())
+    assert field(report, REPORT, "narrow") is False
+    assert "autocorrel" not in str(field(report, REPORT, "note") or "").lower()
+
+
+@settings(deadline=10_000, max_examples=40, suppress_health_check=[HealthCheck.too_slow])
+@given(st.integers(min_value=2, max_value=5).flatmap(lambda h: st.permutations([1.0] * h + [-1.0] * h)),
+       st.floats(min_value=0.05, max_value=2.0))
+def test_property_lag1_matches_the_stated_formula_and_is_scale_free(mv_present, signs, delta):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    Property: balanced block signs, r1 = (3B + sum s_b s_{b+1}) / (4B), independent of the error size."""
+    # D43 rule 4 (property): for any balanced +/-1 block pattern (h plus, h minus, 4 days per block, h >= 2 -> n >= 16 fit days),
+    # the residuals are delta x sign repeated 4 times, m = 0, so by the stated formula
+    #     r1 = (3 B + sum_b s_b s_{b+1}) / (4 B)       (B blocks: 3 same-block pairs per block + one pair per boundary)
+    # independent of delta; the warning flag is r1 > 0.3.
+    signs = list(signs)
+    blocks = len(signs)
+    expected = (3.0 * blocks + sum(a * b for a, b in zip(signs, signs[1:]))) / (4.0 * blocks)
+    assume(abs(expected - AUTOCORR_WARN_LAG1) > 1e-6)
+    fit = fit_baseline(*block_signed_days(signs, delta), held=held_out(0.5 * delta))
+    report = _narrow_report(fit)
+    assert field(report, REPORT, "lag1") == pytest.approx(expected, abs=1e-6)
+    assert field(report, REPORT, "narrow") is (expected > AUTOCORR_WARN_LAG1)
+    assert -1.0 <= field(report, REPORT, "lag1") <= 1.0
+
+
+def test_the_warning_level_is_strict_and_read_from_the_config_file(mv_present, tmp_path, monkeypatch):
+    """D43 rule 4. Formula under test: r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2, m = mean(e) (m = 0 for OLS with an intercept),
+    e = the baseline-fit residuals in day order; interval_may_be_narrow  <=>  r1 > 0.3.
+    The level (config autocorrelation.warn_above_lag1) is strict: r1 equal to it does not warn."""
+    # D43 rule 4: "equal does not warn" and the level is config (autocorrelation.warn_above_lag1). Read r1 (0.5625) from the
+    # report, make it the level: r1 > r1 is False. A hair below warns; a hair above does not; the shipped 0.3 warns.
+    fit = fit_baseline(*noisy_days(0.4), held=held_out(0.5))
+    shipped = _narrow_report(fit)
+    r1 = field(shipped, REPORT, "lag1")
+    assert r1 == pytest.approx(0.5625, abs=1e-6) and field(shipped, REPORT, "narrow") is True
+    use_config_copy(tmp_path, monkeypatch, {"autocorrelation.warn_above_lag1": r1})
+    assert field(_narrow_report(fit), REPORT, "narrow") is False                      # equal: no warning
+    use_config_copy(tmp_path, monkeypatch, {"autocorrelation.warn_above_lag1": r1 - 1e-6})
+    assert field(_narrow_report(fit), REPORT, "narrow") is True
+    use_config_copy(tmp_path, monkeypatch, {"autocorrelation.warn_above_lag1": 0.9})
+    assert field(_narrow_report(fit), REPORT, "narrow") is False

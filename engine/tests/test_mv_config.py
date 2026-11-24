@@ -6,8 +6,9 @@ test_detector_config.py. Every rejection test has a positive control (the unmodi
 `pytest.raises(ValueError)` cannot pass for an unrelated reason or from a cached load.
 
 Contract assumed beyond the docstrings (listed in the report):
-  * load_mv_limits() returns {"cv_rmse_max_pct": Valued, "min_baseline_days": Valued}; a bad value is a ValueError whose message
-    names the offending key (YAML name `max_pct` / `min_days` or the dict name, so the match accepts either).
+  * load_mv_limits() returns five Valued (D43, 24 Nov): cv_rmse_max_pct, min_baseline_days, max_abs_kg_heat_correlation,
+    min_reporting_days, autocorr_warn_above_lag1; a bad value is a ValueError whose message names the offending key (YAML name
+    such as `max_abs_r` / `min_days` / `warn_above_lag1` or the dict name, so the match accepts either).
   * ushma.mv reads config/mv.yaml on every call that gets no `limits=` (no caching), so a changed $USHMA_CONFIG_DIR is seen.
   * fit_baseline(..., limits=Mapping[str, Valued]) overrides the file; baseline_quality_ok(cv, limits=...) likewise.
 Tests marked "divisor" depend on the main-session decision that held-out CV(RMSE) uses divisor n_heldout (not n - p).
@@ -27,7 +28,10 @@ MV_YAML = Path(__file__).resolve().parents[2] / "config" / "mv.yaml"
 # (yaml section, yaml key, loader dict key, regex that the error message must match)
 CV_KEY = ("cv_rmse", "max_pct", "cv_rmse_max_pct", "max_pct")
 DAYS_KEY = ("baseline", "min_days", "min_baseline_days", "min_days|min_baseline_days")
-ALL_KEYS = [CV_KEY, DAYS_KEY]
+REPORTING_KEY = ("reporting", "min_days", "min_reporting_days", "min_days|min_reporting_days")
+CORR_KEY = ("collinearity", "max_abs_r", "max_abs_kg_heat_correlation", "max_abs_r|max_abs_kg_heat_correlation")
+AUTOCORR_KEY = ("autocorrelation", "warn_above_lag1", "autocorr_warn_above_lag1", "warn_above_lag1|autocorr_warn_above_lag1")
+ALL_KEYS = [CV_KEY, DAYS_KEY, REPORTING_KEY, CORR_KEY, AUTOCORR_KEY]
 _ID = lambda k: f"{k[0]}.{k[1]}"      # noqa: E731
 
 
@@ -86,8 +90,14 @@ def _fit(n_fit_days, e_gj=0.0, **kw):
                            input_provenances=("simulated",), **kw)
 
 
+_SHIPPED_LIMITS = config.load_mv_limits()      # read once, before any test points $USHMA_CONFIG_DIR elsewhere
+
+
 def _limits(cv_pct, days):
-    return {"cv_rmse_max_pct": Valued(cv_pct, "%", "assumption"), "min_baseline_days": Valued(days, "days", "assumption")}
+    """All five limits (D43): the two under test replaced, the other three as shipped. A mapping with only two keys is not a
+    complete limits mapping any more (load_mv_limits returns five)."""
+    return dict(_SHIPPED_LIMITS, cv_rmse_max_pct=Valued(cv_pct, "%", "assumption"),
+                min_baseline_days=Valued(days, "days", "assumption"))
 
 
 # ---------------------------------------------------------------------------- the file itself
@@ -96,6 +106,14 @@ def test_mv_yaml_has_both_limits_with_the_spec_values():
     data = _file()
     assert data["cv_rmse"]["max_pct"]["value"] == 20
     assert data["baseline"]["min_days"]["value"] == 14
+
+
+def test_mv_yaml_has_the_three_d43_limits_with_the_user_values():
+    # D43 (user, 24 Nov): 7 valid reporting days, |r| 0.98 for the collinearity fall-back, lag-1 autocorrelation 0.3 for the warning.
+    data = _file()
+    assert data["reporting"]["min_days"]["value"] == 7
+    assert data["collinearity"]["max_abs_r"]["value"] == 0.98
+    assert data["autocorrelation"]["warn_above_lag1"]["value"] == 0.3
 
 
 def test_every_number_in_mv_yaml_is_tagged_assumption():
@@ -111,7 +129,7 @@ def test_every_number_in_mv_yaml_is_tagged_assumption():
             assert isinstance(entry["value"], (int, float)) and not isinstance(entry["value"], bool)
             assert entry["provenance"] == "assumption", f"{section}.{key}"
             count += 1
-    assert count == 2
+    assert count == 5      # D43: the two SPEC section 10 limits plus the three of 24 Nov
 
 
 def test_every_number_carries_a_todo_verify_marker():
@@ -129,16 +147,20 @@ def test_every_number_carries_a_todo_verify_marker():
             j -= 1
         assert any("TODO verify" in text for text in above) or "TODO verify" in line, \
             f"line {number + 1} has no `TODO verify` comment: {line.strip()}"
-    assert seen == 2
+    assert seen == 5       # D43: the two SPEC section 10 limits plus the three of 24 Nov
 
 
 # ---------------------------------------------------------------------------- loading
-def test_load_mv_limits_returns_the_two_tagged_numbers():
+def test_load_mv_limits_returns_the_five_tagged_numbers():
     limits = config.load_mv_limits()
-    assert set(limits) == {"cv_rmse_max_pct", "min_baseline_days"}
+    assert set(limits) == {"cv_rmse_max_pct", "min_baseline_days", "max_abs_kg_heat_correlation", "min_reporting_days",
+                           "autocorr_warn_above_lag1"}
     assert all(isinstance(v, Valued) for v in limits.values())
     assert limits["cv_rmse_max_pct"].value == 20
     assert limits["min_baseline_days"].value == 14
+    assert limits["min_reporting_days"].value == 7
+    assert limits["max_abs_kg_heat_correlation"].value == 0.98
+    assert limits["autocorr_warn_above_lag1"].value == 0.3
     assert all(v.provenance == "assumption" for v in limits.values())
 
 
@@ -155,6 +177,9 @@ def test_control_a_valid_change_is_seen_so_nothing_is_cached(tmp_path, monkeypat
     assert config.load_mv_limits()["cv_rmse_max_pct"].value == 15      # same env still pointing at the copy
     limits = _load_modified(tmp_path, monkeypatch, _set(DAYS_KEY, 10))
     assert limits["min_baseline_days"].value == 10
+    assert _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, 3))["min_reporting_days"].value == 3
+    assert _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, 0.9))["max_abs_kg_heat_correlation"].value == 0.9
+    assert _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, 0.5))["autocorr_warn_above_lag1"].value == 0.5
 
 
 # ---------------------------------------------------------------------------- the limits drive ushma.mv
@@ -310,9 +335,67 @@ def test_a_day_count_of_one_is_the_smallest_accepted(tmp_path, monkeypatch):
     assert _load_modified(tmp_path, monkeypatch, _set(DAYS_KEY, 1))["min_baseline_days"].value == 1
 
 
+@pytest.mark.parametrize("key", ALL_KEYS, ids=_ID)
 @pytest.mark.parametrize("bad", ["20", None, True], ids=repr)
-def test_a_value_that_is_not_a_number_is_rejected(tmp_path, monkeypatch, bad):
-    # YAML `max_pct: {value: "20"}` (a string), null or a bool is not a number.
+def test_a_value_that_is_not_a_number_is_rejected(tmp_path, monkeypatch, key, bad):
+    # YAML `max_pct: {value: "20"}` (a string), null or a bool is not a number (a bool would pass as 1 for the day counts and
+    # for max_abs_r, so it needs its own rejection). Extended to all five keys (D43).
     _load_modified(tmp_path, monkeypatch)
-    with pytest.raises(ValueError, match=CV_KEY[3]):
-        _load_modified(tmp_path, monkeypatch, _set(CV_KEY, bad))
+    with pytest.raises(ValueError, match=key[3]):
+        _load_modified(tmp_path, monkeypatch, _set(key, bad))
+
+
+# ---- the three D43 keys: their own ranges ------------------------------------------------------------------------------------
+@pytest.mark.parametrize("bad", [0, -1, -7, 7.5, 0.5, 6.999, math.inf, math.nan], ids=repr)
+def test_a_bad_reporting_day_count_is_rejected(tmp_path, monkeypatch, bad):
+    # loader docstring: "the day counts whole numbers >= 1" (reporting.min_days)
+    _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, 10))        # control: a valid change loads
+    with pytest.raises(ValueError, match=REPORTING_KEY[3]):
+        _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, bad))
+
+
+@pytest.mark.parametrize("good", [1, 7, 30, 7.0], ids=repr)
+def test_whole_reporting_day_counts_are_accepted(tmp_path, monkeypatch, good):
+    assert _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, good))["min_reporting_days"].value == good
+
+
+@pytest.mark.parametrize("bad", [0, 0.0, -0.5, -1, 1.0001, 1.5, 2, math.inf, -math.inf, math.nan], ids=repr)
+def test_a_correlation_limit_outside_zero_to_one_is_rejected(tmp_path, monkeypatch, bad):
+    # loader docstring: "the correlation limit in (0, 1]": zero and below, above one, and non-finite are refused.
+    _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, 0.9))            # control: a valid change loads
+    with pytest.raises(ValueError, match=CORR_KEY[3]):
+        _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, bad))
+
+
+@pytest.mark.parametrize("good", [1, 1.0, 0.98, 0.5, 0.0001], ids=repr)
+def test_a_correlation_limit_in_zero_exclusive_to_one_inclusive_is_accepted(tmp_path, monkeypatch, good):
+    # (0, 1]: one itself is allowed (nothing is ever above 1, so the fall-back is off), the tiny positive too.
+    assert _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, good))["max_abs_kg_heat_correlation"].value == good
+
+
+@pytest.mark.parametrize("bad", [-0.001, -1, 1, 1.0, 1.0001, 1.5, 2, math.inf, -math.inf, math.nan], ids=repr)
+def test_an_autocorrelation_level_outside_zero_inclusive_to_one_exclusive_is_rejected(tmp_path, monkeypatch, bad):
+    # loader docstring: "the autocorrelation warning level in [0, 1)": negative, one or above, and non-finite are refused.
+    _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, 0.5))        # control: a valid change loads
+    with pytest.raises(ValueError, match=AUTOCORR_KEY[3]):
+        _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, bad))
+
+
+@pytest.mark.parametrize("good", [0, 0.0, 0.3, 0.5, 0.9999], ids=repr)
+def test_an_autocorrelation_level_in_zero_inclusive_to_one_exclusive_is_accepted(tmp_path, monkeypatch, good):
+    # [0, 1): zero itself is allowed (warn on any positive autocorrelation).
+    assert _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, good))["autocorr_warn_above_lag1"].value == good
+
+
+def test_the_boundary_values_of_the_three_ranges_differ_as_documented(tmp_path, monkeypatch):
+    # The three ranges side by side, so a swapped bound is caught: 1 is valid for the correlation limit and the day counts,
+    # invalid for the autocorrelation level; 0 is valid only for the autocorrelation level.
+    assert _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, 1))["max_abs_kg_heat_correlation"].value == 1
+    assert _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, 1))["min_reporting_days"].value == 1
+    with pytest.raises(ValueError):
+        _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, 1))
+    assert _load_modified(tmp_path, monkeypatch, _set(AUTOCORR_KEY, 0))["autocorr_warn_above_lag1"].value == 0
+    with pytest.raises(ValueError):
+        _load_modified(tmp_path, monkeypatch, _set(CORR_KEY, 0))
+    with pytest.raises(ValueError):
+        _load_modified(tmp_path, monkeypatch, _set(REPORTING_KEY, 0))
