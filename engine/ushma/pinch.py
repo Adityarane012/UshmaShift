@@ -13,12 +13,24 @@ from ushma.types import HeatPumpPlacement, PinchResult, Stream, TimeSlicePinchRe
 _EPS = 1e-9   # numerical tolerance for float comparisons (GJ and °C), not a physical constant
 
 
+def _check_stream_lists(hot: object, cold: object) -> None:
+    """Both stream collections must be a list or tuple, checked before anything is iterated.
+
+    A generator would be consumed by the first pass and then read as empty (a silent wrong number);
+    None, a set or any other type is also refused. Raises ValueError. SPEC §6.
+    """
+    for kind, streams in (("hot", hot), ("cold", cold)):
+        if not isinstance(streams, (list, tuple)):
+            raise ValueError(f"{kind} streams must be a list or tuple of Stream, got {type(streams).__name__}")
+
+
 def _check_streams(hot: Sequence[Stream], cold: Sequence[Stream]) -> None:
     """Reject streams that would give a silent wrong number (engine rule: never NaN, never a flipped sign).
 
-    Every item must be a Stream, every field must be finite, cp_mj_per_k ≥ 0, a hot stream must cool and a
+    Both collections must be a list or tuple (not a generator, None or a set). Every item must be a Stream, every field must be finite, cp_mj_per_k ≥ 0, a hot stream must cool and a
     cold stream must heat. CP = 0 is allowed (zero duty, no effect). Raises ValueError. Units: °C, MJ/K. SPEC §6.
     """
+    _check_stream_lists(hot, cold)
     for kind, streams in (("hot", hot), ("cold", cold)):
         for s in streams:
             if not isinstance(s, Stream):
@@ -48,7 +60,11 @@ def problem_table(hot: Sequence[Stream], cold: Sequence[Stream], dt_min_k: float
 
     pinch_shifted_c is the coldest shifted temperature with zero heat flow and
     pinch_shifted_top_c the hottest; they are equal for an ordinary single pinch.
+
+    `hot` and `cold` must each be a list or tuple of Stream; a generator, None, a set or any other
+    collection raises ValueError before anything is consumed.
     """
+    _check_stream_lists(hot, cold)
     if not hot and not cold:
         raise ValueError("problem_table needs at least one stream")
     if not math.isfinite(dt_min_k) or dt_min_k < 0:
@@ -114,6 +130,7 @@ def composite_curves(
     Returns (hot_curve, cold_curve); each is a tuple of (enthalpy_gj, temp_c) points, ascending in both,
     at actual (unshifted) temperatures, with enthalpy relative to the curve's own coldest point. An empty
     side gives an empty curve. The horizontal offset between the curves is not set here (for the UI).
+    `hot` and `cold` must each be a list or tuple of Stream (ValueError otherwise, e.g. a generator or None).
     """
     _check_streams(hot, cold)
     return _composite(hot), _composite(cold)
@@ -138,6 +155,7 @@ def time_slice_pinch(
     No wrap-around: stored heat is only drawn by later slices. One slice holding everything gives 0.
     A slice with no streams is an idle period (contributes 0); if every slice is idle the result is 0 and 0.
     Raises ValueError for no slices, a slice that is not a (hot, cold) pair, malformed streams or a bad dt_min_k.
+    Within a pair, hot and cold must each be a list or tuple of Stream; a generator, None or a set is a ValueError.
 
     The matching of released heat to later demand is FIFO (oldest stored heat is drawn first), so
     required_tank_gj is a conservative upper bound on the tank needed (D44), not an optimum. It is an estimate:
