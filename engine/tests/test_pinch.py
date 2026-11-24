@@ -608,6 +608,7 @@ def test_property_sliced_recovery_at_most_time_average(slices, dt):
     and the required tank is never negative."""
     all_hot = [s for h, _ in slices for s in h]
     all_cold = [s for _, c in slices for s in c]
+    assume(all_hot or all_cold)          # SPEC GAP: an empty problem is rejected (ValueError), as in the other property tests
     avg = pinch.problem_table(all_hot, all_cold, dt).max_recovery_gj
     r = _time_slice(slices, dt)
     assert -TOL <= r.recovery_gj <= avg + TOL
