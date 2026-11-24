@@ -423,6 +423,9 @@ def test_when_the_contract_is_below_the_base_load_neither_finds_a_plan(name, day
     assert plan.status == "infeasible", name
     assert plan.slots == () and plan.totals is None and plan.message.strip(), name
     assert vp.check_status_shape(plan) == [], name
+    # Decision of 24 Nov: baseline (a) breaks the contract demand too, so it is infeasible as well.
+    a = dispatch.baseline_no_heat_pump(day)
+    assert a.status == "infeasible" and a.slots == () and a.totals is None and a.message.strip(), name
 
 
 def test_contract_exactly_at_the_base_load_leaves_zero_heat_pump_and_is_feasible():

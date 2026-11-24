@@ -617,23 +617,13 @@ def _base_kva_of(scenario: dict) -> tuple[float, ...]:
 SCENARIO_FILES = sorted(glob.glob(str(SCENARIO_DIR / "*.json")))
 STRATEGIES = ("plan", "no_heat_pump", "run_on_demand")
 
-# Known finding, kept visible instead of hidden: with a 10 kVA contract the plant's own load (about 52.6 kVA, no heat pump) is above the
-# contract in all 96 slots. SPEC section 8 puts the contract limit on the heat pump's draw, so the "no heat pump" baseline is a plan
-# the dispatcher calls optimal and the validator calls a contract breach. Strict, so it turns red the day the rule is settled either way.
-KNOWN_CONTRACT_FINDING = {("contract_too_small", "no_heat_pump")}
+# Decision of 24 Nov: a baseline that breaks the contract demand is a bug. In contract_too_small the plant's own load (about 52.6 kVA)
+# is above the 10 kVA contract in all 96 slots, so the plan and both baselines come back infeasible, with no slots.
+EXPECTED_INFEASIBLE = {("contract_too_small", strategy) for strategy in STRATEGIES}
 
 
 def _scenario_params():
-    params = []
-    for path in SCENARIO_FILES:
-        name = Path(path).stem
-        for strategy in STRATEGIES:
-            marks = []
-            if (name, strategy) in KNOWN_CONTRACT_FINDING:
-                marks.append(pytest.mark.xfail(strict=True, reason="plant's own load exceeds the 10 kVA contract; SPEC section 8 applies the "
-                                                                    "contract to the heat pump only (see KNOWN_CONTRACT_FINDING)"))
-            params.append(pytest.param(path, strategy, id=f"{name}-{strategy}", marks=marks))
-    return params
+    return [pytest.param(path, strategy, id=f"{Path(path).stem}-{strategy}") for path in SCENARIO_FILES for strategy in STRATEGIES]
 
 
 def _load(path: str, strategy: str):
@@ -652,7 +642,14 @@ def test_scenario_files_exist():
 def test_scenario_plan_has_zero_violations(path, strategy):
     scenario, block = _load(path, strategy)
     plan = _plan_from_json(block)
-    base_kva = () if strategy == "no_heat_pump" or block["slots"] is None else _base_kva_of(scenario)
+    if (Path(path).stem, strategy) in EXPECTED_INFEASIBLE:
+        # No plan, so no violations; but the scenario must really say so, not pass by having nothing to check.
+        assert block["status"] == "infeasible" and block["slots"] is None and block["totals"] is None
+        assert "Contract demand" in block["message"]
+        assert plan.slots == () and vp.validate_plan(plan, _inputs_from_scenario(scenario)) == []
+        return
+    assert block["status"] != "infeasible" and block["slots"] is not None
+    base_kva = () if strategy == "no_heat_pump" else _base_kva_of(scenario)
     violations = vp.validate_plan(plan, _inputs_from_scenario(scenario, base_kva))
     assert violations == [], "\n".join(f"slot {v.slot} {v.constraint}: expected {v.expected}, actual {v.actual}, tol {v.tolerance} {v.detail}"
                                        for v in violations[:10])
@@ -672,12 +669,43 @@ def test_infeasible_scenario_plans_say_why_and_carry_no_slots(path):
             assert block["slots"] is not None and block["totals"] is not None
 
 
-def test_contract_too_small_no_heat_pump_baseline_trips_the_contract_rule_only():
-    """The visible half of KNOWN_CONTRACT_FINDING: exactly the contract rule fires, in all 96 slots, and nothing else does."""
+def test_contract_too_small_no_heat_pump_baseline_is_infeasible_and_carries_no_slots():
+    """The scenario file says the plant's own load breaks the contract: status infeasible, no slots, no totals, a message."""
     scenario, block = _load(str(SCENARIO_DIR / "contract_too_small.json"), "no_heat_pump")
-    violations = vp.validate_plan(_plan_from_json(block), _inputs_from_scenario(scenario))
+    assert block["status"] == "infeasible" and block["slots"] is None and block["totals"] is None
+    assert "Contract demand" in block["message"]
+    assert vp.validate_plan(_plan_from_json(block), _inputs_from_scenario(scenario)) == []     # no plan, no violations
+
+
+def _plant_over_contract_plan() -> tuple[DispatchPlan, vp.PlanInputs]:
+    """A no-heat-pump plan on the 4-slot hand day whose own load (52.6 kVA in every slot) is above a 10 kVA contract. Built by hand,
+    so it does not depend on any scenario file. Boiler serves all heat; slot_h = 6 h, boiler x distribution = 0.6, distribution 0.8.
+    boiler_kw_th = (eligible - recovered) + boiler_only + non_recipe: 105, 95, 95, 105 ; output = that / 0.8."""
+    only = (10.0, 0.0, 0.0, 10.0)
+    slots = []
+    for t, o in enumerate(only):
+        boiler = (100.0 - 10.0) + o + 5.0
+        slots.append(_slot(t, (5.0, 5.0, 10.0, 10.0)[t], 100.0, o, 5.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 90.0, o, boiler, boiler / 0.8, 52.6))
+    boiler_kwh_th = sum(s.boiler_kw_th for s in slots) * 6.0                        # 2400
+    fuel_gj = boiler_kwh_th / 0.6 / 277.78                                          # SPEC section 2: GJ = 277.78 kWh
+    coal_rs_per_gj = 10.0 / (5000.0 * 4.1868 / 1000.0) * 1000.0                    # 477.6918 rs per GJ of fuel
+    totals = DispatchTotals(
+        cost_rs=fuel_gj * coal_rs_per_gj, fuel_cost_rs=fuel_gj * coal_rs_per_gj, electricity_cost_rs=0.0, fuel_gj=fuel_gj, hp_elec_kwh=0.0,
+        hp_heat_kwh_th=0.0, boiler_heat_kwh_th=boiler_kwh_th, recovered_kwh_th=240.0, tank_loss_kwh_th=0.0, co2_t=fuel_gj * 0.0906,
+        peak_kva=52.6, peak_boiler_output_kw_th=105.0 / 0.8)
+    plan = DispatchPlan(strategy="no_heat_pump", status="optimal", message="", slots=tuple(slots), totals=totals)
+    return plan, dataclasses.replace(HAND_INPUTS, contract_kva=10.0)
+
+
+def test_a_plan_with_the_plant_over_the_contract_trips_the_contract_rule_only():
+    """What the validator would say about a no-heat-pump plan that someone labelled optimal while the plant's own load is over the
+    contract: exactly the contract rule, in every slot, and nothing else. With the contract at 52.6 it is valid."""
+    plan, inputs = _plant_over_contract_plan()
+    assert vp.validate_plan(plan, dataclasses.replace(inputs, contract_kva=52.6)) == []
+    violations = vp.validate_plan(plan, inputs)
     assert vp.constraint_names(violations) == {vp.PLANT_KVA_CONTRACT}
-    assert len(violations) == 96
+    assert sorted(v.slot for v in violations) == [0, 1, 2, 3]
+    assert all(v.expected == 10.0 and v.actual == pytest.approx(52.6) for v in violations)
 
 
 @pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: Path(p).stem)

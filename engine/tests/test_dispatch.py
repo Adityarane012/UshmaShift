@@ -8,7 +8,7 @@ import re
 import time
 
 import pytest
-from hypothesis import HealthCheck, example, given, settings
+from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
 
 import validate_plan as vp
@@ -244,8 +244,10 @@ def test_contract_demand_below_the_plants_own_load_is_infeasible_in_plain_words(
     assert p.status == "infeasible" and p.slots == () and p.totals is None
     assert "Contract demand" in p.message and "96 slots (00:00–24:00)" in p.message
     assert dispatch.baseline_run_on_demand(tight).status == "infeasible"
-    a = dispatch.baseline_no_heat_pump(tight)                            # no heat pump: nothing to schedule
-    assert a.status == "optimal" and any("above the 40 kVA contract" in w for w in a.warnings)
+    # Decision of 24 Nov: a baseline that breaks the contract demand is a bug, so (a) is infeasible too, in the same words.
+    a = dispatch.baseline_no_heat_pump(tight)
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+    assert "Contract demand" in a.message and "96 slots (00:00–24:00)" in a.message
 
 
 def test_contract_demand_just_above_base_load_throttles_the_heat_pump(inp):
@@ -774,6 +776,130 @@ def test_contract_exceeded_in_one_slot_only_is_infeasible_and_says_how_many_slot
     _validate(day, p)
 
 
+# ------------------------------------------------------------------ baseline (a) and the contract demand (decision of 24 Nov)
+# A baseline that breaks the contract demand is a bug. When the plant's own base_kva is above contract_kva in any slot,
+# baseline (a) returns what (b) and the LP return: status "infeasible", no slots, no totals, a message naming the contract
+# demand. When base never exceeds the contract, (a) is unchanged. Strategy names are the three of types.DispatchPlan.
+def test_baseline_a_over_the_contract_in_one_slot_is_infeasible_in_plain_words():
+    day = tiny(base_kva=(10.0, 10.0, 70.0, 10.0), contract_kva=60.0)
+    a = dispatch.baseline_no_heat_pump(day)
+    assert a.strategy == "no_heat_pump"
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+    assert "Contract demand" in a.message and re.search(r"\b1 slots?\b", a.message)
+    assert not re.search(r"Traceback|Error|nan|None", a.message)
+    _validate(day, a)
+
+
+def test_baseline_a_over_the_contract_in_every_slot_names_all_the_slots():
+    day = tiny(contract_kva=5.0)                                          # base 10 kVA in all 4 slots
+    a = dispatch.baseline_no_heat_pump(day)
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+    assert "Contract demand" in a.message and re.search(r"\b4 slots\b", a.message)
+
+
+def test_baseline_a_over_the_contract_on_the_reference_day_is_infeasible(inp):
+    tight = dataclasses.replace(inp, contract_kva=10.0)                   # the contract_too_small scenario: base is about 52.6 kVA
+    a = dispatch.baseline_no_heat_pump(tight)
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+    assert "Contract demand" in a.message and "96 slots (00:00–24:00)" in a.message
+
+
+def test_baseline_a_over_the_contract_in_one_slot_of_the_reference_day_only(inp):
+    base = list(inp.base_kva)
+    base[40] = inp.contract_kva + 5.0
+    a = dispatch.baseline_no_heat_pump(dataclasses.replace(inp, base_kva=tuple(base)))
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+    assert "Contract demand" in a.message and re.search(r"\b1 slots?\b", a.message)
+
+
+def test_baseline_a_exactly_at_the_contract_is_optimal():
+    # base = contract = 10 kVA: the plant's load reaches the contract and does not exceed it. Feasible, as (b) and the LP are
+    # (see test_contract_equal_to_base_load_leaves_no_headroom_for_the_heat_pump). (a) costs 2400 kWh_th x 2 = 4800.
+    a = dispatch.baseline_no_heat_pump(tiny(contract_kva=10.0))
+    assert a.status == "optimal" and a.slots and a.totals is not None
+    assert a.totals.cost_rs == pytest.approx(4800, **BASELINE_RS)
+    assert a.totals.peak_kva == pytest.approx(10.0, abs=1e-9)
+
+
+def test_baseline_a_within_float_rounding_of_the_contract_is_optimal():
+    # 0.1 + 0.2 is 0.30000000000000004 in floating point. A load that equals the contract to rounding is not over it.
+    day = tiny(base_kva=(0.1 + 0.2,) * 4, contract_kva=0.3)
+    assert dispatch.baseline_no_heat_pump(day).status == "optimal"
+    assert dispatch.baseline_run_on_demand(day).status == "optimal"       # the same reading as the baseline that already existed
+
+
+def test_baseline_a_clearly_over_the_contract_by_a_small_amount_is_infeasible():
+    # 1 kVA over a 10 kVA contract is over, however small a share it is.
+    a = dispatch.baseline_no_heat_pump(tiny(base_kva=(10.0, 11.0, 10.0, 10.0), contract_kva=10.0))
+    assert a.status == "infeasible" and a.slots == () and a.totals is None
+
+
+def test_baseline_a_under_the_contract_is_unchanged():
+    # Same numbers as before the decision: a = 4800 (SPEC §8 baseline (a): the boiler serves all heat), no heat pump, kVA = base.
+    a = dispatch.baseline_no_heat_pump(tiny())
+    assert a.status == "optimal" and a.totals.cost_rs == pytest.approx(4800, **BASELINE_RS)
+    assert a.totals.hp_heat_kwh_th == 0 and a.totals.hp_elec_kwh == 0 and a.totals.electricity_cost_rs == 0
+    assert a.totals.fuel_cost_rs == pytest.approx(4800, **BASELINE_RS)
+    assert all(s.hp_kw_th == 0 and s.hp_kw_e == 0 and s.plant_kva == pytest.approx(10.0) for s in a.slots)
+    _validate(tiny(), a)
+
+
+def test_baseline_a_numbers_do_not_depend_on_how_far_under_the_contract_the_plant_is():
+    # Metamorphic: a contract that is not exceeded changes nothing about (a). At 10 kVA (equal) and 1000 kVA the plans are equal.
+    at_limit = dispatch.baseline_no_heat_pump(tiny(contract_kva=10.0))
+    roomy = dispatch.baseline_no_heat_pump(tiny(contract_kva=1000.0))
+    assert at_limit.slots == roomy.slots and at_limit.totals == roomy.totals and at_limit.status == roomy.status == "optimal"
+
+
+def test_baseline_a_reference_day_under_the_contract_keeps_its_spec_cost(inp):
+    # SPEC §9 / test_scenarios: the reference day's baseline (a) costs 43,994 rs per day, optimal.
+    a = dispatch.baseline_no_heat_pump(inp)
+    assert a.status == "optimal" and a.totals.cost_rs == pytest.approx(43994, abs=1)
+
+
+@pytest.mark.parametrize("change", [
+    dict(contract_kva=5.0),
+    dict(base_kva=(10.0, 10.0, 70.0, 10.0), contract_kva=60.0),
+    dict(base_kva=(70.0, 10.0, 10.0, 10.0), contract_kva=60.0),            # first slot
+    dict(base_kva=(10.0, 10.0, 10.0, 70.0), contract_kva=60.0),            # last slot
+], ids=["every_slot", "middle_slot", "first_slot", "last_slot"])
+def test_all_three_strategies_agree_the_day_is_infeasible_when_base_exceeds_the_contract(change):
+    day = tiny(**change)
+    for strategy in STRATEGIES:
+        p = strategy(day)
+        assert p.status == "infeasible", strategy.__name__
+        assert p.slots == () and p.totals is None, strategy.__name__
+        assert "Contract demand" in p.message, strategy.__name__
+
+
+def test_all_three_strategies_agree_on_the_reference_day_with_dataclasses_replace(inp):
+    for contract_kva in (10.0, 40.0):                                      # both below the 52.6 kVA own load
+        tight = dataclasses.replace(inp, contract_kva=contract_kva)
+        assert {s(tight).status for s in STRATEGIES} == {"infeasible"}
+        assert {s(tight).slots for s in STRATEGIES} == {()}
+
+
+@pytest.mark.parametrize("contract_kva", [10.0, 10.5, 60.0, 1000.0])
+def test_all_three_strategies_are_optimal_together_when_base_does_not_exceed_the_contract(contract_kva):
+    assert {s(tiny(contract_kva=contract_kva)).status for s in STRATEGIES} == {"optimal"}
+
+
+@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(base=st.lists(st.floats(min_value=0.0, max_value=100.0), min_size=4, max_size=4),
+       contract=st.floats(min_value=0.0, max_value=100.0))
+def test_property_a_is_infeasible_exactly_when_b_is_and_exactly_when_base_exceeds_the_contract(base, contract):
+    # The contract rule is about the plant's own load only, so (a), (b) and the LP give one answer. Values within 1e-6 of
+    # the contract are skipped: that is the tolerance question, tested above on its own.
+    assume(all(abs(b - contract) > 1e-6 for b in base))
+    day = tiny(base_kva=tuple(base), contract_kva=contract)
+    over = any(b > contract for b in base)
+    a, b_plan, lp = dispatch.baseline_no_heat_pump(day), dispatch.baseline_run_on_demand(day), dispatch.solve(day)
+    assert (a.status == "infeasible") == over
+    assert a.status == b_plan.status == lp.status
+    if not over:
+        assert a.status == "optimal" and a.totals.cost_rs == pytest.approx(4800, **BASELINE_RS)
+
+
 # ------------------------------------------------------------------ rules about which heat the heat pump may serve (L139, invariant 4)
 def test_boiler_only_heat_stays_on_the_boiler_whatever_electricity_costs():
     # L139: boiler-only_t is served by the boiler, a constant. Eligible 0, boiler-only 600 per slot, electricity nearly free:
@@ -988,7 +1114,8 @@ def test_nonsense_input_is_never_planned_as_if_it_were_fine(change):
                                     dict(base_kva=(-5.0, 10.0, 10.0, 10.0))], ids=lambda c: next(iter(c)) + "=" + str(next(iter(c.values()))))
 def test_nonsense_electrical_input_is_never_planned_as_if_it_were_fine(change):
     # pf must be in (0, 1]: kVAh = kWh / pf (SPEC §1). Contract negative and negative base load are not physical.
-    # Not applied to baseline (a): whether it must respect the contract is an open question, and it ignores pf.
+    # Baseline (a) is left out: it does not use pf, and a bad pf alone is not what makes it infeasible. Its contract rule is
+    # tested in the "baseline (a) and the contract demand" section below.
     for strategy in (dispatch.solve, dispatch.baseline_run_on_demand):
         _refused_or_infeasible(strategy, tiny(**change))
 
@@ -1143,9 +1270,9 @@ def test_tiny_day_is_deterministic():
 
 def test_infeasible_plan_has_the_documented_shape_when_the_contract_is_below_the_base_load():
     # types.DispatchPlan: infeasible -> no slots, no totals, a message. Contract below the base load in every slot.
-    # Baseline (a) is deliberately not asserted: whether it must respect the contract is an open question.
+    # Baseline (a) is included since the decision of 24 Nov: a baseline that breaks the contract demand is a bug.
     day = tiny(contract_kva=5.0)
-    for strategy in (dispatch.solve, dispatch.baseline_run_on_demand):
+    for strategy in STRATEGIES:
         p = strategy(day)
         assert p.status == "infeasible" and p.slots == () and p.totals is None and p.message.strip()
         _validate(day, p)
