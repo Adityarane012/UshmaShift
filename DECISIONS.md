@@ -505,43 +505,65 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   instructions to an agent, not technical locks; only the commit guards and the detector-isolation test (D40) are enforced by code. The
   write-up must say this, not claim independent verification.
 
-## D42. How the detectors read the gaps in SPEC 7 and 7a — Proposed (24 Nov), needs the user's confirmation
+## D42. How the detectors read the gaps in SPEC 7 and 7a — Accepted with changes (24 Nov)
 Written by the main session after the detector sitting and its review; the detector session could not decide these, SPEC is silent.
+The user accepted it on 24 Nov with the changes marked **(user)** below.
 - **Thresholds.** SPEC gives no detection thresholds, minimum durations or de-bounce gaps. They live in `config/detectors.yaml`, each
   `provenance: assumption` with `TODO verify`, and no threshold is a constant in code (invariant 7).
 - **Baselines are the run median** for O2 and condensate return, because SPEC 7a says channels are constant without a fault. Known
-  limitation: a symptom covering more than half the run, or a slip on more than half the days, is read as normal.
+  limitation, to be stated in the write-up: a symptom covering more than half the run, or a slip on more than half the days, is
+  read as normal. **(user)** The injector therefore caps the duration of every fault it draws at 40 % of the run
+  (`config/faults.yaml` `limits.max_duration_fraction_of_run`, an assumption), so the evaluation stays inside the detectors'
+  stated assumption. Explicit faults passed to `simulate()` are applied as given.
 - **Condensate kind.** Dump and steam trap look alike in the telemetry (SPEC 7a), so every condensate event is labelled `condensate_dump`.
+  **(user)** The evaluation scores condensate at **family level** (steam trap and dump together) as the primary metric and reports
+  per-kind recall as a secondary figure, because the detectors cannot tell the two apart by design and per-kind recall would
+  penalise a deliberate choice. This is an evaluation-protocol rule, fixed before the evaluation seed exists.
 - **Fouling trend** is stack temperature above the level just after the last cleaning, with no load or O2 term (SPEC 7a: stack
   temperature has no load or O2 dependence in this version). Flat until an onset day, then linear; cumulative extra coal is
   k·b·(t−t0)²/2 and the cleaning is due at t0 + sqrt(2·cost/(k·b)).
-- **Seven days.** UI_SPEC 4.5 says "need 7 days to project a date". Read as 7 days of total history; after a cleaning the trend may be
-  fitted on as little as 2 days (`min_segment_days`). If that is too eager, raise `min_segment_days` to 7.
+- **Seven days.** UI_SPEC 4.5 says "need 7 days to project a date". Read as 7 days of total history. **(user)** After a cleaning the
+  trend needs 7 days too: `min_segment_days` is 7, not 2. A two-day trend on a fouling curve mostly measures the daily cycle. The
+  cost is fewer forecasts right after a cleaning.
 - **Tuning history.** One threshold was moved once after the first dev-seed score: the heat-exchanger de-bounce gap, 360 to 1440 min,
   because the same ramp repeats daily (SPEC 7a, PLAN 6d "one fault, one event"). It was the only change made after scoring. Dev-seed
   scores are development numbers, not results.
 - **Missing, not invented:** indirect boiler efficiency (waits on the BEE Guide Book 2 worked example, Q17), rupees or coal per waste
   event (SPEC 7 has no formula), `cleaning_cost_rs` (not in config; the dev scoring script uses a labelled placeholder).
 - **SPEC 7a wording to correct:** it says detectors may use the Fault classes from `types.py`; D40 and `test_detector_isolation.py`
-  forbid them in detector code.
+  forbid them in detector code. Done (D44).
+- **Re-freeze (user).** The tag `detectors-frozen` at `756f32b` is stale: `min_segment_days` and the evaluation protocol changed
+  after it. Once the changes are green, the freeze moves to the tag `detectors-frozen-v2`, and the evaluator checks that
+  `boiler.py`, `health.py` and `config/detectors.yaml` are unchanged since that tag. The evaluation seed does not exist until then.
+- **To disclose in the write-up:** the one threshold changed after scoring (hx de-bounce, 360 to 1440 min), the missing load and O2
+  correction on stack temperature, and the median-baseline limitation above.
 
-## D43. M&V conventions where SPEC 10 is silent — Proposed (24 Nov), needs the user's confirmation
+## D43. M&V conventions where SPEC 10 is silent — Accepted with changes (24 Nov)
 SPEC 10 names the model, the 20 % limit and the 90 % interval but gives no formula for CV(RMSE) or the interval. `mv.py` states each
-convention in its docstring as an assumption; the main session proposes them here.
+convention in its docstring as an assumption; the main session proposes them here. The user accepted it on 24 Nov with the
+answers marked **(user)** below.
 - **Baseline.** Fuel GJ/day = a + b·kg + c·compiled heat, ordinary least squares, on at least 14 valid days (NaN days are dropped before
   fitting and not counted). Exactly collinear or constant regressors are dropped with a note. Held-out days are separate input.
+  **(user) Collinearity:** if |r(kg, compiled heat)| over the fit days is above 0.98 (`collinearity.max_abs_r`), fit compiled heat
+  only, record it in the result (`BaselineFit.collinear_fallback`, `kg_heat_correlation`) and warn in `note`. Never refuse for it:
+  M&V needs stable predictions, not interpretable coefficients, and a fixed fallback is more stable than a warning alone.
 - **CV(RMSE) on the held-out days uses divisor n_heldout**, not n − p: the held-out days are out of sample, so the fitted coefficients were
   not fitted on them. The first version divided by n − p, which doubled the figure with four held-out days (a real 12 % baseline read
   24 % and was refused); the M&V review caught it. CV = sqrt(Σ residual²/n_heldout) / mean(held-out metered fuel) × 100.
-- **Limits in `config/mv.yaml`:** 20 % and 14 days, `provenance: assumption`, `TODO verify`.
+- **Limits in `config/mv.yaml`:** 20 % and 14 days, `provenance: assumption`, `TODO verify`. **(user)** Also: at least 7 valid
+  reporting days (`reporting.min_days`); fewer returns status `insufficient_data` and no savings figure.
 - **Interval.** 90 % prediction interval for the summed saving: Σ ± t(0.95, dof)·sqrt(s²·N + gᵀCg), pooled residual variance, dof =
   (n_fit − p) + n_heldout, g = (N, Σkg, Σheat). Assumes independent, constant-variance daily noise; positive autocorrelation would make
-  it too narrow. The UI copy must say so.
+  it too narrow. The UI copy must say so. **(user)** The report also carries the lag-1 autocorrelation of the baseline-fit residuals
+  (`SavingsReport.residual_autocorr_lag1`) and sets `interval_may_be_narrow` when it is above 0.3
+  (`autocorrelation.warn_above_lag1`).
+- **(user) Tagging.** The counterfactual is `estimated`, even when every input is measured.
+- **(user) Meter noise in the evaluation:** about 1 % (`config/eval_protocol.yaml`, an assumption). A noise-free meter makes CV(RMSE)
+  near zero, which says only that the regression form holds, not that a real meter would pass. The file holds no seed, so
+  `config/eval.yaml` stays seed-only (D40).
 - **Fuel GJ only.** Electricity, rupees and bias (PROJECT 8) are not implemented: SPEC 10 defines none. Invariant 2 holds because nothing
   is netted into one energy number.
-- **Open for the user:** the near-collinearity rule (today only an exact duplicate is dropped; compiled heat and kg will usually be
-  correlated at ~0.99, not 1), a minimum number of valid reporting days, and whether an all-measured input set may tag a regression
-  counterfactual `measured`.
+- **Resolved by the user (24 Nov):** the near-collinearity rule, the minimum reporting days and the counterfactual tag, as above.
 
 ## D44. Decisions taken on the testing-session findings — Accepted (24 Nov)
 Made by the user after the role-separated testing session. Each item answers one finding.
