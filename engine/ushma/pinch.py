@@ -1,7 +1,6 @@
 """E3 Auto-Pinch: problem table algorithm, Linnhoff (SPEC §6).
 
 Our own implementation — no pinch framework is imported (D15).
-REVIEW LINE BY LINE before the demo; the jury will ask about this file.
 Composite curves, the time-slice cascade with required tank, and the heat-pump placement check are below.
 """
 from __future__ import annotations
@@ -17,11 +16,13 @@ _EPS = 1e-9   # numerical tolerance for float comparisons (GJ and °C), not a ph
 def _check_streams(hot: Sequence[Stream], cold: Sequence[Stream]) -> None:
     """Reject streams that would give a silent wrong number (engine rule: never NaN, never a flipped sign).
 
-    Every field must be finite, cp_mj_per_k ≥ 0, a hot stream must cool and a cold stream must heat.
-    CP = 0 is allowed (zero duty, no effect). Raises ValueError. Units: °C, MJ/K. SPEC §6.
+    Every item must be a Stream, every field must be finite, cp_mj_per_k ≥ 0, a hot stream must cool and a
+    cold stream must heat. CP = 0 is allowed (zero duty, no effect). Raises ValueError. Units: °C, MJ/K. SPEC §6.
     """
     for kind, streams in (("hot", hot), ("cold", cold)):
         for s in streams:
+            if not isinstance(s, Stream):
+                raise ValueError(f"{kind} stream list must contain only Stream objects, got {s!r}")
             if not all(math.isfinite(v) for v in (s.t_supply_c, s.t_target_c, s.cp_mj_per_k)):
                 raise ValueError(f"{kind} stream has a non-finite value: {s}")
             if s.cp_mj_per_k < 0:
@@ -136,7 +137,11 @@ def time_slice_pinch(
 
     No wrap-around: stored heat is only drawn by later slices. One slice holding everything gives 0.
     A slice with no streams is an idle period (contributes 0); if every slice is idle the result is 0 and 0.
-    Raises ValueError for no slices, malformed streams or a bad dt_min_k.
+    Raises ValueError for no slices, a slice that is not a (hot, cold) pair, malformed streams or a bad dt_min_k.
+
+    The matching of released heat to later demand is FIFO (oldest stored heat is drawn first), so
+    required_tank_gj is a conservative upper bound on the tank needed (D44), not an optimum. It is an estimate:
+    the API must tag it `estimated`.
 
     ASSUMPTION (simplification): the temperature quality of stored heat is not checked; stored heat is treated as
     usable by any later cold demand, bounded by the time-average recovery cap above. required_tank_gj is stored
@@ -152,7 +157,7 @@ def time_slice_pinch(
     needed_gj: list[float] = []
     recovery_gj = 0.0
     for pair in slices:
-        if len(pair) != 2:
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
             raise ValueError("each slice must be a (hot_streams, cold_streams) pair")
         hot, cold = pair
         _check_streams(hot, cold)
@@ -208,6 +213,9 @@ def heat_pump_placement(
     The source is effluent cooled below its discharge target (outside the pinch streams); the sink is a cold
     stream, so it is shifted by +dt_min_k/2 like every cold stream. Temperatures in °C, dt_min_k in K.
     Equality passes on both tests. Raises ValueError for non-finite inputs or dt_min_k < 0.
+
+    This function only checks the heat pump's position against the pinch. The caller must enforce the heat
+    pump's 90 °C delivery limit (invariant 4: the heat pump only serves water at ≤ 90 °C); it is not checked here.
     """
     if not all(math.isfinite(v) for v in (source_inlet_c, sink_temp_c, effluent_target_c, dt_min_k,
                                           result.pinch_shifted_top_c)):
