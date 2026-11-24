@@ -724,6 +724,8 @@ class BaselineFit:
     status  ok | refused (no usable fit: too few days, no held-out days, ...) | too_noisy (CV(RMSE) above the limit;
             the coefficients and the CV are still filled in so the UI can show the pass/fail line)
     kg_heat_correlation  Pearson r between kg_fabric and compiled heat over the fit days (None when undefined)
+    residual_autocorr_lag1  lag-1 autocorrelation of the fit-day residuals in day order (None when it cannot be computed);
+                         verify_savings copies it into the SavingsReport and sets the interval warning from it
     collinear_fallback   True when |r| exceeded config/mv.yaml collinearity.max_abs_r, so the fit used compiled heat only
                          (D43: stable predictions matter, interpretable coefficients do not); `note` says so
     reason  plain-words explanation, None when ok
@@ -750,6 +752,7 @@ class BaselineFit:
     coef_cov_gj2: tuple[tuple[float, ...], ...] = ()
     kg_heat_correlation: float | None = None
     collinear_fallback: bool = False
+    residual_autocorr_lag1: float | None = None
 
 
 @dataclass(frozen=True)

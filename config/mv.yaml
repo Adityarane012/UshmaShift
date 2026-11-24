@@ -13,6 +13,7 @@ baseline:
 
 reporting:
   # D43 (user, 24 Nov): fewer valid reporting days than this return "insufficient data", not a savings figure.
+  # TODO verify.
   min_days: {value: 7, provenance: assumption}
 
 collinearity:
