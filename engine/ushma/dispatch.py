@@ -269,8 +269,17 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
 
 # ---------------------------------------------------------------- baselines
 def baseline_no_heat_pump(inp: DispatchInput) -> DispatchPlan:
-    """Baseline (a): the boiler serves all heat left after Stage 2 recovery. No heat pump, no tank."""
+    """Baseline (a): the boiler serves all heat left after Stage 2 recovery. No heat pump, no tank.
+
+    Same contract rule as the other two strategies (SPEC §8, D44): if the plant's own base_kva exceeds
+    contract_kva in any slot, the day breaks the contract before any heat pump runs, so the result is
+    status "infeasible" (slots (), totals None, message naming the contract demand). At or under the
+    contract it is "optimal".
+    """
     _validate(inp)
+    over = _over_contract(inp)
+    if over:
+        return _infeasible(inp, "no_heat_pump", over)
     zeros = [0.0] * inp.n_slots
     return _assemble(inp, "no_heat_pump", "optimal", "", zeros, zeros, zeros, zeros)
 
