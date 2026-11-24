@@ -29,6 +29,23 @@ fix this file.
 
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values.
 
+## 2a. Test-pipeline session (24 Nov, later) — branch `test-role-separation`, NOT merged, nothing pushed
+Run from `docs/TESTING.md` and D41: spec-tester writes tests from SPEC without reading the module, implementer fixes the module, reviewer
+reads. Commits alternate tests / source. `main` is still at `a148137`. Local tag `detectors-frozen` -> `756f32b` (never pushed).
+| Module | State |
+|---|---|
+| dispatch §8, recipes §5, carbon §2 | **DONE** (reviewer: no HIGH). Plan validator `engine/tests/validate_plan.py` + brute-force oracle `engine/tests/oracle/` exist |
+| detectors `boiler.py` + `health.py` | **Frozen** under D40. Reviewer DONE after one fix round. Dev-seed scores are development numbers only. D42 (interpretations) is **Proposed** |
+| mv `mv.py` | Implemented, tests green, CV(RMSE) divisor fixed to n_heldout (D43 **Proposed**). Re-review after the fix not yet run. Bias, electricity, rupees not implemented (SPEC gap) |
+| pinch §6 | **7 tests red.** `time_slice_pinch` and `heat_pump_placement` need two frozen result types in `types.py` (`TimeSlicePinchResult`, `HeatPumpPlacement`) and a definition of `required_tank_gj` (sum-of-slices vs peak cumulative stored heat). **Waits on the user.** Blocks property/metamorphic tests (Prompt 3) and the OpenPinch oracle |
+| simulator + faults | `simulate()` returns a mapping-of-tuples run (no pandas, not installed: user decision pending), faults from `config/faults.yaml`, §7a is the detector contract |
+| API contract / provenance / snapshot tests | Green. 4 duration fields (`*_min`) are exempt but are real quantities; `/dispatch/replan` stacks on a scenario's own delay (422 on `delay_3h`) |
+| e2e additions | 5 specs; **5 tests red = real UI findings** (tariff ribbon chip=false; constraint and infeasible-day sentences with unchipped numbers; diff-strip slot tally). Chip them or allow-list on purpose |
+| `eval/run.py` | Written and dev-smoke tested; **the real evaluation seed has not been generated.** Do not run it before D42 and D43 are confirmed and the tree is clean |
+Tests: engine+api ~1696 passed, 7 failed (pinch), 17 skipped, 1 strict xfail (baseline (a) vs contract kVA in `contract_too_small`: human decision).
+Open decisions are listed in the end-of-session report; the Medium findings per review are in the commit bodies and DECISIONS D42/D43.
+Merging this branch to `main` needs the user's say-so (say so when you do).
+
 ## 3. Next (in this order)
 1. **Phase 6 — exam-window units**, run as **two separate Claude Code sessions** (D40):
    - **Session A**: 6a E3 pinch curves, 6b Recipe & Pinch screen, 6c simulator + fault injection + isolation scaffolding.
