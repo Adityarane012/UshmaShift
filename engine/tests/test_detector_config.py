@@ -135,11 +135,41 @@ def test_every_loaded_input_keeps_its_tag():
 
 
 def test_sources_written_in_the_file_survive_into_inputs():
-    # fouling.min_history_days (7) cites UI_SPEC §4.5; stack_rise (22) cites SPEC §7. No other value is 7 or 22.
+    # fouling.min_history_days (7) cites UI_SPEC §4.5; stack_rise (22) cites SPEC §7. Looked up by input name, not by
+    # value: since D42 min_history_days and min_segment_days are both 7 (a by-value dict would let one hide the other).
     cfg = config.load_detector_config()
-    by_value = {v.value: v for v in cfg.inputs.values()}
-    assert "UI_SPEC" in (by_value[7.0].source or "")
-    assert "SPEC §7" in (by_value[22.0].source or "")
+    assert "UI_SPEC" in (cfg.inputs["fouling_min_history_days"].source or "")
+    assert "SPEC §7" in (cfg.inputs["stack_rise_c_per_efficiency_pp"].source or "")
+
+
+# ---------------------------------------------------------------------------- D42: min_segment_days is 7, not 2
+# Days of data needed after a cleaning before a NEW fouling trend is fitted. A two-day trend mostly measures the daily
+# cycle, and UI_SPEC §4.5 says 7 days are needed to project a date (user decision, 24 Nov, D42).
+def test_min_segment_days_in_the_file_is_seven_days_an_assumption_marked_todo_verify():
+    entry = _file()["fouling"]["min_segment_days"]
+    assert entry["value"] == 7
+    assert entry["provenance"] == "assumption"
+    lines = DETECTORS_YAML.read_text(encoding="utf-8").splitlines()
+    number = next(i for i, text in enumerate(lines) if text.strip().startswith("min_segment_days:"))
+    above, j = [], number - 1
+    while j >= 0 and lines[j].lstrip().startswith("#"):
+        above.append(lines[j])
+        j -= 1
+    assert any("TODO verify" in text for text in above) or "TODO verify" in lines[number]
+
+
+def test_the_detector_config_carries_min_segment_days_of_seven_with_its_tag():
+    cfg = config.load_detector_config()
+    assert cfg.fouling_min_segment_days == pytest.approx(7.0)
+    assert cfg.inputs["fouling_min_segment_days"].value == pytest.approx(7.0)
+    assert cfg.inputs["fouling_min_segment_days"].provenance == "assumption"
+
+
+def test_min_history_days_stays_seven_and_a_new_trend_needs_as_much_history_as_the_whole_run():
+    # D42: after a cleaning the new trend needs the same 7 days the whole run needs (the 2-day exception is gone).
+    cfg = config.load_detector_config()
+    assert cfg.fouling_min_history_days == pytest.approx(7.0)
+    assert cfg.fouling_min_segment_days >= cfg.fouling_min_history_days
 
 
 # ---------------------------------------------------------------------------- positive controls for the rejections
