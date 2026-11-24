@@ -46,8 +46,9 @@ fouling:
   # UI_SPEC §4.5: "Need 7 days to project a date."
   # TODO verify
   min_history_days: {value: 7, provenance: assumption, source: "UI_SPEC §4.5, PLAN 6e"}
-  # TODO verify: days of data needed after a cleaning before a new trend is fitted
-  min_segment_days: {value: 2, provenance: assumption}
+  # TODO verify: days of data needed after a cleaning before a new trend is fitted. User decision 24 Nov (D42): 7, as for
+  # min_history_days. A two-day trend mostly measures the daily cycle; the cost is fewer forecasts right after a cleaning.
+  min_segment_days: {value: 7, provenance: assumption, source: "D42 (user, 24 Nov); UI_SPEC §4.5"}
   # TODO verify: a drop of stack temperature between consecutive samples at least this large is a cleaning (SPEC §7a)
   cleaning_drop_c: {value: 5, provenance: assumption}
   # TODO verify: a trend flatter than this is "flat" and gets no date
