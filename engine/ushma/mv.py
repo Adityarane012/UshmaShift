@@ -15,9 +15,11 @@ valid days, no held-out days, ...) or "too_noisy" (CV(RMSE) above the limit). A 
 savings figure. No function returns NaN or inf.
 
 ASSUMPTIONS where SPEC §10 is silent (each is a convention of this module, not a citation):
-  A1  CV(RMSE) = sqrt( sum(residual^2) / (n - p) ) / mean(metered fuel) * 100, on the held-out days, with p the number of
-      fitted coefficients (3, or fewer after a regressor is dropped). The bare primitive `cv_rmse_pct` defaults to p = 0
-      (divisor n). The divisor question is a SPEC GAP; the choice is made in one place (the `n_coefficients` argument).
+  A1  ASSUMPTION A1 (revised 24 Nov): divisor n_heldout, out-of-sample.
+      CV(RMSE) = sqrt( sum(residual^2) / n_heldout ) / mean(held-out metered fuel) * 100. The held-out days are out of
+      sample (the fitted coefficients were not fitted on them), so no degrees of freedom are subtracted. `fit_baseline` and
+      the bare primitive `cv_rmse_pct(actual, predicted)` agree on the same days. At least ONE valid held-out day is
+      required; none is refused with a reason. (The divisor is a SPEC GAP; SPEC §10 gives only the 20 % limit.)
   A2  The fit uses ordinary least squares on the valid baseline days. A day with NaN in any of the three series is dropped
       and does not count toward the minimum. The minimum counts FIT days only; the held-out days are extra (SPEC GAP).
   A3  A regressor with no variation across the fit days (constant, so collinear with the intercept) is dropped. If kg and
@@ -153,14 +155,14 @@ def _t_two_sided_quantile(level: float, dof: float) -> float:
 
 
 # ------------------------------------------------------------------------------------------------ CV(RMSE) gate
-def cv_rmse_pct(actual: Sequence[float], predicted: Sequence[float], n_coefficients: int = 0) -> float:
-    """CV(RMSE) in percent (SPEC §10 quality line; assumption A1).
+def cv_rmse_pct(actual: Sequence[float], predicted: Sequence[float]) -> float:
+    """CV(RMSE) in percent (SPEC §10 quality line; assumption A1, revised 24 Nov: divisor n_heldout).
 
-        CV(RMSE) = sqrt( sum_i (actual_i - predicted_i)^2 / (n - p) ) / mean(actual) * 100
+        CV(RMSE) = sqrt( sum_i (actual_i - predicted_i)^2 / n ) / mean(actual) * 100
 
-    actual, predicted: metered and predicted fuel on the held-out days, GJ/day. p = n_coefficients (default 0, divisor n).
-    Dimensionless, so GJ or MJ gives the same value. ValueError for empty or unequal input, non-finite values, n <= p, or a
-    mean of the actual values that is not positive (the ratio has no meaning).
+    actual, predicted: metered and predicted fuel on the held-out days, GJ/day; n = number of held-out days (out of sample,
+    so no coefficients are subtracted). Dimensionless, so GJ or MJ gives the same value. ValueError for empty or unequal
+    input, non-finite values, or a mean of the actual values that is not positive (the ratio has no meaning).
     """
     if len(actual) != len(predicted):
         raise ValueError(f"actual has {len(actual)} days but predicted has {len(predicted)}")
@@ -171,12 +173,10 @@ def cv_rmse_pct(actual: Sequence[float], predicted: Sequence[float], n_coefficie
     p = [float(v) for v in predicted]
     if not all(math.isfinite(v) for v in a + p):
         raise ValueError("held-out values must be finite numbers")
-    if n_coefficients < 0 or n <= n_coefficients:
-        raise ValueError(f"CV(RMSE) with {n_coefficients} fitted coefficients needs more than {n_coefficients} days, got {n}")
     mean_actual = _mean(a)
     if mean_actual <= 0:
         raise ValueError("the mean metered fuel is not positive, so CV(RMSE) has no meaning")
-    rmse = math.sqrt(math.fsum((x - y) ** 2 for x, y in zip(a, p)) / (n - n_coefficients))
+    rmse = math.sqrt(math.fsum((x - y) ** 2 for x, y in zip(a, p)) / n)
     return 100.0 * rmse / mean_actual
 
 
@@ -258,7 +258,7 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     """Fit the SPEC §10 baseline and gate it on CV(RMSE) (SPEC §10 lines 1 and 3; PLAN row 6f).
 
         fuel_gj_per_day = a + b * kg_fabric + c * compiled_heat_gj + e          (OLS on the fit days, assumptions A2, A3)
-        CV(RMSE) = sqrt( sum(res^2) / (n_heldout - p) ) / mean(held-out fuel) * 100     (held-out days, assumption A1)
+        CV(RMSE) = sqrt( sum(res^2) / n_heldout ) / mean(held-out fuel) * 100     (held-out days, assumption A1 revised)
 
     Units: kg_fabric kg/day, compiled_heat_gj GJ/day, fuel GJ/day -> a in GJ/day, b in GJ/kg, c in GJ/GJ, CV in percent.
     The fit days and the held-out days are separate series. Valid fit days (no NaN) must reach the config minimum (14);
@@ -288,9 +288,6 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     intercept, b_kg, b_heat, kept, note, c_unit, p = _ols(kg, heat, fuel)
     if n <= p:
         return _refused(n, f"{n} baseline days cannot fit {p} coefficients", prov, n_held)
-    if n_held <= p:
-        return _refused(n, f"{n_held} valid held-out days; more than {p} (the fitted coefficients) are needed "
-                           f"to compute CV(RMSE)", prov, n_held)
     if _mean(hfuel) <= 0:
         return _refused(n, "the mean metered fuel on the held-out days is zero, so CV(RMSE) has no meaning", prov, n_held)
 
@@ -303,7 +300,7 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     dof = (n - p) + n_held
     var = (ssr_fit + ssr_held) / dof
     cov = tuple(tuple(var * v for v in row) for row in c_unit)
-    cv = cv_rmse_pct(hfuel, held_pred, n_coefficients=p)
+    cv = cv_rmse_pct(hfuel, held_pred)
     ok = baseline_quality_ok(cv, limits)
     return BaselineFit(
         status="ok" if ok else "too_noisy",
