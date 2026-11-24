@@ -703,9 +703,9 @@ IDLE = ([], [])
         [([H(45, 35, 1000), H(100, 90, 500)], []), ([], [C(60, 90, 1000)])], 0, 5,
         id="5-cap-trims-partly"),
     pytest.param(
-        "no_self_draw",
+        "no_draw_from_a_later_release",
         [([H(60, 40, 1000)], [C(70, 90, 1000)]), ([H(100, 50, 1000)], [])], 0, 0,
-        id="6-no-self-draw"),
+        id="6-no-draw-from-a-later-release"),
     pytest.param(
         "undrawn_stock_is_not_stored",
         [([H(100, 50, 200)], []), ([H(100, 50, 200)], []), ([], [C(40, 90, 200)])], 0, 10,
@@ -718,6 +718,27 @@ IDLE = ([], [])
         "in_slice_recovery_is_not_stored_again",
         [([H(100, 50, 200)], [C(40, 90, 200)]), ([], [C(40, 90, 200)])], 10, 0,
         id="10-in-slice-recovery-not-stored"),
+    pytest.param(
+        "no_self_draw_cap_would_be_used_up",
+        [([H(60, 40, 1000)], [C(70, 90, 1000)]), ([], [C(40, 60, 1000)])], 0, 10,
+        id="11-no-self-draw"),
+    pytest.param(
+        "cap_is_cumulative_across_draws",
+        [([H(100, 50, 200)], []), ([], [C(40, 90, 100)]), ([], [C(130, 180, 100)])], 0, 5,
+        id="12-cap-is-cumulative"),
+    pytest.param(
+        "cap_subtracts_in_slice_recovery",
+        [([H(45, 35, 1000), H(100, 50, 200)], [C(40, 90, 200)]), ([], [C(60, 90, 1000)])], 10, 0,
+        id="13-cap-subtracts-in-slice-recovery"),
+    pytest.param(
+        "cap_trims_the_latest_draw_first",
+        [([H(100, 50, 100)], []), ([], [C(40, 90, 100)]), ([H(100, 50, 100)], []), ([H(100, 50, 100)], []),
+         ([], [C(40, 90, 100)]), ([], [C(130, 180, 100)])], 0, 5,
+        id="14-trim-latest-first"),
+    pytest.param(
+        "fifo_not_lifo",
+        [([H(100, 50, 200)], []), ([], [C(40, 90, 100)]), ([H(100, 50, 200)], []), ([], [C(40, 90, 100)])], 0, 10,
+        id="15-fifo-not-lifo"),
 ])
 def test_tank_hand_cases(name, slices, recovery_gj, tank_gj):
     """D44 tank rules, hand-derived (dT_min 10 K, duty = CP x dT / 1000).
@@ -732,14 +753,48 @@ def test_tank_hand_cases(name, slices, recovery_gj, tank_gj):
     5 cap trims partly. S0 adds hot 100->90 CP 500 (5 GJ): S0 releases 15. Time-average: shifted hot 95->85 meets cold 65->95
       over 85-95: net -5 there, -20 on 65-85, 0 on 40-65, +10 on 30-40 -> cascade 0,-5,-25,-25,-15 -> Q_h,min 25, recovery
       30 - 25 = 5 = cap. S1 would draw min(30, 15) = 15, trimmed to 5 -> tank 5.
-    6 no self-draw. S0 holds hot 60->40 and cold 70->90 (recovery 0, needs 20, releases 20), S1 holds hot 100->50.
-      All streams as one slice recover 20, so the cap is 20; but S0's need can only come from slices BEFORE S0 (none) -> 0.
+    6 no draw from a later release. S0 holds hot 60->40 and cold 70->90 (recovery 0, needs 20, releases 20), S1 holds hot
+      100->50 (releases 50, needs 0). All streams as one slice recover 20, so the cap is 20; but S0's need can only come
+      from slices BEFORE S0 (none), and nothing after S0 needs heat -> tank 0. This pins "no draw from a LATER slice"
+      (S1's 50 GJ must not feed S0). It does NOT pin "no self-draw": letting S0 draw its own 20 GJ would not cross a
+      slice boundary and could not change the tank. That rule is case 11.
     8 undrawn stock is not stored. S0, S1 release 10 each; only S2 (needs 10) draws, FIFO from S0. Boundaries hold 10, 10
       -> tank 10, not the 20 of 'everything released'.
     9 S0 needs but has no earlier stock; S1 releases 10; S2 draws it. Boundaries hold 0, 10 -> tank 10 (time-average
       recovers 10 of 20 cold demand, cap 10).
-    10 S0 recovers 10 inside (hot and cold exactly dT_min apart); time-average recovery 10, so cap = 10 - 10 = 0 and S1's
-      demand cannot be fed: tank 0, recovery 10.
+    10 S0 recovers 10 inside (hot and cold exactly dT_min apart) and releases nothing (Q_c,min 0); time-average recovery
+      is 10 too, so cap = 0: tank 0, recovery 10. This pins only that in-slice recovery is not stored again (S0 has no
+      stock to draw even if the cap were wrongly 10). The cap subtraction itself is case 13.
+    11 no self-draw (hand cascade). S0: hot 60->40 CP 1000 (20 GJ), cold 70->90 CP 1000 (20 GJ); S1: cold 40->60 CP 1000
+      (20 GJ). Per slice: S0 shifted hot 55-35 and cold 75-95 never overlap -> recovery 0, Q_h,min 20, Q_c,min 20
+      (releases 20, needs 20); S1 Q_h,min 20, releases 0. All streams: shifted hot 55-35, cold1 75-95, cold2 45-65;
+      intervals 95-75 cold -20, 75-65 0, 65-55 -10, 55-45 hot-cold 0, 45-35 hot +10 -> cascade 0,-20,-20,-30,-30,-20,
+      Q_h,min 30, cold duty 40, recovery 10, cap = 10 - 0 = 10. S0 has no EARLIER stock, so draws 0 (if it could draw its
+      own surplus it would use up the cap and S1 would get nothing, tank 0). S1 draws min(20, 20, cap 10) = 10 from S0's
+      parcel, held at boundary 1: tank 10, recovery 0.
+    12 cap is cumulative. S0 hot 100->50 CP 200 releases 10; S1 cold 40->90 CP 100 needs 5; S2 cold 130->180 CP 100 needs 5.
+      All streams: shifted hot 95-45 CP 200, cold1 45-95 CP 100, cold2 135-185 CP 100 (above every hot stream, no
+      overlap). Cold1 is covered by the hot stream: recovery 100 x 50 / 1000 = 5, cap 5. S1 draws min(5, 10, 5) = 5 and
+      uses the whole cap; S2 draws 0 although 5 GJ of stock is left. Held at boundary 1: 5 -> tank 5. A cap applied
+      per draw instead of cumulatively would let S2 draw 5 too (tank 10).
+    13 cap subtracts in-slice recovery. S0: hot 45->35 CP 1000 (10 GJ) and hot 100->50 CP 200 (10 GJ), cold 40->90 CP 200
+      (10 GJ); S1: cold 60->90 CP 1000 (30 GJ). S0: shifted hot2 95-45 and cold 45-95 coincide -> recovers 10; hot1 40-30
+      has no partner -> releases 10, Q_h,min 0. S1 alone: needs 30. All streams: intervals 95-65 hot 200 cold 1200
+      -> -30, 65-45 0, 45-40 0, 40-30 hot +10 -> cascade 0,-30,-30,-30,-20, Q_h,min 30, cold duty 40, recovery 10.
+      cap = 10 - 10 (in-slice) = 0, so S1 draws 0 although S0 holds 10 GJ and S1 needs 30: tank 0, recovery 10. Without
+      subtracting the in-slice recovery the cap would be 10 and the tank 10.
+    14 trim order. Six slices, each stream 5 GJ (CP 100 over 50 K): S0 releases 5, S1 needs 5, S2 releases 5, S3 releases
+      5, S4 needs 5, S5 needs 5 (cold 130->180, above every hot stream). All streams: 3 hot (CP 300 over 95-45 shifted)
+      against cold1 + cold4 (CP 200 over 45-95): both colds are covered, recovery 10 = cap; S5 has no partner. Draws
+      before the cap: S1 5, S4 5, S5 5 = 15. Spent in time order the cap (10) covers S1 and S4 and trims S5 to 0. FIFO:
+      S1 takes S0's parcel (held at boundary 1), S4 takes S2's parcel (held at boundaries 3 and 4). Stock at
+      boundaries 1..5: 5, 0, 5, 5, 0 -> tank 5. Trimming the EARLIEST draw first would zero S1, S4 would take S0's
+      parcel (boundaries 1-4) and S5 S2's (boundaries 3-5): peak 10.
+    15 FIFO not LIFO. S0 hot 100->50 CP 200 releases 10; S1 cold 40->90 CP 100 needs 5; S2 releases 10; S3 needs 5. All
+      streams: hot CP 400 on 95-45 vs cold CP 200 on 45-95: recovery 10 = cap, spent in full. S1 takes 5 of S0's parcel;
+      FIFO gives S3 the oldest remaining stock, S0's other 5 (held at boundaries 1, 2, 3). Boundary 1 holds 5 + 5 = 10:
+      tank 10. LIFO would give S3 the S2 parcel (held at boundary 3 only): peak 5. FIFO is the documented rule (D44), so
+      this test pins the conservative upper bound.
     """
     r = _time_slice(slices, DT10)
     assert r.recovery_gj == pytest.approx(recovery_gj, abs=1e-9), name
@@ -831,6 +886,38 @@ def test_time_slice_rejects_malformed_streams(hot, cold):
         pinch.time_slice_pinch(_GOOD_SLICES + [(hot, cold)], DT10)
 
 
+def _one_shot_generator(streams):
+    """A generator of VALID streams: one pass only, so a validating pass would exhaust it and a later pass would see nothing."""
+    return (s for s in streams)
+
+
+@pytest.mark.parametrize("which", ["hot", "cold"])
+@pytest.mark.parametrize("bad_kind", ["generator", "none"])
+def test_problem_table_rejects_a_generator_or_none_as_a_stream_list(which, bad_kind):
+    """Both lists must be Sequences (signature). A generator of valid streams or None is a ValueError, never a result:
+    a silently consumed generator would be read as an empty list and return a wrong number. (Expectation comes from the
+    caller's contract; the docstring only says Sequence. ValueError strictly, so TypeError/AttributeError also fail.)"""
+    bad = _one_shot_generator([H(100, 50, 200)] if which == "hot" else [C(40, 90, 200)]) if bad_kind == "generator" else None
+    hot = bad if which == "hot" else [H(100, 50, 200)]
+    cold = bad if which == "cold" else [C(40, 90, 200)]
+    with pytest.raises(ValueError):
+        pinch.problem_table(hot, cold, DT10)
+
+
+@pytest.mark.parametrize("position", ["first", "last"])
+@pytest.mark.parametrize("which", ["hot", "cold"])
+@pytest.mark.parametrize("bad_kind", ["generator", "none"])
+def test_time_slice_rejects_a_generator_or_none_as_a_stream_list(position, which, bad_kind):
+    """Same rule inside a slice pair: the (hot, cold) pair is well formed but one of its two lists is a generator of valid
+    streams or None. ValueError strictly (the expectation is the caller's; the docstring says 'malformed streams')."""
+    bad = _one_shot_generator([H(100, 50, 200)] if which == "hot" else [C(40, 90, 200)]) if bad_kind == "generator" else None
+    pair = (bad, [C(40, 90, 200)]) if which == "hot" else ([H(100, 50, 200)], bad)
+    good = ([H(100, 50, 200)], [C(40, 90, 200)])
+    slices = [pair, good] if position == "first" else [good, pair]
+    with pytest.raises(ValueError):
+        pinch.time_slice_pinch(slices, DT10)
+
+
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, -10.0, -0.001])
 def test_time_slice_rejects_bad_dt_min(bad):
     """Docstring: ValueError for a bad dt_min_k (NaN, infinite, negative)."""
@@ -873,6 +960,76 @@ def test_property_tank_bounds(slices, dt):
     assert r.required_tank_gj <= sum(rel[:-1]) + TOL           # the last slice's surplus has no later slice to use it
     assert r.required_tank_gj <= sum(need[1:]) + TOL           # the first slice's need has no earlier stock to draw
     assert r.recovery_gj + r.required_tank_gj <= avg + TOL
+    if len(slices) >= 2:
+        # Lower bound: slice 1 draws against the full cap and S0's stock alone (nothing else is drawn yet), and that draw
+        # sits at boundary 1, so the tank is at least min(released_0, needed_1, cap). An always-0 tank fails this.
+        assert r.required_tank_gj >= min(rel[0], need[1], max(0.0, cross)) - TOL
+
+
+@PROP
+@given(st.tuples(_hots, _colds), st.tuples(_hots, _colds), _dt)
+def test_property_two_slices_tank_is_the_smallest_of_release_need_and_cap(first, second, dt):
+    """D44 closed form for two slices: S0 can only release, S1 can only draw, so tank = min(Q_c,min of S0, Q_h,min of S1,
+    cap) with cap = time-average recovery - sum of the two in-slice recoveries."""
+    assume(any(h or c for h, c in (first, second)))
+    rec, rel, need, avg = _slice_figures([first, second], dt)
+    r = _time_slice([first, second], dt)
+    assert r.required_tank_gj == pytest.approx(min(rel[0], need[1], max(0.0, avg - sum(rec))), abs=TOL)
+
+
+def _reference_time_slice(slices, dt):
+    """Independent plain-Python statement of the D44 rules. Per-slice and all-streams numbers come from problem_table only.
+    Returns (recovery_gj, required_tank_gj)."""
+    rec, rel, need, avg = _slice_figures(slices, dt)
+    n = len(slices)
+    budget = max(0.0, avg - sum(rec))
+    parcels = []                      # FIFO queue of [origin_slice, remaining_gj], oldest first
+    draws = []                        # (origin_slice, drawing_slice, gj)
+    for j in range(n):
+        want = min(need[j], sum(p[1] for p in parcels), budget)    # only stock from slices < j is in the queue
+        budget -= want
+        left = want
+        for p in parcels:
+            if left <= 0:
+                break
+            take = min(p[1], left)
+            p[1] -= take
+            left -= take
+            draws.append((p[0], j, take))
+        parcels = [p for p in parcels if p[1] > 1e-12]
+        parcels.append([j, rel[j]])                                  # released only AFTER slice j has drawn
+    tank = 0.0
+    for b in range(1, n):             # boundary b sits between slice b-1 and slice b
+        tank = max(tank, sum(g for origin, drawer, g in draws if origin < b <= drawer))
+    return sum(rec), tank
+
+
+_one_sided_slice = st.one_of(st.tuples(_hots, st.just([])), st.tuples(st.just([]), _colds), st.tuples(_hots, _colds))
+
+
+@settings(deadline=10_000, max_examples=200)
+@given(st.lists(_one_sided_slice, min_size=1, max_size=6), _dt)
+def test_property_time_slice_equals_independent_reference(slices, dt):
+    """Differential test: time_slice_pinch equals a plain-Python statement of the D44 rules (in-slice recovery summed;
+    FIFO draws from earlier slices only; cumulative cap spent in time order; peak over boundaries of stock drawn later)."""
+    assume(any(h or c for h, c in slices))
+    want_recovery_gj, want_tank_gj = _reference_time_slice(slices, dt)
+    r = _time_slice(slices, dt)
+    assert r.recovery_gj == pytest.approx(want_recovery_gj, abs=TOL)
+    assert r.required_tank_gj == pytest.approx(want_tank_gj, abs=TOL)
+
+
+@pytest.mark.parametrize("slices, tank_gj", [
+    pytest.param([([H(100, 50, 200)], []), ([], [C(40, 90, 100)]), ([], [C(130, 180, 100)])], 5, id="cap-cumulative"),
+    pytest.param([([H(100, 50, 200)], []), ([], [C(40, 90, 100)]), ([H(100, 50, 200)], []), ([], [C(40, 90, 100)])], 10,
+                 id="fifo"),
+    pytest.param([([H(100, 50, 100)], []), ([], [C(40, 90, 100)]), ([H(100, 50, 100)], []), ([H(100, 50, 100)], []),
+                  ([], [C(40, 90, 100)]), ([], [C(130, 180, 100)])], 5, id="trim-latest-first"),
+])
+def test_reference_implementation_reproduces_the_hand_cases(slices, tank_gj):
+    """Guard on the reference itself: it must give the hand-derived tanks (so a differential test against it is not vacuous
+    and an always-0 implementation cannot agree with it)."""
+    assert _reference_time_slice(slices, DT10)[1] == pytest.approx(tank_gj, abs=1e-9)
 
 
 @PROP
