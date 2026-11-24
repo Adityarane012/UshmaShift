@@ -181,20 +181,30 @@ def _validate_faults(faults: Sequence[Fault], plant: Plant, plan: BatchPlan, tot
 
 def _draw_faults(plan: BatchPlan, cfg: FaultConfig, seed: int, total_min: int, n_days: int) -> tuple[Fault, ...]:
     """Faults drawn from the config ranges with a seeded random.Random. Kinds are drawn in FAULT_KINDS
-    order, so the same seed and config always give the same list."""
+    order, so the same seed and config always give the same list.
+
+    Duration cap (D42, 24 Nov). Every drawn fault of the five kinds that have a duration_min (excess_air,
+    condensate_dump, steam_trap, hx_fouling, boiler_fouling) lasts at most
+        cap_min = max(1, floor(cfg.max_fraction_of_run x n_days x 1440 + 1e-9))   [whole minutes]
+    A longer draw is CLIPPED to cap_min, never redrawn: the random draw order is unchanged, so the kinds,
+    counts, start minutes and magnitudes drawn for a seed do not depend on the cap (the start minute is
+    drawn over the run-clipped duration, as before the cap existed, and the capped window sits inside
+    that range). The clip to the run length still applies (duration <= n_days x 1440, at least 1 minute).
+    batch_slip is exempt: its window is one plant day. Explicit faults never pass through here."""
     rng = random.Random(seed)
     r = cfg.ranges
     machines_used = sorted({b.machine_id for b in plan.batches})
     batch_ids = sorted(b.id for b in plan.batches)
+    cap_min = max(1, math.floor(cfg.max_fraction_of_run * total_min + 1e-9))
 
     def count(kind: str, name: str = "count") -> int:
         lo, hi = r[f"{kind}.{name}"].min, r[f"{kind}.{name}"].max
         return rng.randint(round(lo), round(hi))
 
     def window(kind: str) -> tuple[int, int]:
-        duration = min(count(kind, "duration_min"), total_min)
-        start = rng.randint(0, total_min - duration)
-        return start, start + duration
+        duration = min(count(kind, "duration_min"), total_min)      # clip to the run length
+        start = rng.randint(0, total_min - duration)                 # stream identical with or without the cap
+        return start, start + min(duration, cap_min)                 # D42 cap (clip, not redraw)
 
     def magnitude(key: str) -> float:
         return rng.uniform(r[key].min, r[key].max)
@@ -275,6 +285,13 @@ def simulate(plant: Plant, batch_plan: BatchPlan, faults: Sequence[Fault] | None
                    drawn from the ranges in config/faults.yaml using `seed`; read the result from .truth.
                    Each fault has start_min and end_min in run minutes, [start_min, end_min), with
                    0 <= start_min < end_min <= n_days x 1440. An invalid fault raises ValueError.
+                   Duration cap (D42): when simulate() DRAWS the faults (faults=None), the duration of every
+                   drawn excess_air, condensate_dump, steam_trap, hx_fouling and boiler_fouling fault is at
+                   most fault_config.max_fraction_of_run x n_days x 1440 minutes (config/faults.yaml
+                   limits.max_duration_fraction_of_run, 0.4), rounded down to whole minutes and never below
+                   1 minute. A longer draw is clipped to the cap, not redrawn, so the kinds and counts drawn
+                   for a seed do not change. batch_slip (a one-plant-day window) is exempt. Explicit faults
+                   are applied exactly as given, with no cap.
       seed         non-negative integer, the only source of randomness. It matters only when faults is
                    None. The same seed, plant, plan and config always give identical telemetry and truth.
       recipes      recipe table; None loads config/recipes.yaml.
