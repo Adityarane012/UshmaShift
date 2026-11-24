@@ -58,6 +58,16 @@ test("an unverified tariff is flagged on the ribbon and in the top bar (UI_SPEC 
 });
 
 // ---------------------------------------------------------------- every displayed number carries a provenance chip
+/** The ONE number exempted from showing a provenance chip (D44, decided 24 Nov): the slot tally in the diff strip
+ *  ("... -> 46 slots changed"). It counts slots, how many 15-minute cells moved; it is not a physical quantity (no unit, no
+ *  engine estimate behind it). Nothing else may be added here: every other number, including the slot counts inside the
+ *  engine's constraint sentences, must be a Valued with its chip. */
+const DIFF_STRIP_SLOT_TALLY = {
+  reason: "the diff strip's tally of changed slots: a count of 15-minute cells, not a physical quantity (D44)",
+  selector: '[data-testid="changed-count"]',
+  text: "^\\d+$",
+};
+
 /** A numeric text node is fine when it sits in a Valued that contains a known provenance chip, or when it is one of the
  *  structural numbers below. Each allowance says why it is not a quantity the engine computed. */
 const ALLOW: { reason: string; selector?: string; text?: string }[] = [
@@ -71,6 +81,7 @@ const ALLOW: { reason: string; selector?: string; text?: string }[] = [
   { reason: "the table's caption names its resolution (15-minute slot); it is a label", selector: "caption", text: "^Plan by \\d+-minute slot$" },
   { reason: "offline only: the one pre-solved disruption is described in words (three batches, 3 h); it states the input, not a result", selector: "[role=dialog] p", text: "Three batches start 3 h late" },
   { reason: "the what-if scenario's own title in the top bar (it names the input that was changed)", selector: "header", text: "^What-if: contract demand of \\d+ kVA$" },
+  DIFF_STRIP_SLOT_TALLY,
 ];
 
 interface WalkResult { offenders: string[]; chipped: number; allowed: number; untagged: number; allowedBy: Record<string, number> }
