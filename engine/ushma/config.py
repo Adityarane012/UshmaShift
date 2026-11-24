@@ -327,6 +327,27 @@ def load_golden_sanity_case() -> dict[str, Any]:
     return _read(config_dir() / "recipes.yaml")["golden_sanity_case"]
 
 
+def load_mv_limits() -> dict[str, Valued]:
+    """config/mv.yaml: the M&V acceptance limits of SPEC §10 -> {"cv_rmse_max_pct": Valued, "min_baseline_days": Valued}.
+    Every number must be tagged; the CV(RMSE) limit must be positive and finite, the day count a whole number >= 1."""
+    path = config_dir() / "mv.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    out: dict[str, Valued] = {}
+    for name, (section, key, unit) in {"cv_rmse_max_pct": ("cv_rmse", "max_pct", "%"),
+                                       "min_baseline_days": ("baseline", "min_days", "days")}.items():
+        where = f"{path.name}: {section}.{key}"
+        if not isinstance(d.get(section), dict) or key not in d[section]:
+            raise ValueError(f"{where}: missing")
+        out[name] = _valued(d[section][key], unit, where)
+    limit, days = out["cv_rmse_max_pct"].value, out["min_baseline_days"].value
+    if not 0 < limit < float("inf"):
+        raise ValueError(f"{path.name}: cv_rmse.max_pct must be positive and finite, got {limit}")
+    if not 1 <= days < float("inf") or days != int(days):
+        raise ValueError(f"{path.name}: baseline.min_days must be a whole number >= 1, got {days}")
+    return out
+
+
 _FAULT_RANGES: dict[str, tuple[str, ...]] = {
     "excess_air": ("count", "duration_min", "o2_rise_pct"),
     "condensate_dump": ("count", "duration_min", "return_drop_pct"),

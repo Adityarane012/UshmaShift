@@ -1,0 +1,12 @@
+# M&V acceptance limits for ushma.mv (SPEC §10, PLAN row 6f). Read by ushma.config.load_mv_limits.
+# Both numbers are copied from SPEC §10, which itself says "verify threshold", so both stay ASSUMPTIONS until a human checks them.
+provenance: assumption
+
+cv_rmse:
+  # TODO verify: SPEC §10 line 3, "CV(RMSE) <= 20% on held-out baseline days before claiming savings
+  # (ASHRAE G14 daily guidance - verify threshold)". A baseline above this is "too noisy to claim savings".
+  max_pct: {value: 20, provenance: assumption}
+
+baseline:
+  # TODO verify: SPEC §10 line 1, "(>= 14 baseline days)". Counted as valid (non-NaN) days used to fit the regression.
+  min_days: {value: 14, provenance: assumption}

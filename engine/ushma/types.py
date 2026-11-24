@@ -696,6 +696,63 @@ class CleaningForecast:
     provenance: Provenance = "simulated"
 
 
+MvStatus = Literal["ok", "refused", "too_noisy"]
+
+
+@dataclass(frozen=True)
+class BaselineFit:
+    """M&V baseline regression (SPEC §10): fuel_gj_per_day = a + b * kg_fabric + c * compiled_heat_gj, fitted by OLS.
+
+    status  ok | refused (no usable fit: too few days, no held-out days, ...) | too_noisy (CV(RMSE) above the limit;
+            the coefficients and the CV are still filled in so the UI can show the pass/fail line)
+    reason  plain-words explanation, None when ok
+    regressors  names kept in the fit; a dropped one has coefficient 0.0 (note says why)
+    cv_rmse_pct  CV(RMSE) on the held-out days; None when refused
+    n_baseline_days / n_heldout_days  valid (non-NaN) days used
+    residual_sd_gj_per_day / residual_dof  pooled residual SD of the fit days and held-out days, with its degrees of freedom
+    coef_cov_gj2  3x3 covariance of (intercept, kg coefficient, heat coefficient), rows and columns in that order, already
+                  multiplied by the residual variance; zero rows/columns for a dropped regressor. Used for the interval.
+    The numbers above are `provenance`-tagged as a whole (types.derive_provenance over the input series)."""
+    status: MvStatus
+    reason: str | None
+    n_baseline_days: int
+    intercept_gj_per_day: float | None
+    kg_coef_gj_per_kg: float | None
+    heat_coef_gj_per_gj: float | None
+    regressors: tuple[str, ...]
+    cv_rmse_pct: float | None
+    note: str | None
+    provenance: Provenance
+    n_heldout_days: int = 0
+    residual_sd_gj_per_day: float | None = None
+    residual_dof: int = 0
+    coef_cov_gj2: tuple[tuple[float, ...], ...] = ()
+
+
+@dataclass(frozen=True)
+class SavingsReport:
+    """Verified fuel savings over a reporting period (SPEC §10): savings_t = baseline_pred_t - metered_t, summed, with a
+    90 % prediction interval. Fuel only: electricity and rupees are not computed here (SPEC §10 has no rule for them).
+
+    status  ok | refused | too_noisy; anything but ok has no savings figure (the fuel_saved_* fields are None / empty)
+    fuel_saved_gj_per_day  one value per VALID reporting day, in input order (days with NaN input are dropped and counted
+                           in n_days_dropped); negative savings stay negative
+    fuel_saved_low_gj / fuel_saved_high_gj  the 90 % prediction interval of fuel_saved_gj
+    baseline_gj  the summed baseline prediction over the same days
+    """
+    status: MvStatus
+    reason: str | None
+    fuel_saved_gj: float | None
+    fuel_saved_gj_per_day: tuple[float, ...]
+    fuel_saved_low_gj: float | None
+    fuel_saved_high_gj: float | None
+    baseline_gj: float | None
+    provenance: Provenance
+    n_reporting_days: int = 0
+    n_days_dropped: int = 0
+    note: str | None = None
+
+
 @dataclass(frozen=True)
 class DetectorConfig:
     """config/detectors.yaml: detection thresholds, minimum durations and de-bounce gaps (every one an assumption), and
