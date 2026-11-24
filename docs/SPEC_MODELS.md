@@ -100,7 +100,13 @@ CP_MJ_per_K = m_t_per_day × 4.186
 - The cascade can be zero over a range. Report both ends: `pinch_shifted_c` (coldest) and
   `pinch_shifted_top_c` (hottest). The golden case is such a region, 35–55 °C shifted, with Q_c,min = 0 (D24).
 - **Time-slice extension (P1):** run the cascade per time slice (e.g. 1 h); heat that would cross slices
-  is only recoverable through storage → output required tank capacity.
+  is only recoverable through storage → output required tank capacity. As built (D44):
+  `recovery_gj` = Σ over slices of that slice's own `max_recovery_gj` (direct exchange only);
+  `required_tank_gj` = **peak cumulative stored heat** in GJ_th: a slice's unmet demand (`q_hot_min`) may be drawn only from
+  heat released (`q_cold_min`) by EARLIER slices, FIFO, never from its own surplus, no wrap-around; heat never drawn is not
+  counted; total heat moved across slices ≤ (time-average `max_recovery_gj` of all streams) − `recovery_gj`, spent in time
+  order. FIFO makes the tank a conservative upper bound, and the temperature quality of stored heat is not checked, so the
+  figure is an estimate, not a design size.
 - **Heat-pump placement check (D24):** the textbook rule is "source below the pinch, sink above it". On the
   golden case it has nothing to test: Q_c,min = 0, so no stream in the problem table has surplus heat below
   the pinch. Our heat pump does not draw from those streams. Its **source is the effluent after recovery,

@@ -549,7 +549,9 @@ Made by the user after the role-separated testing session. Each item answers one
   `HeatPumpPlacement(source_outside_pinch_streams, sink_above_pinch)`. No existing field changes meaning.
 - **`required_tank_gj` is the peak cumulative stored heat**: the largest running surplus of heat released over heat used, counting only
   heat that a later slice draws (no wrap-around). It is stored heat in GJ_th. Known simplification: the temperature quality of stored
-  heat is not checked.
+  heat is not checked. Matching is FIFO, so the figure is a conservative upper bound (a nearest-source match could need less;
+  the pinch review's example: releases 20, 10, 0 against needs 0, 10, 10 gives 20 GJ here, 10 GJ is enough). It must be
+  tagged `estimated`, never `simulated`, when it reaches the API.
 - **pandas is not added.** Telemetry stays a mapping of column name to tuple, the format the frozen detectors read.
 - **A baseline that breaks the contract reports `infeasible`, not `optimal`.** This was a bug: in `contract_too_small` baseline (a)
   was `optimal` at about 52.6 kVA against a 10 kVA contract. Supersedes the D29 sentence that (a) "runs and warns". The plan, (a)
