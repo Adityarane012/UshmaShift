@@ -53,7 +53,7 @@ The unit definition of done in `docs/PLAN.md` §1 (config tagged, docstring with
 
 ## 5. Detector modules
 `boiler.py` and `health.py` follow the D40 protocol on top of everything here: SPEC §7 and §7a only, no simulator internals, dev seed only, evaluation
-seed generated after the `detectors-frozen` tag. The reviewer's report for them must not describe how faults are injected.
+seed generated after the `detectors-frozen-v2` tag. The reviewer's report for them must not describe how faults are injected.
 
 ## 6. Commands
 ```powershell

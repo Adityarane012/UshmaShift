@@ -31,20 +31,20 @@ fix this file.
 
 ## 2a. Test-pipeline session (24 Nov, later) — branch `test-role-separation`, NOT merged, nothing pushed
 Run from `docs/TESTING.md` and D41: spec-tester writes tests from SPEC without reading the module, implementer fixes the module, reviewer
-reads. Commits alternate tests / source. `main` is still at `a148137`. Local tag `detectors-frozen` -> `756f32b` (never pushed).
+reads. Commits alternate tests / source. `main` is still at `a148137`. **Local tag `detectors-frozen-v2` -> `99072e3`** (never pushed)
+replaces the stale `detectors-frozen` (`756f32b`). D42 and D43 are **Accepted with the user's changes** (24 Nov); D44 records the
+decisions taken on the testing findings.
 | Module | State |
 |---|---|
-| dispatch §8, recipes §5, carbon §2 | **DONE** (reviewer: no HIGH). Plan validator `engine/tests/validate_plan.py` + brute-force oracle `engine/tests/oracle/` exist |
-| detectors `boiler.py` + `health.py` | **Frozen** under D40. Reviewer DONE after one fix round. Dev-seed scores are development numbers only. D42 (interpretations) is **Proposed** |
-| mv `mv.py` | Implemented, tests green, CV(RMSE) divisor fixed to n_heldout (D43 **Proposed**). Re-review after the fix not yet run. Bias, electricity, rupees not implemented (SPEC gap) |
-| pinch §6 | **7 tests red.** `time_slice_pinch` and `heat_pump_placement` need two frozen result types in `types.py` (`TimeSlicePinchResult`, `HeatPumpPlacement`) and a definition of `required_tank_gj` (sum-of-slices vs peak cumulative stored heat). **Waits on the user.** Blocks property/metamorphic tests (Prompt 3) and the OpenPinch oracle |
-| simulator + faults | `simulate()` returns a mapping-of-tuples run (no pandas, not installed: user decision pending), faults from `config/faults.yaml`, §7a is the detector contract |
-| API contract / provenance / snapshot tests | Green. 4 duration fields (`*_min`) are exempt but are real quantities; `/dispatch/replan` stacks on a scenario's own delay (422 on `delay_3h`) |
-| e2e additions | 5 specs; **5 tests red = real UI findings** (tariff ribbon chip=false; constraint and infeasible-day sentences with unchipped numbers; diff-strip slot tally). Chip them or allow-list on purpose |
-| `eval/run.py` | Written and dev-smoke tested; **the real evaluation seed has not been generated.** Do not run it before D42 and D43 are confirmed and the tree is clean |
-Tests: engine+api ~1696 passed, 7 failed (pinch), 17 skipped, 1 strict xfail (baseline (a) vs contract kVA in `contract_too_small`: human decision).
-Open decisions are listed in the end-of-session report; the Medium findings per review are in the commit bodies and DECISIONS D42/D43.
-Merging this branch to `main` needs the user's say-so (say so when you do).
+| dispatch §8, recipes §5, carbon §2 | **DONE.** Baseline (a) now reports `infeasible` over the contract like (b) and the plan (D44). Plan validator `engine/tests/validate_plan.py`, brute-force oracle `engine/tests/oracle/`, property and metamorphic tests `test_properties_dispatch.py` exist |
+| pinch §6 | **DONE** (third review: no HIGH). `time_slice_pinch`, `heat_pump_placement`, `TimeSlicePinchResult`, `HeatPumpPlacement`; tank = peak cumulative stored heat, FIFO (conservative upper bound, must be tagged `estimated` at the API). Composite curves have no Q_c,min offset yet (needed by the Recipe & Pinch screen). Isothermal streams raise: filter them before calling |
+| detectors `boiler.py` + `health.py` | **Frozen at `detectors-frozen-v2`** with `config/detectors.yaml` (`min_segment_days` 7). Dev-seed numbers (development only, not results): excess air 1.00/1.00; condensate family precision 1.00 recall 0.67 (a steam trap with a weak return drop is missed); hx fouling 1.00/1.00; batch slip 1.00/1.00; 0 false alarms; fouling lead time 11.7 days |
+| mv `mv.py` | D43 implemented: collinearity fallback above |r| 0.98, at least 7 valid reporting days else `insufficient_data`, counterfactual always `estimated`, lag-1 residual autocorrelation with warning above 0.3. Re-review in progress when this was written. Open: noise-free fit may warn on rounding noise; benchmark-only inputs stay `benchmark`; bias, electricity, rupees not implemented |
+| simulator + faults | Drawn fault duration capped at 40 % of the run (`config/faults.yaml`, batch_slip exempt). `simulate()` returns a mapping-of-tuples run (no pandas, user decision) |
+| API / web | Replan replaces the scenario's delay; `heat_min`, `hold_min`, `drain_min`, `delay_min` are `Valued` (`simulated`); sentence numbers carry provenance (`message_parts`, `check_parts`); only the diff-strip slot tally is exempt, by name. Tariff ribbon prices are tagged `estimated`, not `benchmark` (price / pf, pf is an assumption; D31): **the user has not ruled on this** |
+| `eval/run.py` | Family-level condensate scoring (primary, per-kind secondary), checks `detectors-frozen-v2`, meter noise 1 % from `config/eval_protocol.yaml`. **The real evaluation seed has not been generated.** The seed is created at the evaluation step with `secrets` into `%USERPROFILE%\.ushmashift\eval_seed.txt`; there is no `evalseed.py` module (STRUCTURE.md and D40 still mention one: stale) |
+Tests: pytest 2161 passed, 18 skipped, 0 failed (24 Nov, own run); Vitest 79; Playwright 178 passed online + offline (reported by the UI agent, not re-run by the main session).
+Do not generate the evaluation seed, push or merge until the user says so. Merging this branch to `main` needs the user's say-so (say so when you do).
 
 ## 3. Next (in this order)
 1. **Phase 6 — exam-window units**, run as **two separate Claude Code sessions** (D40):
@@ -81,10 +81,10 @@ The user chose this protocol on 24 Nov. It exists because one developer writes b
 - Detectors are developed and tuned **only on `dev_seed`** from the committed `config/eval.yaml`. Scores from it are labelled "dev seed, not the evaluation".
 - SPEC §7a (created by Session A) is the detector contract: telemetry channels, units, sample interval, NaN convention, fault
   kinds and their symptoms. No injection times, magnitudes or seeds.
-- **The evaluation seed does not exist until the detectors are frozen** (local git tag `detectors-frozen`, made at the end of
-  Session B). Then `ushma.evaluate` generates it once with Python's `secrets`, writes `%USERPROFILE%\.ushmashift\eval_seed.txt`
+- **The evaluation seed does not exist until the detectors are frozen** (local git tag `detectors-frozen-v2`; the first tag
+  `detectors-frozen` is stale, see D42). Then `ushma.evaluate` generates it once with Python's `secrets`, writes `%USERPROFILE%\.ushmashift\eval_seed.txt`
   (outside the repo), never prints or commits it, and records the freeze commit hash in the evaluation report.
-  `evalseed.py` refuses to generate it without the tag.
+  `eval/run.py` refuses a non-dev run without the tag or if `boiler.py`, `health.py` or `config/detectors.yaml` differ from it.
 - The write-up MUST state this as a limitation (one developer wrote both sides), not claim blind evaluation.
 
 ## 6. Working agreements with the user
