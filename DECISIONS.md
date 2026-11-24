@@ -525,6 +525,24 @@ Written by the main session after the detector sitting and its review; the detec
 - **SPEC 7a wording to correct:** it says detectors may use the Fault classes from `types.py`; D40 and `test_detector_isolation.py`
   forbid them in detector code.
 
+## D43. M&V conventions where SPEC 10 is silent — Proposed (24 Nov), needs the user's confirmation
+SPEC 10 names the model, the 20 % limit and the 90 % interval but gives no formula for CV(RMSE) or the interval. `mv.py` states each
+convention in its docstring as an assumption; the main session proposes them here.
+- **Baseline.** Fuel GJ/day = a + b·kg + c·compiled heat, ordinary least squares, on at least 14 valid days (NaN days are dropped before
+  fitting and not counted). Exactly collinear or constant regressors are dropped with a note. Held-out days are separate input.
+- **CV(RMSE) on the held-out days uses divisor n_heldout**, not n − p: the held-out days are out of sample, so the fitted coefficients were
+  not fitted on them. The first version divided by n − p, which doubled the figure with four held-out days (a real 12 % baseline read
+  24 % and was refused); the M&V review caught it. CV = sqrt(Σ residual²/n_heldout) / mean(held-out metered fuel) × 100.
+- **Limits in `config/mv.yaml`:** 20 % and 14 days, `provenance: assumption`, `TODO verify`.
+- **Interval.** 90 % prediction interval for the summed saving: Σ ± t(0.95, dof)·sqrt(s²·N + gᵀCg), pooled residual variance, dof =
+  (n_fit − p) + n_heldout, g = (N, Σkg, Σheat). Assumes independent, constant-variance daily noise; positive autocorrelation would make
+  it too narrow. The UI copy must say so.
+- **Fuel GJ only.** Electricity, rupees and bias (PROJECT 8) are not implemented: SPEC 10 defines none. Invariant 2 holds because nothing
+  is netted into one energy number.
+- **Open for the user:** the near-collinearity rule (today only an exact duplicate is dropped; compiled heat and kg will usually be
+  correlated at ~0.99, not 1), a minimum number of valid reporting days, and whether an all-measured input set may tag a regression
+  counterfactual `measured`.
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
