@@ -1,0 +1,7 @@
+# Settings of the evaluation harness (eval/run.py) that are not seeds and not detector thresholds (D40, D43).
+# Holds no seed: the evaluation seed is generated after the freeze tag into a file outside the repo.
+provenance: assumption
+
+# Relative standard deviation of the metered daily fuel in the M&V part of the evaluation. The user chose about 1 %
+# (24 Nov) because a noise-free meter makes CV(RMSE) near zero, which proves nothing. TODO verify against a real meter.
+meter_noise_pct: {value: 1.0, provenance: assumption}

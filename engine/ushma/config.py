@@ -328,14 +328,19 @@ def load_golden_sanity_case() -> dict[str, Any]:
 
 
 def load_mv_limits() -> dict[str, Valued]:
-    """config/mv.yaml: the M&V acceptance limits of SPEC §10 -> {"cv_rmse_max_pct": Valued, "min_baseline_days": Valued}.
-    Every number must be tagged; the CV(RMSE) limit must be positive and finite, the day count a whole number >= 1."""
+    """config/mv.yaml: the M&V limits of SPEC §10 and D43 -> {"cv_rmse_max_pct", "min_baseline_days",
+    "max_abs_kg_heat_correlation", "min_reporting_days", "autocorr_warn_above_lag1"}, each a Valued. Every number must be
+    tagged; the CV(RMSE) limit must be positive and finite, the day counts whole numbers >= 1, the correlation limit in
+    (0, 1] and the autocorrelation warning level in [0, 1)."""
     path = config_dir() / "mv.yaml"
     d = _read(path)
     _provenance(d.get("provenance"), f"{path.name}: provenance")
     out: dict[str, Valued] = {}
     for name, (section, key, unit) in {"cv_rmse_max_pct": ("cv_rmse", "max_pct", "%"),
-                                       "min_baseline_days": ("baseline", "min_days", "days")}.items():
+                                       "min_baseline_days": ("baseline", "min_days", "days"),
+                                       "max_abs_kg_heat_correlation": ("collinearity", "max_abs_r", "-"),
+                                       "min_reporting_days": ("reporting", "min_days", "days"),
+                                       "autocorr_warn_above_lag1": ("autocorrelation", "warn_above_lag1", "-")}.items():
         where = f"{path.name}: {section}.{key}"
         if not isinstance(d.get(section), dict) or key not in d[section]:
             raise ValueError(f"{where}: missing")
@@ -345,6 +350,15 @@ def load_mv_limits() -> dict[str, Valued]:
         raise ValueError(f"{path.name}: cv_rmse.max_pct must be positive and finite, got {limit}")
     if not 1 <= days < float("inf") or days != int(days):
         raise ValueError(f"{path.name}: baseline.min_days must be a whole number >= 1, got {days}")
+    rdays = out["min_reporting_days"].value
+    if not 1 <= rdays < float("inf") or rdays != int(rdays):
+        raise ValueError(f"{path.name}: reporting.min_days must be a whole number >= 1, got {rdays}")
+    r_max = out["max_abs_kg_heat_correlation"].value
+    if not 0 < r_max <= 1:
+        raise ValueError(f"{path.name}: collinearity.max_abs_r must be in (0, 1], got {r_max}")
+    rho = out["autocorr_warn_above_lag1"].value
+    if not 0 <= rho < 1:
+        raise ValueError(f"{path.name}: autocorrelation.warn_above_lag1 must be in [0, 1), got {rho}")
     return out
 
 
@@ -380,7 +394,13 @@ def load_fault_config() -> FaultConfig:
             if not 0 <= lo <= hi:
                 raise ValueError(f"{where}: needs 0 <= min <= max, got {lo}, {hi}")
             ranges[f"{kind}.{param}"] = Range(lo, hi)
-    return FaultConfig(ranges=ranges, **baselines)
+    limits = d.get("limits")
+    if not isinstance(limits, dict) or "max_duration_fraction_of_run" not in limits:
+        raise ValueError(f"{path.name}: limits.max_duration_fraction_of_run: missing")
+    cap = _valued(limits["max_duration_fraction_of_run"], "-", f"{path.name}: limits.max_duration_fraction_of_run").value
+    if not 0 < cap <= 1:
+        raise ValueError(f"{path.name}: limits.max_duration_fraction_of_run must be in (0, 1], got {cap}")
+    return FaultConfig(ranges=ranges, max_fraction_of_run=cap, **baselines)
 
 
 def load_dev_seed() -> int:
@@ -390,6 +410,20 @@ def load_dev_seed() -> int:
     if set(d) != {"dev_seed"} or isinstance(d["dev_seed"], bool) or not isinstance(d["dev_seed"], int):
         raise ValueError(f"{path}: expected exactly one integer key, dev_seed")
     return d["dev_seed"]
+
+
+def load_eval_protocol() -> dict[str, Valued]:
+    """config/eval_protocol.yaml: settings of the evaluation harness that are neither seeds nor detector thresholds
+    -> {"meter_noise_pct": Valued} (relative sd of the metered daily fuel in the M&V part, D43). It holds no seed (D40)."""
+    path = config_dir() / "eval_protocol.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    if "meter_noise_pct" not in d:
+        raise ValueError(f"{path.name}: meter_noise_pct: missing")
+    noise = _valued(d["meter_noise_pct"], "%", f"{path.name}: meter_noise_pct")
+    if not 0 <= noise.value < 100:
+        raise ValueError(f"{path.name}: meter_noise_pct must be in [0, 100), got {noise.value}")
+    return {"meter_noise_pct": noise}
 
 
 # DetectorConfig fields that are fractions of something (unit "-"): they must lie in [0, 1]

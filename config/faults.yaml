@@ -37,3 +37,8 @@ batch_slip:
   count: {min: 1, max: 2, provenance: assumption}                 # TODO verify (slip days per run)
   batches_per_slip: {min: 1, max: 3, provenance: assumption}      # TODO verify
   delay_min: {min: 30, max: 180, provenance: assumption}          # TODO verify
+
+# D42 (user, 24 Nov): a drawn fault lasts at most this fraction of the run, which keeps the evaluation inside the detectors'
+# stated run-median baseline assumption (a symptom covering more than half the run is read as normal).
+limits:
+  max_duration_fraction_of_run: {value: 0.4, provenance: assumption}   # TODO verify

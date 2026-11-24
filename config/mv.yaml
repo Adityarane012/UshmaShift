@@ -10,3 +10,17 @@ cv_rmse:
 baseline:
   # TODO verify: SPEC §10 line 1, "(>= 14 baseline days)". Counted as valid (non-NaN) days used to fit the regression.
   min_days: {value: 14, provenance: assumption}
+
+reporting:
+  # D43 (user, 24 Nov): fewer valid reporting days than this return "insufficient data", not a savings figure.
+  min_days: {value: 7, provenance: assumption}
+
+collinearity:
+  # D43 (user, 24 Nov): if |r(kg, compiled heat)| over the fit days is above this, fit compiled heat only, record it, warn.
+  # TODO verify the level against real plant data.
+  max_abs_r: {value: 0.98, provenance: assumption}
+
+autocorrelation:
+  # D43 (user, 24 Nov): the interval assumes independent daily noise; above this lag-1 residual autocorrelation the
+  # report warns that the interval may be too narrow. TODO verify.
+  warn_above_lag1: {value: 0.3, provenance: assumption}

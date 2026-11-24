@@ -664,6 +664,7 @@ class FaultConfig:
     condensate_return_pct: float
     fouling_stack_rise_c_per_efficiency_pp: float
     ranges: Mapping[str, Range]         # "<kind>.<parameter>" -> Range; every value is an assumption
+    max_fraction_of_run: float = 1.0    # a drawn fault lasts at most this fraction of the run (config: 0.4, D42)
 
 
 # ---------------------------------------------------------------- detectors (SPEC §7, §7a)
@@ -713,7 +714,7 @@ class CleaningForecast:
     provenance: Provenance = "simulated"
 
 
-MvStatus = Literal["ok", "refused", "too_noisy"]
+MvStatus = Literal["ok", "refused", "too_noisy", "insufficient_data"]
 
 
 @dataclass(frozen=True)
@@ -722,6 +723,9 @@ class BaselineFit:
 
     status  ok | refused (no usable fit: too few days, no held-out days, ...) | too_noisy (CV(RMSE) above the limit;
             the coefficients and the CV are still filled in so the UI can show the pass/fail line)
+    kg_heat_correlation  Pearson r between kg_fabric and compiled heat over the fit days (None when undefined)
+    collinear_fallback   True when |r| exceeded config/mv.yaml collinearity.max_abs_r, so the fit used compiled heat only
+                         (D43: stable predictions matter, interpretable coefficients do not); `note` says so
     reason  plain-words explanation, None when ok
     regressors  names kept in the fit; a dropped one has coefficient 0.0 (note says why)
     cv_rmse_pct  CV(RMSE) on the held-out days; None when refused
@@ -744,6 +748,8 @@ class BaselineFit:
     residual_sd_gj_per_day: float | None = None
     residual_dof: int = 0
     coef_cov_gj2: tuple[tuple[float, ...], ...] = ()
+    kg_heat_correlation: float | None = None
+    collinear_fallback: bool = False
 
 
 @dataclass(frozen=True)
@@ -751,11 +757,16 @@ class SavingsReport:
     """Verified fuel savings over a reporting period (SPEC §10): savings_t = baseline_pred_t - metered_t, summed, with a
     90 % prediction interval. Fuel only: electricity and rupees are not computed here (SPEC §10 has no rule for them).
 
-    status  ok | refused | too_noisy; anything but ok has no savings figure (the fuel_saved_* fields are None / empty)
+    status  ok | refused | too_noisy | insufficient_data; anything but ok has no savings figure (the fuel_saved_* fields are
+            None / empty). insufficient_data: fewer valid reporting days than config/mv.yaml reporting.min_days (D43)
     fuel_saved_gj_per_day  one value per VALID reporting day, in input order (days with NaN input are dropped and counted
                            in n_days_dropped); negative savings stay negative
     fuel_saved_low_gj / fuel_saved_high_gj  the 90 % prediction interval of fuel_saved_gj
     baseline_gj  the summed baseline prediction over the same days
+    residual_autocorr_lag1  lag-1 autocorrelation of the baseline-fit residuals (None when it cannot be computed)
+    interval_may_be_narrow  True when that autocorrelation is above config/mv.yaml autocorrelation.warn_above_lag1: the
+                            interval assumes independent daily noise, so positive autocorrelation makes it too narrow (D43)
+    The counterfactual (baseline_gj, fuel_saved_gj) is `estimated` even when every input is measured (D43).
     """
     status: MvStatus
     reason: str | None
@@ -768,6 +779,8 @@ class SavingsReport:
     n_reporting_days: int = 0
     n_days_dropped: int = 0
     note: str | None = None
+    residual_autocorr_lag1: float | None = None
+    interval_may_be_narrow: bool = False
 
 
 @dataclass(frozen=True)
