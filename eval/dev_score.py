@@ -43,6 +43,30 @@ def overlaps(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
+def score_family(det: list[tuple[float, float]], log: list[tuple[float, float]]) -> tuple[int, int]:
+    """(true-positive detected events, logged faults hit) for one family, by window overlap. One definition for dev and final."""
+    tp = sum(1 for e in det if any(overlaps(e, t) for t in log))
+    hit = sum(1 for t in log if any(overlaps(e, t) for e in det))
+    return tp, hit
+
+
+# D42: the detectors emit ONE kind for steam trap and condensate dump, so the PRIMARY condensate score is at family level
+# (either injected kind is one truth entry of the family "condensate"; any detected condensate event overlapping it counts).
+# The per-kind recalls below are SECONDARY: "detected as the condensate family", never "told apart".
+SECONDARY_CONDENSATE_KINDS = ("steam_trap", "condensate_dump")
+
+
+def score_condensate_by_kind(det: list[tuple[float, float]],
+                             log: list[tuple[str, tuple[float, float]]]) -> dict[str, tuple[int, int]]:
+    """SECONDARY per-kind recall of the condensate family: {raw kind: (faults in log, faults hit by any condensate event)}.
+    `log` holds (raw fault kind, window) of the condensate-family entries; `det` the windows of ALL condensate events."""
+    out = {}
+    for kind in SECONDARY_CONDENSATE_KINDS:
+        windows = [w for k, w in log if k == kind]
+        out[kind] = (len(windows), score_family(det, windows)[1])
+    return out
+
+
 def fuel_gj_per_day(telemetry, gcv_mj: float) -> float:
     rate = [v for v in telemetry["fuel_rate_kg_per_h"] if not math.isnan(v)]
     return sum(rate) / len(rate) * 24 * gcv_mj / 1000
@@ -64,12 +88,19 @@ def main(n_days: int) -> None:
     for kind in ("excess_air", "condensate", "hx_fouling", "batch_slip"):
         det = [e for e in events if FAMILY[e.kind] == kind]
         log = [t for t in truth if t[0] == kind and t[1] is not None]
-        tp_events = sum(1 for e in det if any(overlaps((e.start_min, e.end_min), t[1]) for t in log))
-        hit_faults = sum(1 for t in log if any(overlaps((e.start_min, e.end_min), t[1]) for e in det))
+        det_w = [(e.start_min, e.end_min) for e in det]
+        tp_events, hit_faults = score_family(det_w, [t[1] for t in log])
         false_alarms += len(det) - tp_events
         precision = tp_events / len(det) if det else float("nan")
         recall = hit_faults / len(log) if log else float("nan")
-        say(f"{kind:<11} detected={len(det):>3} faults={len(log):>3} precision={precision:.2f} recall={recall:.2f}")
+        label = f"{kind} (family: steam trap + dump, PRIMARY)" if kind == "condensate" else kind
+        say(f"{label:<11} detected={len(det):>3} faults={len(log):>3} precision={precision:.2f} recall={recall:.2f}")
+        if kind == "condensate":
+            by_kind = score_condensate_by_kind(det_w, [(simulate.fault_kind(t[2]), t[1]) for t in log])
+            for k, (n_log, n_hit) in by_kind.items():
+                rec = n_hit / n_log if n_log else float("nan")
+                say(f"  SECONDARY {k} recall, detected as the condensate family (not told apart): "
+                    f"faults={n_log:>3} hit={n_hit:>3} recall={rec:.2f}")
     say(f"false alarms per day (events matching no log entry) = {false_alarms / n_days:.3f}")
 
     gcv_mj = gcv_mj_per_kg(plant.coal_gcv_kcal_per_kg)

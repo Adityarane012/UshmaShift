@@ -17,9 +17,9 @@ D23 and D40 first.
 
 ## How to run
 1. Record the environment first: `git rev-parse HEAD`, `git status --short` (it must be clean; if not, say so), the hash of the local tag
-   `detectors-frozen` if it exists, and the pytest summary line.
+   `detectors-frozen-v2` if it exists, and the pytest summary line.
 2. Run exactly the command you were given. If it does not exist yet, report "command not found" and stop; do not write a substitute.
-3. If a run needs the evaluation seed and `detectors-frozen` does not exist, stop: the seed must not exist before the freeze (D40).
+3. If a run needs the evaluation seed and `detectors-frozen-v2` does not exist, stop: the seed must not exist before the freeze (D40).
 
 ## Report (`eval/reports/<yyyy-mm-dd>-<name>.md`)
 - Header: command, commit hash, freeze-tag hash (or "not frozen"), date, and whether the seed was the **dev seed or the evaluation seed**.

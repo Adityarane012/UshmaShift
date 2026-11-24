@@ -20,6 +20,11 @@ WHAT IT MEASURES (K independent sub-runs, each over `--days` days; K = 20 by def
       false alarms per 30 days, fouling lead time (days from first predicted/overdue flag to the cleaning in the log).
       The ground-truth log (run.truth) is read ONLY by the scoring code in this file and dev_score.py; detectors get
       the telemetry dict and nothing else.
+      CONDENSATE is scored at FAMILY level (D42: the detectors emit one kind for steam trap and condensate dump): an injected
+      steam trap or condensate dump is one truth entry of the family "condensate", any detected condensate event overlapping it
+      counts. That is the PRIMARY condensate metric (names detector.condensate.*), and precision is defined on the family too.
+      The per-kind recalls (detector.secondary.steam_trap.recall, detector.secondary.condensate_dump.recall: "detected as the
+      condensate family") are SECONDARY and labelled so everywhere; they do not show that the two kinds can be told apart.
   (c) M&V (SPEC 10, D43). The same simulated days, in time order: the first `--mv-fit-days` (default: the config minimum,
       14) are the baseline period, the next `--mv-heldout-days` (6) are held out, the rest are the reporting period.
       Baseline-period fuel = the no-heat-pump strategy's fuel_gj; reporting-period metered fuel = the dispatcher plan's
@@ -27,7 +32,11 @@ WHAT IT MEASURES (K independent sub-runs, each over `--days` days; K = 20 by def
       whether the fit was accepted (status "ok"), and ushma.mv.verify_savings the estimated saving with its 90 % interval.
       The TRUE saving is the sum over the reporting days of (no-heat-pump fuel - dispatcher fuel), known because both
       strategies were solved on the same day. Reported: estimate, interval, truth, error, and whether the interval holds
-      the truth (over K runs this is an empirical coverage rate; 0.9 would be the nominal level).
+      the truth (over K runs this is an empirical coverage rate; 0.9 would be the nominal level). The metered fuel carries
+      relative Gaussian noise: --meter-noise-pct defaults to meter_noise_pct of config/eval_protocol.yaml (1 %, assumption,
+      user choice 24 Nov, TODO verify); the command line overrides it. D43 also reports the lag-1 autocorrelation of the fit
+      residuals and warns above a limit, and a short reporting period gives status insufficient_data; the harness reads those
+      fields of SavingsReport with getattr (None when the mv module does not have them yet) and counts both in the report.
 
 SEEDS
   The master seed is read from the seed file with pathlib (decimal digits are used as an integer, any other text is hashed
@@ -44,14 +53,17 @@ SEEDS
 DESIGN CHOICES AND LIMITS (these belong in the write-up's limitations)
   1. NOT BLIND. One developer wrote injector and detectors (D23, D41); the isolation is by agent contexts, a reading ban and
      a tag, not by independent authors. The harness refuses to run (non-dev) if boiler.py, health.py or config/detectors.yaml
-     differ from the tag `detectors-frozen`, and records both commit hashes.
+     differ from the tag `detectors-frozen-v2` (committed AND in the working tree), and records the tag commit, HEAD and
+     the blob hashes of the three frozen files. The first tag, `detectors-frozen`, is stale (min_segment_days and the
+     evaluation protocol changed after it) and is not used. With --dev a missing tag is a warning, not a refusal.
   2. The detector part repeats ONE batch plan every day (simulate() does so by design); only the fault draw changes between
      runs. The default plan is the reference plan the detectors were tuned on (--detector-plan generated draws a new one
      per run, a harder test).
   3. Scores come from K x (about 1-3) fault draws per run on a no-noise simulator (SPEC 7a). Small counts: precision and
      recall are undefined where nothing was detected or logged (stored as null, excluded from median and P10-P90, n_valid
      says how many runs entered); pooled micro-averages over all K runs are given next to them.
-  4. Fault kinds follow SPEC 7a: dump and steam trap are one detected kind ("condensate"). Boiler fouling is scored as a
+  4. Fault kinds follow SPEC 7a: dump and steam trap are one detected kind ("condensate"), scored at family level (primary);
+     per-kind recalls are secondary and say only "detected as the condensate family". Boiler fouling is scored as a
      trend (health.py), not as an event. The cleaning cost is a PLACEHOLDER (dev_score.CLEANING_COST_RS, assumption, TODO
      verify) because config has none. "Cleaning-day error" = predicted payback day minus the cleaning day of the log; the
      simulator cleans on a drawn day, not when cleaning pays, so it is a consistency figure, not an accuracy.
@@ -61,13 +73,19 @@ DESIGN CHOICES AND LIMITS (these belong in the write-up's limitations)
   6. Prices, tariff, plant and Stage 2 recovery are the config values (annual-average season): the dispatcher results hold for
      this one plant and tariff, with no price or demand forecast error. Ground truth for (a) is the same days, so there is no
      simulation-vs-reality gap to measure.
-  7. M&V uses a noise-free meter by default (--meter-noise-pct 0): the fit is then almost exact and CV(RMSE) near zero, which
-     says the regression form holds on these days, NOT that a real meter would pass. A noise level is a decision for the user.
-     Coverage and the interval assume independent constant-variance daily noise (D43). Fuel only; rupees and kWh are not
+  7. M&V meter noise: relative Gaussian noise of meter_noise_pct (config/eval_protocol.yaml, 1 %, assumption chosen by the user
+     on 24 Nov, TODO verify against a real meter; 0 gives a noise-free meter, where CV(RMSE) near zero would say only that the
+     regression form holds). Coverage and the interval assume independent constant-variance daily noise (D43); the mv module now
+     reports the lag-1 residual autocorrelation and warns above 0.3 (interval may be too narrow). Fuel only; rupees and kWh are not
      computed by ushma.mv (SPEC 10). generate_batch_plan hits the daily tonnage exactly, so kg fabric is constant across days and
      mv.py drops it (note in per_run_notes); the production normalisation is not exercised, only the heat regressor.
   8. Peak kVA is the plan's own figure; CO2 is not reported (invariant 2, location-based CO2 from time-shifting).
-  9. Runs are sequential and deterministic: the same seed file, code and config give a byte-identical JSON.
+  9. Detector baselines are the run median (D42): a symptom covering more than half of a run is read as normal. The fault draws of
+     the evaluation stay inside that assumption (drawn fault durations are capped at 40 % of the run), so the evaluation does not
+     test it. Boiler-fouling trend has no load or O2 correction on stack temperature (SPEC 7a: the simulator has no such
+     dependence), so it would need one on a real boiler. One detector threshold was changed after the first dev-seed scoring (heat
+     exchanger de-bounce 360 -> 1440 min, D42); dev-seed numbers guided it, so the thresholds are tuned on the dev seed.
+ 10. Runs are sequential and deterministic: the same seed file, code and config give a byte-identical JSON.
 """
 from __future__ import annotations
 
@@ -81,6 +99,7 @@ import math
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,9 +117,11 @@ from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY, gcv_mj_per_kg              
 import dev_score                                                                     # noqa: E402
 
 DEV_TAG = dev_score.TAG                       # "dev seed, not the evaluation"
-FROZEN_TAG = "detectors-frozen"
+FROZEN_TAG = "detectors-frozen-v2"      # the first tag, detectors-frozen, is stale (min_segment_days, protocol changed)
 DETECTOR_FILES = ("engine/ushma/boiler.py", "engine/ushma/health.py")
 EXTRA_FROZEN_FILES = ("config/detectors.yaml",)          # thresholds are tuning too
+METER_NOISE_CONFIG_PROVENANCE = "assumption (user choice 24 Nov), TODO verify"
+SECONDARY_CONDENSATE_KINDS = dev_score.SECONDARY_CONDENSATE_KINDS
 REPORTS_DIR = REPO / "eval" / "reports"
 DEFAULT_SEED_FILE = Path(os.environ.get("USERPROFILE") or Path.home()) / ".ushmashift" / "eval_seed.txt"
 SEED_BITS = 62
@@ -247,9 +268,19 @@ def out_path_problem(out: Path) -> str | None:
         return f"output path {out} is inside the repository but not in eval/reports/; evaluation output may only go there"
 
 
-def freeze_checks(dev: bool) -> dict:
+def file_hashes(tag: str, paths: list[str], tag_exists: bool) -> dict:
+    """Git blob hash of each frozen file at the tag, at HEAD and in the working tree (None where unavailable)."""
+    out = {}
+    for path in paths:
+        out[path] = {"at_tag": (git_text("rev-parse", f"{tag}:{path}") or None) if tag_exists else None,
+                     "at_head": git_text("rev-parse", f"HEAD:{path}") or None,
+                     "working_tree": git_text("hash-object", "--", path) or None}
+    return out
+
+
+def freeze_checks(dev: bool, tag: str = FROZEN_TAG) -> dict:
     """Tag, detector files and working-tree checks. Raises HarnessError to refuse (non-dev); dev only warns."""
-    info = {"detectors_frozen_commit": None, "detector_files_match_tag": None, "warnings": []}
+    info = {"detectors_frozen_commit": None, "detector_files_match_tag": None, "warnings": [], "frozen_tag": tag}
 
     def fail(message: str) -> None:
         if dev:
@@ -257,17 +288,21 @@ def freeze_checks(dev: bool) -> dict:
         else:
             raise HarnessError(message)
 
-    if git("rev-parse", "-q", "--verify", f"refs/tags/{FROZEN_TAG}").returncode != 0:
-        raise HarnessError(f"git tag {FROZEN_TAG} does not exist: the detectors are not frozen, so there is no evaluation to run")
-    info["detectors_frozen_commit"] = git_text("rev-list", "-n", "1", FROZEN_TAG)
-    paths = list(DETECTOR_FILES)
-    committed = git("diff", "--quiet", FROZEN_TAG, "HEAD", "--", *paths).returncode == 0
-    in_tree = git("diff", "--quiet", FROZEN_TAG, "--", *paths, *EXTRA_FROZEN_FILES).returncode == 0
-    info["detector_files_match_tag"] = bool(committed and in_tree)
-    if not committed:
-        fail(f"boiler.py or health.py changed since the tag {FROZEN_TAG} (git diff {FROZEN_TAG} HEAD)")
-    if not in_tree:
-        fail(f"boiler.py, health.py or config/detectors.yaml differ from the tag {FROZEN_TAG} in the working tree")
+    paths = list(DETECTOR_FILES) + list(EXTRA_FROZEN_FILES)
+    tag_exists = git("rev-parse", "-q", "--verify", f"refs/tags/{tag}").returncode == 0
+    if not tag_exists:
+        fail(f"git tag {tag} does not exist: the detectors are not frozen (the older tag detectors-frozen is stale and "
+             f"is not accepted), so there is no evaluation to run")
+    else:
+        info["detectors_frozen_commit"] = git_text("rev-list", "-n", "1", tag)
+        committed = git("diff", "--quiet", tag, "HEAD", "--", *paths).returncode == 0
+        in_tree = git("diff", "--quiet", tag, "--", *paths).returncode == 0
+        info["detector_files_match_tag"] = bool(committed and in_tree)
+        if not committed:
+            fail(f"boiler.py, health.py or config/detectors.yaml changed since the tag {tag} (git diff {tag} HEAD)")
+        if not in_tree:
+            fail(f"boiler.py, health.py or config/detectors.yaml differ from the tag {tag} in the working tree")
+    info["detector_file_hashes"] = file_hashes(tag, paths, tag_exists)
     dirty = [line for line in git_text("status", "--porcelain", "--untracked-files=no", "--", "engine", "config", "eval").splitlines()
              if not line[3:].startswith("eval/reports/")]
     info["working_tree_dirty_files"] = len(dirty)
@@ -278,6 +313,17 @@ def freeze_checks(dev: bool) -> dict:
 
 
 # ------------------------------------------------------------------ the evaluation context
+def resolve_meter_noise(cli_value: float | None) -> tuple[float, str]:
+    """--meter-noise-pct if given (command-line override), else meter_noise_pct of config/eval_protocol.yaml (D43)."""
+    if cli_value is not None:
+        return float(cli_value), "assumption (command-line override of config/eval_protocol.yaml), TODO verify"
+    try:
+        value = config.load_eval_protocol()["meter_noise_pct"].value
+    except (OSError, ValueError, KeyError) as e:
+        raise HarnessError(f"config/eval_protocol.yaml could not be used for the meter noise: {e}") from None
+    return float(value), METER_NOISE_CONFIG_PROVENANCE
+
+
 class Context:
     def __init__(self, args: argparse.Namespace) -> None:
         self.plant = config.load_plant("plant_reference")
@@ -294,7 +340,7 @@ class Context:
         self.slip_prob = args.slip_prob
         self.max_slipped = args.max_slipped_batches
         self.detector_plan = args.detector_plan
-        self.meter_noise_pct = args.meter_noise_pct
+        self.meter_noise_pct, self.meter_noise_provenance = resolve_meter_noise(args.meter_noise_pct)
         self.mv_fit_days = args.mv_fit_days or int(self.mv_limits["min_baseline_days"].value)
         self.mv_heldout_days = args.mv_heldout_days
 
@@ -308,7 +354,7 @@ class Context:
                 "cleaning_cost_rs": dev_score.CLEANING_COST_RS, "cleaning_cost_provenance": "assumption (placeholder), TODO verify",
                 "mv_fit_days": self.mv_fit_days, "mv_heldout_days": self.mv_heldout_days,
                 "mv_cv_rmse_limit_pct": self.mv_limits["cv_rmse_max_pct"].value,
-                "meter_noise_pct": self.meter_noise_pct,
+                "meter_noise_pct": self.meter_noise_pct, "meter_noise_provenance": self.meter_noise_provenance,
                 "tie_tolerance_rs": TIE_RS, "percentile_method": "linear interpolation, position (n-1)q/100"}
 
 
@@ -410,8 +456,8 @@ def detector_metrics(ctx: Context, streams: dict, metrics: dict) -> None:
     for kind in KINDS:
         det = [e for e in events if dev_score.FAMILY[e.kind] == kind]
         log = [t for t in truth if t[0] == kind and t[1] is not None]
-        tp = sum(1 for e in det if any(dev_score.overlaps((e.start_min, e.end_min), t[1]) for t in log))
-        hit = sum(1 for t in log if any(dev_score.overlaps((e.start_min, e.end_min), t[1]) for e in det))
+        det_w = [(e.start_min, e.end_min) for e in det]
+        tp, hit = dev_score.score_family(det_w, [t[1] for t in log])
         false_alarms += len(det) - tp
         put(metrics, f"detector.{kind}.events", len(det), "events")
         put(metrics, f"detector.{kind}.faults_in_log", len(log), "faults")
@@ -419,6 +465,12 @@ def detector_metrics(ctx: Context, streams: dict, metrics: dict) -> None:
         put(metrics, f"detector.{kind}.faults_hit", hit, "faults")
         put(metrics, f"detector.{kind}.precision", tp / len(det) if det else None, "frac")
         put(metrics, f"detector.{kind}.recall", hit / len(log) if log else None, "frac")
+        if kind == "condensate":        # SECONDARY: per injected kind, "detected as the condensate family" (D42)
+            by_kind = dev_score.score_condensate_by_kind(det_w, [(simulate.fault_kind(t[2]), t[1]) for t in log])
+            for k, (n_log, n_hit) in by_kind.items():
+                put(metrics, f"detector.secondary.{k}.faults_in_log", n_log, "faults")
+                put(metrics, f"detector.secondary.{k}.faults_hit_as_condensate_family", n_hit, "faults")
+                put(metrics, f"detector.secondary.{k}.recall", n_hit / n_log if n_log else None, "frac")
     put(metrics, "detector.false_alarm_events", false_alarms, "events")
     put(metrics, "detector.false_alarms_per_30_days", false_alarms * 30.0 / n_days, "events/30 days")
 
@@ -462,8 +514,9 @@ def mv_metrics(ctx: Context, ok_days: list[dict], streams: dict, metrics: dict, 
     n_fit, n_held = ctx.mv_fit_days, ctx.mv_heldout_days
     n_rep = len(ok_days) - n_fit - n_held
     names = ["n_fit_days", "n_heldout_days", "n_reporting_days", "cv_rmse_pct", "fit_accepted", "estimated_fuel_saved_gj",
-             "interval_low_gj", "interval_high_gj", "interval_width_gj", "true_fuel_saved_gj", "error_gj", "error_pct_of_true", "true_inside_interval"]
-    units = ["days", "days", "days", "%", "0/1", "gj", "gj", "gj", "gj", "gj", "gj", "%", "0/1"]
+             "interval_low_gj", "interval_high_gj", "interval_width_gj", "true_fuel_saved_gj", "error_gj", "error_pct_of_true", "true_inside_interval",
+             "residual_autocorr_lag1", "interval_may_be_narrow", "fit_insufficient_data", "savings_insufficient_data"]
+    units = ["days", "days", "days", "%", "0/1", "gj", "gj", "gj", "gj", "gj", "gj", "%", "0/1", "-", "0/1", "0/1", "0/1"]
     for n, u in zip(names, units):
         put(metrics, f"mv.{n}", None, u)
     if n_rep < 1:
@@ -480,8 +533,16 @@ def mv_metrics(ctx: Context, ok_days: list[dict], streams: dict, metrics: dict, 
     report = mv.verify_savings(fit, col(rep_d, "kg_fabric"), col(rep_d, "compiled_heat_gj"), fuel(rep_d, "dispatch"),
                                input_provenances=["simulated"])
     true_gj = sum(d["totals"]["no_hp"].fuel_gj - d["totals"]["dispatch"].fuel_gj for d in rep_d)
+    # D43 fields, read with getattr so the harness works before and after the mv change lands: None = not provided
+    autocorr = getattr(report, "residual_autocorr_lag1", None)
+    narrow = getattr(report, "interval_may_be_narrow", None)
     notes["mv"] = {"fit_status": fit.status, "fit_reason": fit.reason, "fit_note": fit.note,
-                   "savings_status": report.status, "savings_reason": report.reason}
+                   "savings_status": report.status, "savings_reason": report.reason,
+                   "autocorr_fields_present": hasattr(report, "residual_autocorr_lag1") and hasattr(report, "interval_may_be_narrow")}
+    metrics.update({"mv.residual_autocorr_lag1": autocorr,
+                    "mv.interval_may_be_narrow": None if narrow is None else (1.0 if narrow else 0.0),
+                    "mv.fit_insufficient_data": 1.0 if fit.status == "insufficient_data" else 0.0,
+                    "mv.savings_insufficient_data": 1.0 if report.status == "insufficient_data" else 0.0})
     metrics.update({"mv.n_fit_days": fit.n_baseline_days, "mv.n_heldout_days": fit.n_heldout_days,
                     "mv.n_reporting_days": report.n_reporting_days, "mv.cv_rmse_pct": fit.cv_rmse_pct,
                     "mv.fit_accepted": 1.0 if fit.status == "ok" else 0.0, "mv.true_fuel_saved_gj": true_gj})
@@ -525,28 +586,54 @@ def aggregate(results: list[dict]) -> dict:
         ev, tp, nf, hit = s("events"), s("true_positive_events"), s("faults_in_log"), s("faults_hit")
         pooled[kind] = {"events": ev, "true_positive_events": tp, "faults_in_log": nf, "faults_hit": hit,
                         "precision": tp / ev if ev else None, "recall": hit / nf if nf else None}
+    pooled["secondary_condensate_by_kind"] = {}
+    for k in SECONDARY_CONDENSATE_KINDS:
+        n_log = sum(r["metrics"][f"detector.secondary.{k}.faults_in_log"] for r in results)
+        n_hit = sum(r["metrics"][f"detector.secondary.{k}.faults_hit_as_condensate_family"] for r in results)
+        pooled["secondary_condensate_by_kind"][k] = {"faults_in_log": n_log, "faults_hit_as_condensate_family": n_hit,
+                                                     "recall": n_hit / n_log if n_log else None,
+                                                     "status": "secondary: detected as the condensate family, not told apart"}
     fz = sum(r["metrics"]["fouling.faults_in_log"] for r in results)
     fl = sum(r["metrics"]["fouling.flagged_before_cleaning"] for r in results)
     pooled["boiler_fouling"] = {"faults_in_log": fz, "flagged_before_cleaning": fl, "recall": fl / fz if fz else None}
     cov = [r["metrics"]["mv.true_inside_interval"] for r in results if r["metrics"]["mv.true_inside_interval"] is not None]
+    flag = lambda name: [r["metrics"][name] for r in results if r["metrics"][name] is not None]      # noqa: E731
+    narrow, ins_fit, ins_sav, ac = (flag("mv.interval_may_be_narrow"), flag("mv.fit_insufficient_data"),
+                                    flag("mv.savings_insufficient_data"), flag("mv.residual_autocorr_lag1"))
     pooled["mv"] = {"runs_with_interval": len(cov), "interval_coverage": sum(cov) / len(cov) if cov else None,
-                    "nominal_level": 0.9}
+                    "nominal_level": 0.9, "runs_interval_may_be_narrow_warning": int(sum(narrow)),
+                    "runs_with_autocorr_value": len(ac), "runs_fit_insufficient_data": int(sum(ins_fit)),
+                    "runs_savings_insufficient_data": int(sum(ins_sav))}
     return {"metrics": metrics, "pooled_daily": pooled_daily, "pooled_over_runs": pooled}
 
 
 LIMITATIONS = [
     "Not a blind evaluation: one developer wrote the injector and the detectors (D23, D41); isolation is by agent contexts, "
-    "a reading ban, the detectors-frozen tag and the seed kept outside the repository, not by independent authors.",
+    "a reading ban, the detectors-frozen-v2 tag and the seed kept outside the repository, not by independent authors.",
     "The simulator has no noise and no faults beyond SPEC 7a; detector scores say how the detectors do against this simulator only.",
     "Few faults per run: precision and recall are undefined in runs with nothing detected or logged (null); pooled values are given.",
+    "Condensate is scored at family level (primary): a steam trap or a condensate dump counts as one truth entry and any detected "
+    "condensate event overlapping it is a hit; precision is defined on the family. The per-kind recalls for steam trap and for "
+    "condensate dump are SECONDARY: they mean 'detected as the condensate family', not that the two kinds were told apart "
+    "(D42: the detectors emit one kind and SPEC 7a gives them no way to separate them).",
     "The detector run repeats one batch plan every day; only the fault draw changes between runs (default plan: the reference plan).",
+    "Detector baselines are the run median (D42): a symptom that covers more than half of a run is read as normal. The fault draws "
+    "of this evaluation stay inside that assumption (drawn fault durations are capped at 40 % of the run), so the evaluation "
+    "does not test it; a real fault lasting most of a period would be missed.",
+    "Boiler-fouling trend uses stack temperature with no load or O2 correction (SPEC 7a: the simulator has no such dependence); on a "
+    "real boiler a load or excess-air change would look like fouling or hide it.",
+    "One detector threshold was changed after the first dev-seed scoring: the heat-exchanger de-bounce gap, 360 -> 1440 min (D42). "
+    "The thresholds are therefore tuned on the dev seed; the evaluation seed was generated after the freeze.",
     "Cleaning cost is a placeholder assumption; cleaning-day error compares a payback day with the simulator's drawn cleaning day.",
     "Dispatcher comparison: one plant, one tariff, annual-average season, no price or demand forecast error; batch-slip "
     "probability, count and size are harness assumptions.",
     "Time-shifting saves rupees, not kWh: rupees, fuel GJ and electricity kWh are separate fields; no kWh or location-based CO2 "
     "saving is claimed from moving load in time.",
-    "M&V: the meter is noise-free unless meter_noise_pct says otherwise, so CV(RMSE) is optimistic; the interval assumes "
-    "independent constant-variance daily noise (D43); fuel only. generate_batch_plan hits the daily tonnage exactly, so kg of fabric "
+    "M&V: the meter carries relative Gaussian noise of meter_noise_pct (config/eval_protocol.yaml; 1 % unless overridden; "
+    "assumption chosen by the user on 24 Nov, TODO verify against a real meter, so CV(RMSE) is only as realistic as that "
+    "figure); the interval assumes independent constant-variance daily noise (D43), and the report also gives the lag-1 "
+    "autocorrelation of the fit residuals and counts runs where the mv module warns it is above 0.3 (interval may be too narrow) "
+    "and runs that ended as insufficient_data; fuel only. generate_batch_plan hits the daily tonnage exactly, so kg of fabric "
     "does not vary between days and mv.py drops it as a regressor: the baseline is fitted on compiled heat alone and the "
     "production normalisation is not exercised.",
 ]
@@ -585,10 +672,17 @@ def print_summary(report: dict) -> None:
     emit("--- (b) detectors (per-run values; pooled over all runs in brackets)")
     for kind in KINDS:
         q = p[kind]
+        if kind == "condensate":
+            emit("condensate = FAMILY of steam trap + condensate dump (PRIMARY; D42: one detected kind)")
         emit(f"{kind:<11} precision {band(m[f'detector.{kind}.precision'], 2)} [pooled {fmt(q['precision'], 2)}, "
              f"{q['true_positive_events']}/{q['events']} events]")
         emit(f"{'':<11} recall    {band(m[f'detector.{kind}.recall'], 2)} [pooled {fmt(q['recall'], 2)}, "
              f"{q['faults_hit']}/{q['faults_in_log']} faults]")
+    emit("condensate, SECONDARY per-kind recall (detected as the condensate family; the kinds are NOT told apart):")
+    for k in SECONDARY_CONDENSATE_KINDS:
+        sq = p["secondary_condensate_by_kind"][k]
+        emit(f"  SECONDARY {k:<15} recall {band(m[f'detector.secondary.{k}.recall'], 2)} "
+             f"[pooled {fmt(sq['recall'], 2)}, {sq['faults_hit_as_condensate_family']}/{sq['faults_in_log']} faults]")
     emit(f"false alarm events per 30 days   {band(m['detector.false_alarms_per_30_days'], 2)}")
     f = p["boiler_fouling"]
     emit(f"boiler fouling: flagged before cleaning {f['flagged_before_cleaning']}/{f['faults_in_log']} faults "
@@ -597,6 +691,7 @@ def print_summary(report: dict) -> None:
     emit(f"  cleaning-day error, days           {band(m['fouling.cleaning_day_error_days_median'], 1)}")
     emit(f"  flag days outside any fouling, per 30 days {band(m['fouling.flag_days_outside_fouling_per_30_days'], 1)}")
     emit("--- (c) M&V: synthetic baseline period, then reporting period with the dispatcher plan as metered fuel")
+    emit(f"meter noise {meta['parameters']['meter_noise_pct']:g} % relative sd [{meta['parameters']['meter_noise_provenance']}]")
     emit(f"CV(RMSE) on held-out days, %      {band(m['mv.cv_rmse_pct'], 3)}")
     emit(f"fit accepted (CV <= {meta['parameters']['mv_cv_rmse_limit_pct']:g} %)     "
          f"{int(sum(v for v in m['mv.fit_accepted']['per_run'] if v is not None))}/{meta['runs']} runs")
@@ -606,6 +701,11 @@ def print_summary(report: dict) -> None:
     emit(f"90 % interval width, GJ          {band(m['mv.interval_width_gj'], 3)}")
     emit(f"90 % interval holds the truth in {fmt(p['mv']['interval_coverage'], 2)} of {p['mv']['runs_with_interval']} runs "
          f"(nominal 0.90)")
+    emit(f"residual lag-1 autocorrelation        {band(m['mv.residual_autocorr_lag1'], 2)}")
+    emit(f"runs warned 'interval may be narrow' (autocorr above the config limit): {p['mv']['runs_interval_may_be_narrow_warning']}"
+         f"/{meta['runs']}; runs with an autocorrelation value: {p['mv']['runs_with_autocorr_value']}/{meta['runs']}")
+    emit(f"runs ended insufficient_data: fit {p['mv']['runs_fit_insufficient_data']}, savings {p['mv']['runs_savings_insufficient_data']}"
+         f" of {meta['runs']}")
     emit("--- limits: see the limitations list in the JSON and the module docstring of eval/run.py")
 
 
@@ -614,14 +714,15 @@ def evaluate(args: argparse.Namespace, *, skip_git: bool = False) -> int:
     _DEV = bool(args.dev)
     if args.runs < 1 or args.days < 1:
         raise HarnessError("--runs and --days must be at least 1")
-    if not 0.0 <= args.slip_prob <= 1.0 or args.max_slipped_batches < 1 or args.meter_noise_pct < 0:
+    if not 0.0 <= args.slip_prob <= 1.0 or args.max_slipped_batches < 1 or (args.meter_noise_pct is not None and args.meter_noise_pct < 0):
         raise HarnessError("invalid --slip-prob, --max-slipped-batches or --meter-noise-pct")
     out = Path(args.out) if args.out else REPORTS_DIR / ("dev_run.json" if args.dev else "final_evaluation.json")
     if not args.dev:
         problem = out_path_problem(out)
         if problem:
             raise HarnessError(problem)
-    git_info = {"detectors_frozen_commit": None, "detector_files_match_tag": None, "warnings": [], "working_tree_dirty_files": None}
+    git_info = {"detectors_frozen_commit": None, "detector_files_match_tag": None, "warnings": [], "working_tree_dirty_files": None,
+                "detector_file_hashes": None}
     if not skip_git:
         git_info = freeze_checks(args.dev)
         for w in git_info["warnings"]:
@@ -646,7 +747,9 @@ def evaluate(args: argparse.Namespace, *, skip_git: bool = False) -> int:
             "mode": "dev" if args.dev else "final", "runs": args.runs, "days": args.days,
             "date": datetime.date.today().isoformat(), "python": platform.python_version(),
             "git_head_commit": git_text("rev-parse", "HEAD") or None,
+            "frozen_tag": FROZEN_TAG,
             "detectors_frozen_commit": git_info["detectors_frozen_commit"],
+            "detector_file_hashes": git_info["detector_file_hashes"],
             "detector_files_match_frozen_tag": git_info["detector_files_match_tag"],
             "working_tree_dirty_files": git_info["working_tree_dirty_files"],
             "seed_in_report": False,
@@ -687,7 +790,7 @@ def selfcheck() -> int:
 
     ns = lambda **kw: argparse.Namespace(**{**dict(  # noqa: E731
         dev=False, seed_file=None, runs=1, days=22, out=None, slip_prob=0.5, max_slipped_batches=3,
-        detector_plan="reference", meter_noise_pct=0.0, mv_fit_days=0, mv_heldout_days=6, selfcheck=False), **kw})
+        detector_plan="reference", meter_noise_pct=None, mv_fit_days=0, mv_heldout_days=6, selfcheck=False), **kw})
 
     with tempfile.TemporaryDirectory(prefix="ushma_selfcheck_") as tmp:
         tmpdir = Path(tmp)
@@ -752,6 +855,51 @@ def selfcheck() -> int:
         check(DEFAULT_SEED_FILE.name == "eval_seed.txt" and ".ushmashift" in str(DEFAULT_SEED_FILE),
               "default seed file name is the one named in D40 (its folder is not touched by this check)")
 
+    # family-level condensate scoring (D42): one truth family, secondary per-kind recall
+    fam = dev_score.score_family([(150.0, 160.0), (9000.0, 9100.0)], [(100.0, 200.0), (500.0, 600.0)])
+    sec = dev_score.score_condensate_by_kind([(150.0, 160.0), (9000.0, 9100.0)],
+                                             [("steam_trap", (100.0, 200.0)), ("condensate_dump", (500.0, 600.0))])
+    check(fam == (1, 1) and sec == {"steam_trap": (1, 1), "condensate_dump": (1, 0)},
+          "family scoring: 1 of 2 detected events is true (precision 1/2), 1 of 2 faults hit; secondary per-kind: trap 1/1, dump 0/1")
+    sec_one = dev_score.score_condensate_by_kind([(150.0, 550.0)], [("steam_trap", (100.0, 200.0)), ("condensate_dump", (500.0, 600.0))])
+    check(sec_one == {"steam_trap": (1, 1), "condensate_dump": (1, 1)},
+          "one condensate event overlapping both faults counts for both kinds: 'detected as the family', not told apart")
+    check(KINDS == ("excess_air", "condensate", "hx_fouling", "batch_slip")
+          and set(report["metrics"]) >= {"detector.condensate.precision", "detector.condensate.recall",
+                                         "detector.secondary.steam_trap.recall", "detector.secondary.condensate_dump.recall"}
+          and set(report["pooled_over_runs"]["secondary_condensate_by_kind"]) == set(SECONDARY_CONDENSATE_KINDS),
+          "primary metric names unchanged; secondary condensate metrics present beside them")
+
+    # freeze tag
+    check(FROZEN_TAG == "detectors-frozen-v2", "the freeze tag is detectors-frozen-v2")
+    missing_tag = "detectors-frozen-v2-selfcheck-missing"
+    try:
+        freeze_checks(False, tag=missing_tag)
+        check(False, "a missing freeze tag is refused outside dev mode")
+    except HarnessError as e:
+        check(missing_tag in str(e) and "does not exist" in str(e), "a missing freeze tag is refused outside dev mode: " + str(e)[:48] + "...")
+    dev_info = freeze_checks(True, tag=missing_tag)
+    check(any(missing_tag in w for w in dev_info["warnings"]) and dev_info["detectors_frozen_commit"] is None,
+          "in --dev a missing freeze tag is a warning, not a refusal")
+    agent_text = (REPO / ".claude" / "agents" / "evaluator.md").read_text(encoding="utf-8")
+    check("detectors-frozen-v2" in agent_text and not re.search(r"detectors-frozen(?!-v2)", agent_text),
+          "evaluator.md names only the detectors-frozen-v2 tag")
+    # meter noise default comes from config/eval_protocol.yaml; the command line overrides it
+    cfg_noise = config.load_eval_protocol()["meter_noise_pct"].value
+    default_noise, default_prov = resolve_meter_noise(None)
+    over_noise, over_prov = resolve_meter_noise(0.0)
+    check(build_parser().parse_args([]).meter_noise_pct is None and default_noise == cfg_noise and cfg_noise > 0
+          and default_prov == METER_NOISE_CONFIG_PROVENANCE and over_noise == 0.0 and "override" in over_prov,
+          f"--meter-noise-pct defaults to config/eval_protocol.yaml ({cfg_noise:g} %) and the command line overrides it")
+    prm = report["metadata"]["parameters"]
+    check(prm["meter_noise_pct"] == cfg_noise and prm["meter_noise_provenance"] == "assumption (user choice 24 Nov), TODO verify",
+          "the report records the noise value and its provenance")
+    check(not any("noise-free unless" in t or "noise-free by default" in t for t in LIMITATIONS),
+          "limitations no longer say the meter is noise-free by default")
+    check(any("detectors-frozen-v2" in t for t in LIMITATIONS)
+          and not any(re.search(r"detectors-frozen(?!-v2)", t) for t in LIMITATIONS),
+          "limitations name only the detectors-frozen-v2 tag")
+
     check(percentile([1.0, 2.0, 3.0, 4.0, 5.0], 50) == 3.0 and abs(percentile([1.0, 2.0, 3.0, 4.0, 5.0], 10) - 1.4) < 1e-12
           and abs(percentile([1.0, 2.0, 3.0, 4.0, 5.0], 90) - 4.6) < 1e-12, "percentile helper matches numpy's default method")
     _SECRETS.clear()
@@ -776,7 +924,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-slipped-batches", type=int, default=3, help="a slip delays 1..N batches (assumption, default 3)")
     ap.add_argument("--detector-plan", choices=("reference", "generated"), default="reference",
                     help="batch plan repeated in the detector simulation: the reference plan (default) or one generated per run")
-    ap.add_argument("--meter-noise-pct", type=float, default=0.0, help="relative sd of metered daily fuel in the M&V part (default 0)")
+    ap.add_argument("--meter-noise-pct", type=float, default=None,
+                    help="relative sd of metered daily fuel in the M&V part (default: meter_noise_pct of config/eval_protocol.yaml)")
     ap.add_argument("--mv-fit-days", type=int, default=0, help="baseline-period days (default: config minimum)")
     ap.add_argument("--mv-heldout-days", type=int, default=6, help="held-out baseline days (default 6)")
     return ap
