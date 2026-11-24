@@ -179,8 +179,10 @@ def batches_section(t: Tagger, day: CompiledDay, recipe_book: Mapping[str, Recip
             path = f"{recipe.id}.{st.name}"
             steps.append({
                 "seq": st.seq, "name": st.name, "band": st.band,
-                "heat_start_min": num(st.heat_start_min), "heat_min": num(st.heat_min),
-                "hold_min": num(st.hold_min), "drain_min": num(st.drain_min),
+                "heat_start_min": num(st.heat_start_min),
+                "heat_min": t.derived(st.heat_min, "min", t.day),
+                "hold_min": t.derived(st.hold_min, "min", t.day),
+                "drain_min": t.derived(st.drain_min, "min", t.day),
                 "fill_temp_c": t.recipe(spec[st.seq].fill_temp_c, "°C", f"{path}.fill_temp_c"),
                 "target_temp_c": t.recipe(spec[st.seq].target_temp_c, "°C", f"{path}.target_temp_c"),
                 "heating_kwh_th": t.derived(st.heating_kwh_th, "kWh_th", t.day),
@@ -584,7 +586,8 @@ def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, ta
     disruption = None
     if delays:
         _, base_plans = run_day(run_plant, tariff, recipe_book, plan.batches, season)
-        disruption = {"delays": [{"batch_ids": list(g["batch_ids"]), "delay_min": int(g["delay_min"])} for g in delays],
+        disruption = {"delays": [{"batch_ids": list(g["batch_ids"]),
+                                  "delay_min": t.derived(int(g["delay_min"]), "min", BATCH)} for g in delays],
                       "diff": (diff_section(t, dispatch.diff_plans(base_plans[0], plans[0]))
                                if base_plans[0].totals and plans[0].totals else None)}
     return {
@@ -659,9 +662,11 @@ def request_value(value: float, unit: str, field: str) -> tuple[Valued, str]:
 def replan_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, tariff: Tariff,
                    recipe_book: Mapping[str, Recipe], recipes_provenance: str, plan: BatchPlan,
                    delays: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """A named scenario with extra batch delays (demo step 4). The diff is against the same scenario
-    with no delays at all. Raises ValueError for an unknown batch or two batches on one machine."""
-    combined = {**spec, "delays": list(spec.get("delays", [])) + list(delays)}
+    """A named scenario re-planned under `delays` (demo step 4). The request's delays REPLACE the scenario's own
+    (user decision, 24 Nov): re-planning `delay_3h` with delay D is the same plan as re-planning the base scenario
+    with D, and an empty `delays` means no delay at all. The diff is against the same scenario with no delays.
+    Raises ValueError for an unknown batch or two batches on one machine."""
+    combined = {**spec, "delays": list(delays)}
     full = scenario_payload(scenario_id, combined, plant, tariff, recipe_book, recipes_provenance, plan)
     return {"scenario_id": scenario_id, "batches": full["batches"], "demand": full["demand"],
             "dispatch": full["dispatch"], "disruption": full["disruption"]}

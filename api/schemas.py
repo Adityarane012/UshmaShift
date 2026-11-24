@@ -72,9 +72,9 @@ class BatchStep(Model):
     name: str
     band: Literal["low", "mid", "high"]
     heat_start_min: float
-    heat_min: float
-    hold_min: float
-    drain_min: float
+    heat_min: Valued
+    hold_min: Valued
+    drain_min: Valued
     fill_temp_c: Valued
     target_temp_c: Valued
     heating_kwh_th: Valued
@@ -266,7 +266,7 @@ class OverviewSection(Model):
 
 class DelayGroup(Model):
     batch_ids: list[str]
-    delay_min: int
+    delay_min: Valued
 
 
 class PlanDiffOut(Model):
@@ -351,7 +351,7 @@ class ReplanDelay(Model):
 
 class ReplanRequest(Model):
     scenario: str = "reference_day"
-    delays: list[ReplanDelay] = Field(min_length=1)
+    delays: list[ReplanDelay]            # replaces the scenario's own delays; [] means none (see replan_payload)
 
 
 class ReplanResponse(Model):

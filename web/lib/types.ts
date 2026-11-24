@@ -62,9 +62,9 @@ export interface BatchStep {
   name: string;
   band: "low" | "mid" | "high";
   heat_start_min: number;
-  heat_min: number;
-  hold_min: number;
-  drain_min: number;
+  heat_min: Valued;
+  hold_min: Valued;
+  drain_min: Valued;
   fill_temp_c: Valued;
   target_temp_c: Valued;
   heating_kwh_th: Valued;
@@ -255,7 +255,7 @@ export interface OverviewSection {
 
 export interface DelayGroup {
   batch_ids: string[];
-  delay_min: number;
+  delay_min: Valued;
 }
 
 export interface PlanDiffOut {

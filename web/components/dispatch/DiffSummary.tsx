@@ -8,7 +8,7 @@ import type { DelayGroup, PlanDiffOut } from "@/lib/types";
 export function DiffSummary({ diff, delays, onDismiss }: { diff: PlanDiffOut; delays: DelayGroup[]; onDismiss: () => void }) {
   // batches that moved by the same amount read as one group: "B01, B02, B03 by 3 h 0 min"
   const byDelay = new Map<number, string[]>();
-  for (const d of delays) byDelay.set(d.delay_min, [...(byDelay.get(d.delay_min) ?? []), ...d.batch_ids]);
+  for (const d of delays) byDelay.set(d.delay_min.value, [...(byDelay.get(d.delay_min.value) ?? []), ...d.batch_ids]);
   const who = [...byDelay].map(([m, ids]) => `${ids.join(", ")} by ${Math.floor(m / 60)} h ${m % 60} min`).join("; ");
   return (
     <motion.div role="status" data-testid="diff-summary"

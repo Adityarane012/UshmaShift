@@ -30,6 +30,7 @@ def replan(body: ReplanRequest, ctx: Context = Depends(get_context)) -> dict:
         raise HTTPException(422, "each batch may appear only once in delays")
     for d in body.delays:
         limits.check("delay_min", d.delay_min, ctx.limits)
+    # the request's delays REPLACE the scenario's own (replan_payload); an empty list means no delay at all
     delays = [{"batch_ids": [d.batch_id], "delay_min": d.delay_min} for d in body.delays]
     try:
         return payloads.replan_payload(body.scenario, ctx.scenarios[body.scenario], ctx.plant, ctx.tariff,
