@@ -861,6 +861,9 @@ def test_different_seeds_draw_different_faults_and_telemetry(plant, ref_plan):
 @pytest.mark.parametrize("n_days", [1, 3])
 def test_drawn_faults_respect_config_ranges_and_the_run(plant, ref_plan, fc, n_days):
     # simulate() docstring + config/faults.yaml: drawn counts, durations (clipped to the run) and magnitudes are in range
+    # NOTE (D42): since 24 Nov a drawn duration is also capped at max_fraction_of_run (0.4) of the run, so the upper bound
+    # below is looser than the truth; boiler_fouling's configured 7 to 21 days exceeds 40 % of a 30-day run (12 days) and is
+    # now clipped. The cap itself is tested in test_fault_duration_cap.py.
     run_len = n_days * MIN_PER_DAY
     params = {ExcessAirFault: ("excess_air", "o2_rise_pct"),
               CondensateDumpFault: ("condensate_dump", "return_drop_pct"),
