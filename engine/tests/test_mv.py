@@ -768,11 +768,11 @@ def test_output_provenance_is_derive_provenance_of_the_input_tags(mv_present):
     # (ushma.mv returns plain floats, so no field is ever a Valued). The tag is a known tag and is what derive_provenance gives.
     # Expected values typed from types.derive_provenance's rules (measured only if ALL measured; simulated beats estimated):
     # UPDATED (D43): the counterfactual is `estimated` even when every input is measured, so the all-measured row changes from
-    # "measured" to "estimated". The all-benchmark row is removed: D43 does not say whether a benchmark-only counterfactual
-    # stays `benchmark` (reported as a gap). The oracle line below therefore compares to derive_provenance only where D43 says so.
+    # "measured" to "estimated". The user decided on 26 Nov that an all-benchmark counterfactual is `estimated` too (a modelled
+    # figure is not a published one). The oracle line below compares to derive_provenance only where the two agree.
     table = [(("measured", "measured"), "estimated"), (("measured", "simulated"), "simulated"),
              (("estimated", "measured"), "estimated"), (("measured", "assumption"), "estimated"),
-             (("benchmark", "assumption"), "estimated"),
+             (("benchmark", "assumption"), "estimated"), (("benchmark", "benchmark"), "estimated"),
              (("simulated", "estimated"), "simulated"), (("assumption",), "estimated")]
     from ushma.types import derive_provenance
     for tags, expected in table:
@@ -1673,6 +1673,50 @@ def test_a_too_noisy_fit_claims_nothing_whatever_the_window_length(mv_present):
         assert field(report, REPORT, "total") is None
 
 
+def test_a_fit_that_is_too_noisy_or_refused_keeps_its_status_over_a_short_window(mv_present):
+    # A8: the baseline is the more basic failure. With 3 reporting days (below 7) the fit's own status must win.
+    noisy = fit_baseline(*clean_days(16), held=held_out(10.0))
+    assert field(noisy, FIT, "status") == "too_noisy"
+    assert field(verify(noisy, *_report_days(3)), REPORT, "status") == "too_noisy"
+    refused = fit_baseline(*clean_days(13))
+    assert field(refused, FIT, "status") == "refused"
+    assert field(verify(refused, *_report_days(3)), REPORT, "status") == "refused"
+
+
+def test_interval_and_dof_under_the_collinear_fallback(mv_present):
+    # Under the fallback the model is fuel = a + c x heat: p = 2, so dof = (16 - 2) + 4 = 18, the covariance has a zero kg row and
+    # column, and the half-width follows from the heat-only normal equations. Everything below is computed here, independently
+    # of ushma.mv; t(0.95, 18) = 1.7341 from a standard table.
+    kg, heat, fuel = correlated_days(0.99)
+    hk, hh, hf = correlated_held(0.99)
+    fit = fit_baseline(kg, heat, fuel, held=(hk, hh, hf))
+    assert field(fit, FIT, "fallback") is True and field(fit, FIT, "status") == "ok"
+    n = len(heat)
+    xbar, ybar = sum(heat) / n, sum(fuel) / n
+    sxx = sum((x - xbar) ** 2 for x in heat)
+    slope = sum((x - xbar) * (y - ybar) for x, y in zip(heat, fuel)) / sxx
+    icpt = ybar - slope * xbar
+    ssr = sum((y - icpt - slope * x) ** 2 for x, y in zip(heat, fuel))
+    ssr_held = sum((y - icpt - slope * x) ** 2 for x, y in zip(hh, hf))
+    dof = (n - 2) + len(hf)
+    assert dof == 18
+    s2 = (ssr + ssr_held) / dof
+    c00, c02, c22 = s2 * (1.0 / n + xbar ** 2 / sxx), s2 * (-xbar / sxx), s2 / sxx
+    assert field(fit, FIT, "dof") == dof
+    expected_cov = ((c00, 0.0, c02), (0.0, 0.0, 0.0), (c02, 0.0, c22))
+    for row, expected_row in zip(field(fit, FIT, "cov"), expected_cov):
+        assert row == pytest.approx(expected_row, rel=1e-9, abs=1e-12)
+    rep_kg, rep_heat = reporting_days(10)
+    report = verify(fit, rep_kg, rep_heat, [24.0] * 10)
+    g0, g2 = 10.0, sum(rep_heat)
+    var = s2 * 10 + g0 * g0 * c00 + 2 * g0 * g2 * c02 + g2 * g2 * c22
+    half = 1.7341 * math.sqrt(var)
+    total = num(field(report, REPORT, "total"))
+    assert half > 0.1
+    assert num(field(report, REPORT, "high")) - total == pytest.approx(half, rel=1e-3)
+    assert total - num(field(report, REPORT, "low")) == pytest.approx(half, rel=1e-3)
+
+
 # =====================================================================================================================
 # 14. D43 RULE 3: TAGGING  the counterfactual is `estimated` even when every input is `measured`
 # =====================================================================================================================
@@ -1684,6 +1728,8 @@ def test_a_too_noisy_fit_claims_nothing_whatever_the_window_length(mv_present):
     (("measured", "estimated"), "estimated"),
     (("measured", "assumption"), "estimated"),                   # an assumption among the sources rules out measured
     (("benchmark", "assumption"), "estimated"),                  # ... and benchmark
+    (("benchmark", "benchmark", "benchmark"), "estimated"),      # user, 26 Nov: a modelled counterfactual is never `benchmark`
+    (("benchmark", "measured"), "estimated"),
     (("simulated", "assumption"), "simulated"),
 ])
 def test_baseline_fit_provenance_follows_d43(mv_present, tags, expected):
@@ -1697,6 +1743,7 @@ def test_baseline_fit_provenance_follows_d43(mv_present, tags, expected):
     (("simulated",) * 3, ("measured", "measured"), "simulated"),     # never upgraded by the reporting inputs
     (("measured", "assumption"), ("measured", "measured"), "estimated"),
     (("measured",) * 3, ("measured", "assumption"), "estimated"),
+    (("benchmark",) * 3, ("benchmark", "benchmark"), "estimated"),
 ])
 def test_savings_report_provenance_follows_d43(mv_present, fit_tags, report_tags, expected):
     fit = fit_baseline(*clean_days(16), prov=fit_tags)
@@ -1714,7 +1761,14 @@ def test_all_measured_provenance_holds_for_the_insufficient_and_fallback_paths_t
     assert field(fit, FIT, "provenance") == "estimated"
     short = verify(fit, *_report_days(3), prov=("measured", "measured"))
     assert field(short, REPORT, "status") == "insufficient_data"
-    assert field(short, REPORT, "provenance") != "measured"
+    assert field(short, REPORT, "provenance") == "estimated"
+    for tag in ("measured", "benchmark"):                          # refused, too_noisy and insufficient paths alike
+        refused = fit_baseline(*clean_days(13), prov=(tag,) * 3)
+        assert field(refused, FIT, "provenance") == "estimated"
+        noisy = fit_baseline(*clean_days(16), held=held_out(10.0), prov=(tag,) * 3)
+        assert field(noisy, FIT, "status") == "too_noisy" and field(noisy, FIT, "provenance") == "estimated"
+        report = verify(fit, *_report_days(3), prov=(tag, tag))
+        assert field(report, REPORT, "provenance") == "estimated"
 
 
 # =====================================================================================================================
@@ -1860,16 +1914,38 @@ def test_zero_variance_residuals_give_none_and_no_warning(mv_present):
     assert field(report, REPORT, "narrow") is False
 
 
-@pytest.mark.skip(reason=("SPEC GAP: D43 says lag1 is None when the residual variance is zero, but a noise-free OLS fit leaves "
-                          "residuals of about 1e-15 (rounding), not exact zeros, so a literal implementation may compute an r1 "
-                          "from rounding noise and warn. A near-zero variance tolerance is not decided. Exact zero variance is "
-                          "tested in test_zero_variance_residuals_give_none_and_no_warning."))
 def test_a_noise_free_baseline_does_not_warn(mv_present):
-    # D43 rule 4: a perfect fit has residuals of about 1e-15 (rounding), which is "no noise", not an autocorrelated signal:
-    # no warning, whatever the rounding pattern. (Whether lag1 is None or a number here is not pinned.)
-    report = _narrow_report(clean_fit_cached())
+    # D43 rule 4 and the user's decision of 26 Nov: a perfect fit has residuals of about 1e-15 (rounding), which is "no noise",
+    # not an autocorrelated signal. Residual sd at or below 1e-9 x mean fit-day fuel (relative) gives lag1 None and no warning.
+    fit = clean_fit_cached()
+    assert fit.residual_autocorr_lag1 is None
+    report = _narrow_report(fit)
+    assert field(report, REPORT, "lag1") is None
     assert field(report, REPORT, "narrow") is False
     assert "autocorrel" not in str(field(report, REPORT, "note") or "").lower()
+
+
+def test_rounding_noise_residuals_are_not_read_as_autocorrelation(mv_present):
+    # The case that matters: uneven kg and heat so the noise-free OLS residuals are NOT exactly zero but about 1e-15 (rounding).
+    kg = [1000.0 + 37.3 * ((7 * i) % 16) + 0.1 * i for i in range(16)]
+    heat = [11.0 + 0.7 * ((5 * i) % 13) + 0.03 * i for i in range(16)]
+    fuel = [model(k, h) for k, h in zip(kg, heat)]
+    fit = fit_baseline(kg, heat, fuel)
+    assert field(fit, FIT, "status") == "ok"
+    residuals = [y - p for y, p in zip(fuel, predict(fit, kg, heat))]
+    assert any(e != 0.0 for e in residuals) and max(abs(e) for e in residuals) < 1e-9     # the premise: rounding noise only
+    assert fit.residual_autocorr_lag1 is None
+    report = _narrow_report(fit)
+    assert report.residual_autocorr_lag1 is None and report.interval_may_be_narrow is False
+
+
+@pytest.mark.parametrize("delta_gj", [1e-4, 0.2], ids=["tiny-but-real", "about-1pct"])
+def test_small_real_noise_still_gives_an_autocorrelation(mv_present, delta_gj):
+    # The tolerance must only swallow rounding noise: the blocked design (r1 = 9/16) with a real error of 1e-4 GJ (about 5e-6
+    # of the daily fuel) or 0.2 GJ (about 1 %) still reports r1 and warns.
+    fit = fit_baseline(*block_signed_days((1, -1, 1, -1), delta_gj))
+    assert fit.residual_autocorr_lag1 == pytest.approx(9.0 / 16.0, abs=1e-6)
+    assert field(_narrow_report(fit), REPORT, "narrow") is True
 
 
 @settings(deadline=10_000, max_examples=40, suppress_health_check=[HealthCheck.too_slow])

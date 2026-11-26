@@ -1387,3 +1387,40 @@ def test_property_a_contract_cap_never_lets_plant_kva_exceed_the_contract(fields
         assert plan_.status == "optimal"
         assert all(s.plant_kva <= day.contract_kva * (1 + 1e-6) + 1e-9 for s in plan_.slots)
         _validate(day, plan_)
+
+
+# ---------------------------------------------------------------- an idle tank reads empty (user decision 26 Nov, D45)
+@pytest.mark.parametrize("loss", [0.0, 0.01], ids=["loss-free", "lossy"])
+def test_no_heat_pump_leaves_the_tank_empty_in_every_slot(loss):
+    """With nothing flowing a loss-free cyclic tank could sit at any constant level; the plan must report 0, as baseline (a)."""
+    day = tiny(hp_kw_th_max=0.0, tank_loss_per_slot=loss)
+    p, a = dispatch.solve(day), dispatch.baseline_no_heat_pump(day)
+    assert p.status == "optimal"
+    for sp, sa in zip(p.slots, a.slots):
+        assert sp.tank_soc_kwh_th == pytest.approx(0.0, abs=1e-6) and sa.tank_soc_kwh_th == 0.0
+        assert sp.hp_to_tank_kw_th == pytest.approx(0.0, abs=1e-6)
+        assert sp.tank_to_process_kw_th == pytest.approx(0.0, abs=1e-6)
+
+
+def test_the_idle_tank_counterexample_from_the_property_tests_reads_empty():
+    """The exact day hypothesis found: the solver used to report 100 kWh_th in every slot with no heat pump."""
+    day = tiny(eligible_kwh_th=(0.0, 0.0, 0.0, 1.0, 279.0), boiler_only_kwh_th=(0.0,) * 5,
+               recovered_kwh_th=(0.0, 0.0, 0.0, 0.0, 69.75), price_rs_per_kwh=(1.0,) * 5, base_kva=(0.0,) * 5, slot_h=1.0,
+               hp_kw_th_max=0.0, tank_capacity_kwh_th=100.0, contract_kva=0.0)
+    p = dispatch.solve(day)
+    assert p.status == "optimal"
+    assert [s.tank_soc_kwh_th for s in p.slots] == pytest.approx([0.0] * 5, abs=1e-6)
+
+
+def test_a_tank_that_is_never_worth_using_reads_empty():
+    """Electricity dearer than coal in every slot: the heat pump stays off and the tank holds nothing."""
+    p = dispatch.solve(tiny(price_rs_per_kwh=(9.0,) * 4))
+    assert p.totals.hp_heat_kwh_th == pytest.approx(0.0, abs=1e-6)
+    assert max(s.tank_soc_kwh_th for s in p.slots) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_used_tank_is_run_down_to_empty_not_left_holding_a_constant(inp, solved):
+    """The cyclic day has no reason to carry heat it never draws: the lowest level over the day is 0."""
+    for plan_ in (dispatch.solve(tiny()), solved):
+        assert max(s.tank_soc_kwh_th for s in plan_.slots) > 1.0
+        assert min(s.tank_soc_kwh_th for s in plan_.slots) == pytest.approx(0.0, abs=1e-3)

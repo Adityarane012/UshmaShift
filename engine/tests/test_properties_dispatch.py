@@ -370,9 +370,9 @@ def test_metamorphic_3b_no_heat_pump_is_baseline_a_exactly(day):
     for sp, sa in zip(p.slots, a.slots):
         assert sp.hp_kw_th == pytest.approx(0.0, abs=tol)
         assert sp.boiler_kw_th == pytest.approx(sa.boiler_kw_th, abs=tol)
-        # no tank flows. (The tank LEVEL is not asserted: with nothing flowing, a loss-free cyclic tank can sit at any constant
-        # level, so soc is not determined by the LP; the level is checked against the recurrence in _check_flows.)
+        # no tank flows, and (D45) the tank reads empty, as in baseline (a): the PLAN row holds at slot level
         assert sp.hp_to_tank_kw_th == pytest.approx(0.0, abs=tol) and sp.tank_to_process_kw_th == pytest.approx(0.0, abs=tol)
+        assert sp.tank_soc_kwh_th == pytest.approx(sa.tank_soc_kwh_th, abs=tol)
 
 
 @DISPATCH
