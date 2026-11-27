@@ -117,6 +117,8 @@ def _resolves(key: str, recipe_book, ref_plan) -> bool:
             node = node["scenarios"]
     elif key.startswith("tariffs/"):
         return (CONFIG / f"{key}.yaml").exists()
+    elif key.startswith("pinch."):
+        return key.split(".")[1] in yaml.safe_load((CONFIG / "pinch.yaml").read_text(encoding="utf-8"))
     elif key == "recipes":
         return (CONFIG / "recipes.yaml").exists()
     elif key.startswith("recipes."):
@@ -158,6 +160,11 @@ def outputs(built, plant, tariff):
     raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
     raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
     raw |= {id(p["planner"]["payback_target_years"]) for p in everything.values() if "planner" in p}
+    # Recipe & Pinch: config values shown as they are (config/pinch.yaml and two plant inputs)
+    with_pinch = [p["pinch"] for p in built.values() if "pinch" in p]
+    raw |= {id(s[k]) for s in with_pinch for k in ("dt_min_k", "effluent_target_temp_c")}
+    raw |= {id(s["intensity"][k]) for s in with_pinch for k in ("low_mj_per_kg", "high_mj_per_kg")}
+    raw |= {id(s["placement"][k]) for s in with_pinch if s["placement"] for k in ("source_inlet_c", "sink_temp_c")}
     raw |= {id(r["decision"]["quote_rs"]) for r in requests.values() if r["decision"]["quote_rs"]}
     raw |= {id(c["margin"]) for p in built.values() if "dispatch" in p
             for plan in [p["dispatch"]["plan"], *p["dispatch"]["baselines"].values()]
@@ -171,6 +178,7 @@ def key_tags(plant, tariff, ref_plan):
     """The tag behind every source key a derived number may name."""
     tags = {config.config_key(f): v.provenance for f, v in plant.inputs.items() if f != "fuel_ef_t_per_gj"}
     tags[f"plant.emission_factors.{plant.fuel_type}_t_per_gj"] = plant.inputs["fuel_ef_t_per_gj"].provenance
+    tags["pinch.effluent_target_temp_c"] = config.load_pinch_settings()["effluent_target_temp_c"].provenance
     tags["plant.stage3_heat_pump.run_window"] = plant.hp_run_window_provenance
     tags["plant.machines"] = plant.machines_provenance
     tags["plant.electricity.base_load_shape"] = plant.base_load_shape_provenance

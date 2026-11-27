@@ -28,6 +28,12 @@ STRONG = ("measured", "benchmark")
 RAW_PATHS: dict[str, str] = {
     "$.plant.inputs[*].value": "the assumption register: every plant input with its own tag and citation",
     "$.demand_charge": "the tariff's demand charge from config, read verbatim (Evidence caveat)",
+    "$.pinch.dt_min_k": "plant input read verbatim",
+    "$.pinch.effluent_target_temp_c": "config/pinch.yaml, read verbatim",
+    "$.pinch.placement.source_inlet_c": "config/pinch.yaml effluent target, read verbatim (D24 source)",
+    "$.pinch.placement.sink_temp_c": "plant input read verbatim",
+    "$.pinch.intensity.low_mj_per_kg": "published range from config/pinch.yaml",
+    "$.pinch.intensity.high_mj_per_kg": "published range from config/pinch.yaml",
     "$.points[*].coal_rs_per_kg": "planner-grid axis value from config/scenarios.yaml",
     "$.points[*].payback_target_years": "planner-grid axis value from config/scenarios.yaml",
     "$.planner.payback_target_years": "the owner's target, an input (assumption)",
@@ -149,6 +155,8 @@ def resolve() -> Resolver:
     tags["recipes"] = config.recipes_provenance()
     # the committed final evaluation report (UI_SPEC §4.6): every figure in it comes from the simulator
     tags["eval/reports/final_evaluation.json"] = "simulated"
+    tags["pinch.effluent_target_temp_c"] = config.load_pinch_settings()["effluent_target_temp_c"].provenance
+    tags["plant.stage2_recovery.dt_min_k"] = plant.inputs["pinch_dt_min_k"].provenance
     scenario_tag = config.load_scenario_config()["provenance"]
     recipe_ids = set(config.load_recipes())
 
