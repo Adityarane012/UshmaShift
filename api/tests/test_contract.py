@@ -24,6 +24,7 @@ PROVENANCES = frozenset({"measured", "simulated", "estimated", "benchmark", "ass
 ALLOW: dict[str, str] = {
     "$.schema_version": "payload version integer (D32)",
     "$.demand.slot_minutes": "grid step of the 96-slot day, a structural constant (D32)",
+    "$.day_strip.days[*].seq": "day ordinal within the evaluated month, a position (Evidence day strip)",
     "$.effluent[*].slot": "slot index into the 96-slot day, a position (D32)",
     "$.disruption.diff.changed_slots[*]": "slot indices of the changed plan, positions not quantities (D32)",
     "$.batches[*].steps[*].seq": "step ordinal within a recipe (D32)",

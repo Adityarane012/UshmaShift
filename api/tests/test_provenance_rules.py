@@ -27,6 +27,7 @@ STRONG = ("measured", "benchmark")
 # Where a Valued is a config value passed through unchanged (own tag, own citation), not a computed number.
 RAW_PATHS: dict[str, str] = {
     "$.plant.inputs[*].value": "the assumption register: every plant input with its own tag and citation",
+    "$.demand_charge": "the tariff's demand charge from config, read verbatim (Evidence caveat)",
     "$.points[*].coal_rs_per_kg": "planner-grid axis value from config/scenarios.yaml",
     "$.points[*].payback_target_years": "planner-grid axis value from config/scenarios.yaml",
     "$.planner.payback_target_years": "the owner's target, an input (assumption)",
@@ -146,6 +147,8 @@ def resolve() -> Resolver:
     tags[f"tariffs/{tariff.id}"] = tariff.provenance
     tags[batch_plan.id] = batch_plan.provenance
     tags["recipes"] = config.recipes_provenance()
+    # the committed final evaluation report (UI_SPEC §4.6): every figure in it comes from the simulator
+    tags["eval/reports/final_evaluation.json"] = "simulated"
     scenario_tag = config.load_scenario_config()["provenance"]
     recipe_ids = set(config.load_recipes())
 
