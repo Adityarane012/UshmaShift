@@ -12,7 +12,7 @@ const LABEL: Record<string, string> = {
   effluent_recovery: "Recover heat from the hot effluent",
   heat_pump_and_tank: "Add a heat pump and hot-water tank",
 };
-const BUILT = new Set(["planner", "recipes"]);
+const BUILT = new Set(["planner", "recipes", "health"]);
 
 export function ActionsList({ actions, heatPumpBreakeven }: { actions: Action[]; heatPumpBreakeven: V | undefined }) {
   return (

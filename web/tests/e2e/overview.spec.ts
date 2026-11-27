@@ -26,7 +26,7 @@ test("the Overview shows the SEC steps, four tiles, five prices and ranked actio
   const order = await page.locator("[data-action]").evaluateAll((els) => els.map((e) => e.getAttribute("data-action")));
   expect(order).toEqual(["boiler_fixes", "effluent_recovery", "heat_pump_and_tank"]);     // by net ₹ per year
   await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("go if the installed price is at most ₹38.3 L");
-  await expect(page.locator('[data-action="boiler_fixes"]')).toContainText("screen coming later");
+  await expect(page.locator('[data-action="boiler_fixes"]').getByRole("link")).toHaveAttribute("href", "/health");
   await expect(page.locator('[data-provenance="untagged"]')).toHaveCount(0);
 });
 

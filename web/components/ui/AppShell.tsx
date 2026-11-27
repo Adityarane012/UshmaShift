@@ -13,6 +13,7 @@ const NAV = [
   { href: "/dispatch", label: "Dispatcher", glyph: "▤" },
   { href: "/planner", label: "Planner", glyph: "▦" },
   { href: "/recipes", label: "Recipes", glyph: "≋" },
+  { href: "/health", label: "Health", glyph: "♨" },
   { href: "/evidence", label: "Evidence", glyph: "✓" },
 ];
 

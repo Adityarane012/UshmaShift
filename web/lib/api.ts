@@ -1,7 +1,7 @@
 // Data access with offline fallback (web/CLAUDE.md). Live engine first; if it is unreachable or fails,
 // the generated scenario files in /scenarios/*.json. Every payload passes assertTagged before use.
 import { assertTagged } from "./guard";
-import type { EvidencePayload, PlanRequest, PlanResponse, PlannerGrid, ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
+import type { EvidencePayload, HealthPayload, PlanRequest, PlanResponse, PlannerGrid, ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 export const STATUS_TIMEOUT_MS = 1500;
@@ -117,4 +117,16 @@ export async function loadEvidence(f: Fetch = fetch): Promise<Loaded<EvidencePay
     }
   }
   return { data: assertTagged(await fetchJson(f, "/scenarios/evidence.json")), source: "offline" };
+}
+
+/** The boiler-health month: from the engine if it answers, else from /scenarios/health.json. */
+export async function loadHealth(f: Fetch = fetch): Promise<Loaded<HealthPayload>> {
+  if (await apiReachable(f)) {
+    try {
+      return { data: assertTagged(await fetchJson(f, `${API_URL}/health`)), source: "api" };
+    } catch {
+      /* engine died between /status and now: fall through to the file */
+    }
+  }
+  return { data: assertTagged(await fetchJson(f, "/scenarios/health.json")), source: "offline" };
 }
