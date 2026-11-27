@@ -364,6 +364,8 @@ Pie charts, 3D, gradients on data, gauges with needles, a login screen, settings
 notification centre, any control that writes to equipment.
 
 ## 9. Built in Phase 5 — where the build differs from this spec (D36)
+- **Recipe & Pinch (28 Nov):** the claim card is not titled "We bank one-sixth": on the reference day the engine's share is
+  about a fifth, so the card shows the share it computes. The hatch marks a step with boiler-only heat, not the share's size.
 - **Evidence (28 Nov):** shows what the final evaluation measured. The table is the plan *against* each baseline (rupees saved,
   coal fuel saved, heat-pump electricity added, peak added), not per-strategy totals; no tCO₂ column, no M&V bias and no
   daily baseline-band chart, because the report holds none. The limits, including the excluded demand charge, come first.
