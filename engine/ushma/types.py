@@ -361,6 +361,22 @@ class HeatPumpPlacement:
     sink_above_pinch: bool
 
 
+@dataclass(frozen=True)
+class PlacedComposites:
+    """Composite curves on one enthalpy axis (SPEC §6). Points are (enthalpy_gj, temp_c), actual (unshifted) temperatures.
+    The hot curve starts at H = 0; the cold curve is shifted right by cold_offset_gj = Q_c,min, so the horizontal overlap
+    [overlap_start_gj, overlap_end_gj] is the maximum recovery. closest_*: where the vertical gap in the overlap is smallest.
+    The overlap and closest-approach fields are None when no heat can be recovered."""
+    hot: tuple[tuple[float, float], ...]
+    cold: tuple[tuple[float, float], ...]
+    cold_offset_gj: float
+    overlap_start_gj: float | None
+    overlap_end_gj: float | None
+    closest_gj: float | None
+    closest_hot_c: float | None
+    closest_cold_c: float | None
+
+
 # ---------------------------------------------------------------- dispatch and events
 @dataclass(frozen=True)
 class DispatchInput:

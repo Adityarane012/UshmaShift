@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
-from ushma.types import HeatPumpPlacement, PinchResult, Stream, TimeSlicePinchResult
+from ushma.types import HeatPumpPlacement, PinchResult, PlacedComposites, Stream, TimeSlicePinchResult
 
 _EPS = 1e-9   # numerical tolerance for float comparisons (GJ and °C), not a physical constant
 
@@ -134,6 +134,50 @@ def composite_curves(
     """
     _check_streams(hot, cold)
     return _composite(hot), _composite(cold)
+
+
+def _segment_temp_c(curve: Sequence[tuple[float, float]], inside_gj: float, at_gj: float) -> float:
+    """Temperature at enthalpy at_gj on the straight segment of `curve` that contains inside_gj (one-sided value at a jump)."""
+    for (h0, t0), (h1, t1) in zip(curve, curve[1:]):
+        if h0 < inside_gj < h1:
+            return t0 + (t1 - t0) * (at_gj - h0) / (h1 - h0)
+    return curve[0][1] if inside_gj <= curve[0][0] else curve[-1][1]
+
+
+def placed_composites(hot: Sequence[Stream], cold: Sequence[Stream], dt_min_k: float) -> PlacedComposites:
+    """Composite curves on one enthalpy axis, for plotting (SPEC §6; Linnhoff placement).
+
+        offset = Q_c,min (problem table)          hot curve from H = 0, cold curve shifted by +offset
+        overlap = [offset, hot duty]              its width is the maximum recovery
+        closest approach = min over the overlap of T_hot(H) − T_cold(H)      (never below dt_min_k)
+
+    GJ and °C, actual temperatures. Both curves are piecewise linear, so the minimum is at a breakpoint of either; each
+    interval's ends are read from its own segments, which handles the vertical jumps where no stream covers a temperature.
+    No overlap and no closest approach when nothing can be recovered. Same input rules as problem_table (ValueError).
+    """
+    table = problem_table(hot, cold, dt_min_k)
+    hot_curve, cold_curve = composite_curves(hot, cold)
+    offset = table.q_cold_min_gj
+    placed = tuple((h + offset, t) for h, t in cold_curve)
+    start = end = closest = None
+    if hot_curve and placed and table.max_recovery_gj > _EPS:
+        start, end = offset, min(hot_curve[-1][0], placed[-1][0])
+        if end - start > _EPS:
+            cuts = sorted({start, end} | {h for h, _ in hot_curve + placed if start < h < end})
+            for h0, h1 in zip(cuts, cuts[1:]):
+                if h1 - h0 <= _EPS:
+                    continue
+                middle = (h0 + h1) / 2
+                for h in (h0, h1):
+                    t_hot = _segment_temp_c(hot_curve, middle, h)
+                    t_cold = _segment_temp_c(placed, middle, h)
+                    if closest is None or t_hot - t_cold < closest[1] - closest[2]:
+                        closest = (h, t_hot, t_cold)
+    if closest is None:
+        start = end = None
+    return PlacedComposites(hot=hot_curve, cold=placed, cold_offset_gj=offset, overlap_start_gj=start, overlap_end_gj=end,
+                            closest_gj=closest[0] if closest else None, closest_hot_c=closest[1] if closest else None,
+                            closest_cold_c=closest[2] if closest else None)
 
 
 def time_slice_pinch(
