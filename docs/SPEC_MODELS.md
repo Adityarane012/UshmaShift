@@ -189,6 +189,8 @@ formulation below:
 inputs per slot : eligible_kwh_th, boiler_only_kwh_th (E1, D17, D26), recovered_kwh_th (Stage 2, D18)
 variables (kWh_th per slot, ≥ 0): q heat-pump heat, ch heat pump→tank, dis tank→process, soc, b boiler on eligible
 minimise   Σ_t [ price_t / COP × q_t + boiler_rs_per_kwh_th × b_t ]          boiler at the after-fixes efficiency
+           + tie-breakers, not part of the reported cost (D29, D45):
+             1e-5 × ch_t  + 1e-5 × |q_t − q_{t−1}|  + 1e-6 × soc_t           the last: an idle tank reads empty
 eligible_t − recovered_t = (q_t − ch_t) + dis_t + b_t        equality: demand is never unmet or moved
 boiler-only_t            = served by the boiler, a constant
 ch_t ≤ q_t ;  soc_{t+1} = soc_t (1 − loss) + ch_t − dis_t ;  soc_96 = soc_0 ;  soc_t ≤ capacity(tank_m3)

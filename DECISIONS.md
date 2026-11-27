@@ -240,8 +240,8 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   exceeds the contract in any slot, the plan is `infeasible` with the hours named. ~~The no-heat-pump baseline runs and
   warns instead~~ (superseded by D44: all three strategies report `infeasible`). On the reference plant the cap never binds (peak 247 of 600 kVA).
 - **Boiler price:** coal at the after-fixes efficiency (₹737/GJ useful), as the planner prices Stage 3.
-- **Tie-breakers** of 1e-5 ₹/kWh_th prefer direct supply over the tank and a steady heat pump. A test shows they
-  move cost by < 0.01%. Repeated solves give identical plans.
+- **Tie-breakers** of 1e-5 ₹/kWh_th prefer direct supply over the tank and a steady heat pump, and (D45) 1e-6 ₹ per kWh_th
+  held per slot makes an idle tank read empty. A test shows they move cost by < 0.01%. Repeated solves give identical plans.
 - **No crash:** if CBC returns no optimum within the limit, the run-on-demand plan is returned with
   status `fallback` and a sentence saying so.
 - **Rounding:** CBC reports about seven significant digits. Each slot is rebuilt so the heat balance holds exactly;
@@ -557,7 +557,8 @@ answers marked **(user)** below.
   it too narrow. The UI copy must say so. **(user)** The report also carries the lag-1 autocorrelation of the baseline-fit residuals
   (`SavingsReport.residual_autocorr_lag1`) and sets `interval_may_be_narrow` when it is above 0.3
   (`autocorrelation.warn_above_lag1`).
-- **(user) Tagging.** The counterfactual is `estimated`, even when every input is measured.
+- **(user) Tagging.** The counterfactual is `estimated`, even when every input is measured, and (D45) when every input is a
+  `benchmark`. Simulated inputs keep the result `simulated`, which is the stronger warning.
 - **(user) Meter noise in the evaluation:** about 1 % (`config/eval_protocol.yaml`, an assumption). A noise-free meter makes CV(RMSE)
   near zero, which says only that the regression form holds, not that a real meter would pass. The file holds no seed, so
   `config/eval.yaml` stays seed-only (D40).
@@ -578,7 +579,9 @@ Made by the user after the role-separated testing session. Each item answers one
 - **A baseline that breaks the contract reports `infeasible`, not `optimal`.** This was a bug: in `contract_too_small` baseline (a)
   was `optimal` at about 52.6 kVA against a 10 kVA contract. Supersedes the D29 sentence that (a) "runs and warns". The plan, (a)
   and (b) now share one rule (SPEC 8).
-- **UI numbers.** Tariff ribbon prices are `benchmark` (from config) and are rendered through `Valued`. Numbers inside constraint
+- **UI numbers.** Tariff ribbon prices are rendered through `Valued`; they are tagged `estimated`, not `benchmark` as first
+  decided, because each is the tariff per kVAh divided by the power factor (an assumption) and D31 forbids `benchmark` there
+  (confirmed by the user, 26 Nov). Numbers inside constraint
   and infeasible-day sentences render through `Valued`. The only exemption is the diff-strip slot tally, by name, in an
   allow-list in the test.
 - **Replan replaces.** `/dispatch/replan` replaces the scenario's own delay instead of adding to it (a replan on `delay_3h` returned
@@ -587,6 +590,18 @@ Made by the user after the role-separated testing session. Each item answers one
 - **Stale docs fixed.** SPEC 5 uses the 80 C credit cap (D26); PLAN no longer lists boiler capacity or "heat supply" as infeasible
   cases (D28, D29); SPEC 7a no longer lets detectors use the `Fault` classes (D40).
 - **Still open:** D42 and D43 stay Proposed until the user confirms them.
+
+## D45. Four fixes before the merge — Accepted (26 Nov)
+Decided by the user.
+- **Ribbon prices stay `estimated`** (see D44).
+- **Lag-1 autocorrelation ignores rounding noise.** A noise-free fit leaves residuals near 1e-15 whose lag-1 value (0.354 in
+  one case) raised the interval warning on a perfect fit. Residual sd at or below 1e-9 x the mean fit-day fuel gives no
+  lag-1 value and no warning.
+- **A benchmark-only M&V counterfactual is `estimated`** (D43): a modelled figure is not a published one.
+- **An idle tank reads empty, fixed in `dispatch.py`, not the UI.** A loss-free cyclic tank with no flows could sit at any
+  constant level (100 kWh_th reported in every slot with no heat pump). The LP now carries a tie-breaker of 1e-6 ₹ per kWh_th
+  held per slot. It is not part of the reported cost, and the four committed scenarios did not change.
+- These changes and their tests were written by one session, so they are not role-separated (D41).
 
 ---
 
