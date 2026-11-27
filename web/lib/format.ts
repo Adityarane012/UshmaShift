@@ -12,11 +12,17 @@ const group = (x: number, decimals: number) =>
 /** Decimal places for a unit, per UI_SPEC §2.4. */
 export function decimalsFor(unit: string, value: number): number {
   const u = unit.trim();
+  // Small engineering inputs (factors, coefficients): as many places as the value has, up to four, so none reads as 0 or 1.
+  if (/^(kJ\/\(kg·K\)|tCO₂\/GJ|tCO₂\/MWh|-|kWh\/kg|kW\/K)$/.test(u)) {
+    for (let d = 0; d < 4; d++) if (Math.abs(Number(value.toFixed(d)) - value) < 1e-9) return d;
+    return 4;
+  }
   if (u === "%") return Math.abs(value) < 10 ? 1 : 0;
   if (u === "₹/kWh") return 2;
   if (u === "₹/kg") return 1;
   if (/^(MJ\/kg|kg CO₂\/kg|t\/day|t CO₂\/day)$/.test(u)) return 2;
-  if (/^(GJ\/day|m³|years)$/.test(u)) return 1;
+  if (u === "days") return Number.isInteger(value) ? 0 : 1; // a count of days is whole, a lead time is not
+  if (/^(GJ\/day|m³|years|per 30 days)$/.test(u)) return 1;
   if (u === "fraction") return 0;
   return 0; // kW, kW_th, kW_e, kVA, kWh, ₹/GJ, °C, kg, t CO₂/yr, h/day
 }
@@ -42,15 +48,16 @@ function rupees(value: number, unit: string): Formatted {
 export function formatNumber(value: number, unit: string): Formatted {
   if (!Number.isFinite(value)) return { number: "—", unit };
   if (unit === "₹" || unit === "₹/day" || unit === "₹/yr") return rupees(value, unit);
-  if (unit === "fraction") {
+  if (unit === "fraction" || unit === "fraction/day") {
     const pct = value * 100;
-    return { number: (pct < 0 ? MINUS : "") + group(Math.abs(pct), Math.abs(pct) < 10 ? 1 : 0), unit: "%" };
+    return { number: (pct < 0 ? MINUS : "") + group(Math.abs(pct), Math.abs(pct) < 10 ? 1 : 0),
+      unit: unit === "fraction" ? "%" : "%/day" };
   }
   const d = decimalsFor(unit, value);
   const rounded = Number(Math.abs(value).toFixed(d));
   const sign = value < 0 && rounded !== 0 ? MINUS : "";
   const money = unit.startsWith("₹/") ? "₹" : "";
-  return { number: `${sign}${money}${group(rounded, d)}`, unit: money ? unit.slice(1) : unit };
+  return { number: `${sign}${money}${group(rounded, d)}`, unit: money ? unit.slice(1) : unit === "-" ? "" : unit };
 }
 
 export function formatValued(v: Valued | null | undefined): Formatted {

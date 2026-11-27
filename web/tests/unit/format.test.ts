@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { clock, formatNumber, formatValued, slotClock } from "@/lib/format";
 
@@ -47,4 +49,17 @@ describe("clock", () => {
     expect(clock(1440 + 75)).toBe("01:15");
     expect(slotClock(40, 15)).toBe("10:00");
   });
+});
+
+// Found on the Evidence register: factors and coefficients printed as 0, 1 or 4 (emission factor, power factor, COP).
+it("no plant input loses its value on the way to the screen", () => {
+  const scenario = JSON.parse(readFileSync(path.resolve(__dirname, "..", "..", "..", "data", "scenarios", "reference_day.json"), "utf8"));
+  const wrong: string[] = [];
+  for (const { field, value } of scenario.plant.inputs) {
+    const f = formatNumber(value.value, value.unit);
+    const scale = value.unit.startsWith("fraction") ? 0.01 : f.number.endsWith(" L") ? 1e5 : f.number.endsWith(" Cr") ? 1e7 : 1;
+    const back = Number(f.number.replace(/[₹, ]|L$|Cr$/g, "").replace("−", "-")) * scale;
+    if (Math.abs(back - value.value) > Math.abs(value.value) * 0.005) wrong.push(`${field}: ${value.value} shown as ${f.number}`);
+  }
+  expect(wrong).toEqual([]);
 });
