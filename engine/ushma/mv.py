@@ -35,9 +35,9 @@ ASSUMPTIONS where SPEC §10 is silent (each is a convention of this module, not 
       covariance. The first term is the metered-day noise, the second the baseline's parameter error, shared by all N days.
       Metered noise is assumed to have the same variance as the baseline noise. t is the Student-t quantile, computed here.
   A5  Provenance of every output = types.derive_provenance(input tags + the fit's tag): simulated inputs stay `simulated`,
-      EXCEPT that a result which derive_provenance would call `measured` is tagged `estimated` (D43: the baseline and the
-      savings are a regression counterfactual, what the plant WOULD have burnt, even when every input is metered). Other
-      outcomes (benchmark, simulated, estimated) follow derive_provenance unchanged. The same holds on the refused, fallback
+      EXCEPT that a result which derive_provenance would call `measured` or `benchmark` is tagged `estimated` (D43, D45: the
+      baseline and the savings are a regression counterfactual, what the plant WOULD have burnt; it is neither a meter
+      reading nor a published figure). Other outcomes (simulated, estimated) follow derive_provenance unchanged. The same holds on the refused, fallback
       and insufficient_data paths.
   A6  For savings, a reporting day with NaN in kg, heat or metered fuel is dropped and counted in `n_days_dropped`.
   A7  Collinearity (D43). r = Pearson correlation of kg_fabric and compiled_heat_gj over the valid fit days only (not the
@@ -54,7 +54,8 @@ ASSUMPTIONS where SPEC §10 is silent (each is a convention of this module, not 
       status (the baseline is the more basic failure).
   A9  Autocorrelation (D43). e_1..e_n = baseline-fit residuals on the valid fit days in day order, m = mean(e):
           r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2
-      None for fewer than 3 residuals or a variance of exactly zero. It is stored in BaselineFit.residual_autocorr_lag1 and
+      None for fewer than 3 residuals, or when the residual sd is at or below 1e-9 x the mean fit-day fuel (relative): such
+      residuals are floating-point rounding of a noise-free fit, not a signal (D45). It is stored in BaselineFit.residual_autocorr_lag1 and
       copied to SavingsReport.residual_autocorr_lag1; interval_may_be_narrow = r1 > autocorrelation.warn_above_lag1 (config,
       0.3, strictly above) and `note` then says in plain words that the interval may be too narrow. This is a warning only:
       the interval of A4 is not widened.
@@ -71,7 +72,7 @@ KG_NAME = "kg_fabric"
 HEAT_NAME = "compiled_heat_gj"
 _PI_LEVEL = 0.90                  # SPEC §10 "90% prediction interval"
 _COLLINEAR_TOL = 1e-9             # numerical guard (A3): 1 - |r| below this means the two regressors are the same line
-_FLAT_TOL = 1e-9                  # relative sd below which a regressor is constant (A3)
+_FLAT_TOL = 1e-9                  # relative sd below which a series is flat: a regressor (A3) or residuals (A9)
 
 
 # ------------------------------------------------------------------------------------------------ input checks
@@ -110,9 +111,10 @@ def _limits(limits: Mapping[str, Valued] | None) -> tuple[float, int]:
 
 
 def _tag(input_tags: Sequence[str]):
-    """Output tag (A5, D43): types.derive_provenance, except that `measured` becomes `estimated` (a counterfactual)."""
+    """Output tag (A5, D43, D45): types.derive_provenance, except that `measured` and `benchmark` become `estimated`
+    (a modelled counterfactual is neither)."""
     tag = derive_provenance(input_tags)
-    return "estimated" if tag == "measured" else tag
+    return "estimated" if tag in ("measured", "benchmark") else tag
 
 
 # ------------------------------------------------------------------------------------------------ small linear algebra
@@ -154,16 +156,16 @@ def _pearson(xs: Sequence[float], ys: Sequence[float]) -> float | None:
     return max(-1.0, min(1.0, sxy / math.sqrt(sxx * syy)))
 
 
-def _lag1_autocorr(residuals_gj_per_day: Sequence[float]) -> float | None:
+def _lag1_autocorr(residuals_gj_per_day: Sequence[float], fuel_scale_gj_per_day: float) -> float | None:
     """Lag-1 autocorrelation of the residuals in day order (A9, D43), dimensionless:
         r1 = sum_{t=2..n} (e_t - m)(e_{t-1} - m) / sum_{t=1..n} (e_t - m)^2 ,  m = mean(e)
-    None for fewer than 3 residuals or exactly zero variance."""
+    None for fewer than 3 residuals, or when the residual sd is <= _FLAT_TOL x |fuel_scale_gj_per_day| (rounding noise, A9)."""
     e = list(residuals_gj_per_day)
     if len(e) < 3:
         return None
     m = _mean(e)
     denom = math.fsum((v - m) ** 2 for v in e)
-    if denom == 0.0:
+    if math.sqrt(denom / len(e)) <= _FLAT_TOL * abs(fuel_scale_gj_per_day):
         return None
     cross = math.fsum((e[t] - m) * (e[t - 1] - m) for t in range(1, len(e)))
     return max(-1.0, min(1.0, cross / denom))
@@ -329,7 +331,7 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     The fit days and the held-out days are separate series. Valid fit days (no NaN) must reach the config minimum (14);
     fewer is a refusal whose reason states the number. CV(RMSE) above the config limit (20 %) gives status "too_noisy",
     reason "baseline too noisy to claim savings ...", with the coefficients and the CV still filled in.
-    input_provenances: tags of the input series; the output tag is types.derive_provenance(...), with measured -> estimated
+    input_provenances: tags of the input series; the output tag is types.derive_provenance(...), with measured and benchmark -> estimated
     (A5, D43).
     Raises ValueError for unequal lengths, negative or infinite values, or no provenance tags.
     """
@@ -373,7 +375,7 @@ def fit_baseline(kg_fabric: Sequence[float], compiled_heat_gj: Sequence[float], 
     cov = tuple(tuple(var * v for v in row) for row in c_unit)
     cv = cv_rmse_pct(hfuel, held_pred)
     ok = baseline_quality_ok(cv, limits)
-    lag1 = _lag1_autocorr([y - predict_one(k_, h_) for k_, h_, y in zip(kg, heat, fuel)])
+    lag1 = _lag1_autocorr([y - predict_one(k_, h_) for k_, h_, y in zip(kg, heat, fuel)], _mean(fuel))
     return BaselineFit(
         status="ok" if ok else "too_noisy",
         reason=None if ok else (f"baseline too noisy to claim savings: CV(RMSE) {cv:.1f} % on held-out days is above "
@@ -413,7 +415,7 @@ def verify_savings(fit: BaselineFit, kg_fabric: Sequence[float], compiled_heat_g
     Units: GJ/day per day, GJ for the sum and the interval. Negative savings stay negative (never clamped).
     A fit that is refused or too noisy gives status != "ok" and no savings figure (PLAN row 6f). Fewer valid reporting days
     than config reporting.min_days (7) gives "insufficient_data" and no figure (A8, D43). The tag is
-    derive_provenance(input_provenances + the fit's tag), with measured -> estimated (A5, D43); the interval is always
+    derive_provenance(input_provenances + the fit's tag), with measured and benchmark -> estimated (A5); the interval is always
     returned with the point value. D43: when the fit's residual autocorrelation is above the config level (0.3) the report
     sets interval_may_be_narrow and says so in `note`; the interval itself is not changed (A9).
     ValueError for unequal lengths, no reporting days (an empty input), or negative / infinite values; NaN days are
