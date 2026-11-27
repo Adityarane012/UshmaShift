@@ -29,6 +29,7 @@ _TOL = 1e-6
 # difference; they only pick one plan among equal-cost ones, so output is stable and readable.
 _EPS_TANK = 1e-5      # prefer serving the process directly over passing heat through the tank
 _EPS_SMOOTH = 1e-5    # prefer a steady heat pump over one that hops between slots
+_EPS_SOC = 1e-6       # ₹ per kWh_th held per slot: an idle tank reads empty (D45); CBC ignores anything much smaller
 
 
 # ---------------------------------------------------------------- inputs
@@ -310,6 +311,8 @@ def _solve_lp(inp: DispatchInput, time_limit_s: float):
         soc_t  tank content at slot start ≤ tank capacity
         b_t    boiler serving eligible demand
     Minimise   Σ_t [ price_t × q_t / COP  +  boiler_rs_per_kwh_th × b_t ]      (+ tie-breakers)
+    Tie-breakers (not part of the reported cost): _EPS_TANK × ch_t, _EPS_SMOOTH × |q_t − q_{t−1}|, _EPS_SOC × soc_t.
+    The last one exists because a loss-free cyclic tank could otherwise sit at any constant level with nothing flowing.
     Subject to, every slot:
         (q_t − ch_t) + dis_t + b_t = eligible_t − recovered_t          heat balance, an equality
         soc_{t+1} = soc_t × (1 − loss) + ch_t − dis_t ;   soc_n = soc_0   the day is cyclic
@@ -329,7 +332,7 @@ def _solve_lp(inp: DispatchInput, time_limit_s: float):
     step = [pulp.LpVariable(f"step_{t}", 0) for t in range(n)]      # |q_t − q_{t−1}|, for the tie-breaker only
 
     prob += pulp.lpSum(inp.price_rs_per_kwh[t] / inp.cop * q[t] + inp.boiler_rs_per_kwh_th * b[t]
-                       + _EPS_TANK * ch[t] + _EPS_SMOOTH * step[t] for t in range(n))
+                       + _EPS_TANK * ch[t] + _EPS_SMOOTH * step[t] + _EPS_SOC * soc[t] for t in range(n))
     keep = 1 - inp.tank_loss_per_slot
     for t in range(n):
         prob += q[t] - ch[t] + dis[t] + b[t] == net[t], f"heat_balance_{t}"
