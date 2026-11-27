@@ -364,6 +364,9 @@ Pie charts, 3D, gradients on data, gauges with needles, a login screen, settings
 notification centre, any control that writes to equipment.
 
 ## 9. Built in Phase 5 — where the build differs from this spec (D36)
+- **Evidence (28 Nov):** shows what the final evaluation measured. The table is the plan *against* each baseline (rupees saved,
+  coal fuel saved, heat-pump electricity added, peak added), not per-strategy totals; no tCO₂ column, no M&V bias and no
+  daily baseline-band chart, because the report holds none. The limits, including the excluded demand charge, come first.
 - **Overview:** loads the whole scenario, not `GET /overview`. Row order: SEC hero + price bars, four tiles, heat clock +
   "Do these first". The 30-day chart is not built (Phase 7). Actions for screens that do not exist yet say "screen coming later".
 - **Heat clock:** one focusable ring (arrow keys, Shift for an hour, pointer) instead of 96 tab stops; the readout shows

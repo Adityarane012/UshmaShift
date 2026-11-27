@@ -46,7 +46,10 @@ decisions taken on the testing findings.
 | `eval/run.py` | Family-level condensate scoring (primary, per-kind secondary), checks `detectors-frozen-v2`, meter noise 1 % from `config/eval_protocol.yaml`. **The real evaluation seed has not been generated.** The seed is created at the evaluation step with `secrets` into `%USERPROFILE%\.ushmashift\eval_seed.txt`; there is no `evalseed.py` module (STRUCTURE.md and D40 still mention one: stale) |
 Tests (28 Nov, all run by the main session on the final tree): pytest 2175 passed, 17 skipped, 0 failed; Vitest 79 passed;
 Playwright 178 passed, 16 skipped, 0 failed (online + offline).
-Do not generate the evaluation seed until the user says so.
+**Final evaluation run once on 28 Nov** (`eval/reports/final.md`, seed outside the repo, not blind). Rupees exclude demand
+charges while the plan adds 194 kVA against no heat pump: unresolved, check how MSEDCL bills demand before quoting that figure.
+**Evidence screen built** (28 Nov). Next: Recipe & Pinch (needs the composite-curve offset), then Health. Any change to
+`boiler.py`, `health.py` or `config/detectors.yaml` voids the evaluation.
 
 ## 3. Next (in this order)
 1. **Phase 6 — exam-window units**, run as **two separate Claude Code sessions** (D40):

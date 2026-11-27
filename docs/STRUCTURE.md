@@ -33,7 +33,7 @@ ushmashift/
 │  │  ├─ mv.py                # M&V baseline regression — SPEC §10
 │  │  ├─ carbon.py            # Scope 1/2 per kg fabric
 │  │  ├─ simulate.py          # SIM batch-plan generator + simulate(): boiler telemetry with injected faults (SPEC §7a; detectors never import it, D40)
-│  │  ├─ evalseed.py          # evaluation seed: generated once after the `detectors-frozen` tag, stored outside the repo (D40)
+│  │  ├─ evidence.py          # the committed final evaluation report → tagged Evidence payload (UI_SPEC §4.6)
 │  │  ├─ payloads.py          # engine results → tagged JSON; shared by scenario files and the API (D32)
 │  │  └─ scenarios.py         # `python -m ushma.scenarios build` → data/scenarios/*.json
 │  └─ tests/
