@@ -1,0 +1,9 @@
+# Settings of the Recipe & Pinch screen (UI_SPEC §4.4, SPEC §6). Read by ushma.config.load_pinch_settings.
+provenance: assumption
+
+# TODO verify: hot effluent streams are cooled to this before the treatment plant (same figure as the SPEC §9 golden case).
+effluent_target_temp_c: {value: 40, provenance: assumption, source: "SPEC §6 / §9; confirm with the plant's ETP inlet limit"}
+
+# Published fuel intensity of dyeing and finishing, MJ of fuel per kg of fabric. TODO verify the page reference.
+fuel_intensity_low_mj_per_kg: {value: 10, provenance: benchmark, source: "Vasudha Foundation 2025, range 10–23 MJ/kg"}
+fuel_intensity_high_mj_per_kg: {value: 23, provenance: benchmark, source: "Vasudha Foundation 2025, range 10–23 MJ/kg"}

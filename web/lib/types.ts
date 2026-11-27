@@ -280,6 +280,50 @@ export interface Disruption {
   diff: PlanDiffOut | null;
 }
 
+export interface CurvePoint {
+  enthalpy_gj: Valued;
+  temp_c: Valued;
+}
+
+export interface ClosestApproach {
+  enthalpy_gj: Valued;
+  hot_c: Valued;
+  cold_c: Valued;
+}
+
+export interface Placement {
+  source_outside_pinch_streams: boolean;
+  sink_above_pinch: boolean;
+  source_inlet_c: Valued;
+  sink_temp_c: Valued;
+}
+
+export interface Intensity {
+  fuel_mj_per_kg_fabric: Valued;
+  low_mj_per_kg: Valued;
+  high_mj_per_kg: Valued;
+  within_published_range: boolean;
+}
+
+export interface PinchSection {
+  dt_min_k: Valued;
+  effluent_target_temp_c: Valued;
+  hot_curve: CurvePoint[];
+  cold_curve: CurvePoint[];
+  cold_offset_gj: Valued;
+  overlap_start_gj: Valued | null;
+  overlap_end_gj: Valued | null;
+  closest: ClosestApproach | null;
+  pinch_shifted_low_c: Valued | null;
+  pinch_shifted_high_c: Valued | null;
+  recoverable_gj_per_day: Valued;
+  hot_utility_gj_per_day: Valued;
+  claimed_gj_per_day: Valued;
+  claimed_share_of_recoverable: Valued | null;
+  placement: Placement | null;
+  intensity: Intensity;
+}
+
 export interface ScenarioPayload {
   schema_version: number;
   scenario: ScenarioInfo;
@@ -288,6 +332,7 @@ export interface ScenarioPayload {
   batches: BatchOut[];
   effluent: EffluentDrain[];
   demand: DemandSection;
+  pinch: PinchSection;
   dispatch: DispatchSection;
   planner: PlannerSection;
   overview: OverviewSection;

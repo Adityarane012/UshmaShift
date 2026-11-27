@@ -291,6 +291,50 @@ class Disruption(Model):
     diff: PlanDiffOut | None
 
 
+class CurvePoint(Model):
+    enthalpy_gj: Valued
+    temp_c: Valued
+
+
+class ClosestApproach(Model):
+    enthalpy_gj: Valued
+    hot_c: Valued
+    cold_c: Valued
+
+
+class Placement(Model):
+    source_outside_pinch_streams: bool
+    sink_above_pinch: bool
+    source_inlet_c: Valued
+    sink_temp_c: Valued
+
+
+class Intensity(Model):
+    fuel_mj_per_kg_fabric: Valued
+    low_mj_per_kg: Valued
+    high_mj_per_kg: Valued
+    within_published_range: bool
+
+
+class PinchSection(Model):
+    dt_min_k: Valued
+    effluent_target_temp_c: Valued
+    hot_curve: list[CurvePoint]
+    cold_curve: list[CurvePoint]
+    cold_offset_gj: Valued
+    overlap_start_gj: Valued | None
+    overlap_end_gj: Valued | None
+    closest: ClosestApproach | None
+    pinch_shifted_low_c: Valued | None
+    pinch_shifted_high_c: Valued | None
+    recoverable_gj_per_day: Valued
+    hot_utility_gj_per_day: Valued
+    claimed_gj_per_day: Valued
+    claimed_share_of_recoverable: Valued | None
+    placement: Placement | None
+    intensity: Intensity
+
+
 class ScenarioPayload(Model):
     schema_version: int
     scenario: ScenarioInfo
@@ -299,6 +343,7 @@ class ScenarioPayload(Model):
     batches: list[BatchOut]
     effluent: list[EffluentDrain]
     demand: DemandSection
+    pinch: PinchSection
     dispatch: DispatchSection
     planner: PlannerSection
     overview: OverviewSection

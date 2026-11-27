@@ -16,11 +16,11 @@ import dataclasses
 import math
 from typing import Any, Iterable, Mapping, Sequence
 
-from ushma import boiler, config as config_keys, dispatch, heatpump, planner, recipes as recipes_mod
+from ushma import boiler, config as config_keys, dispatch, heatpump, pinch, planner, recipes as recipes_mod
 from ushma import simulate, storage, tariff as tariff_mod
-from ushma.types import (BatchPlan, CompiledDay, DispatchInput, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Tariff,
-                         Valued, ValuedSeries, derive_provenance)
-from ushma.units import KWH_PER_GJ, MINUTES_PER_DAY
+from ushma.types import (BatchPlan, CompiledDay, DispatchInput, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Stream,
+                         Tariff, Valued, ValuedSeries, derive_provenance)
+from ushma.units import CP_WATER_MJ_PER_T_K, KWH_PER_GJ, MINUTES_PER_DAY
 
 SCHEMA_VERSION = 1
 
@@ -209,6 +209,81 @@ def effluent_section(t: Tagger, day: CompiledDay, recipe_book: Mapping[str, Reci
              "temp_c": t.recipe(e.temp_c, "°C", f"{recipe_of[e.batch_id]}.{e.step_name}.drain_temp_c"),
              "volume_m3": t.derived(e.volume_m3, "m³", t.day)}
             for e in day.effluent]
+
+
+def day_streams(day: CompiledDay, recipe_book: Mapping[str, Recipe],
+                effluent_target_temp_c: float) -> tuple[list[Stream], list[Stream]]:
+    """The compiled day's pinch streams (SPEC §6): per drained bath, CP = liquor tonnes x 4.186 MJ/K (water only);
+    hot = drain temperature -> effluent target, cold = fill -> bath temperature. Streams with no temperature change
+    (a cold rinse, a drain already below the target) are left out: they carry no heat."""
+    recipe_of = {b.batch_id: b.recipe_id for b in day.batches}
+    hot: list[Stream] = []
+    cold: list[Stream] = []
+    for e in day.effluent:
+        step = next(s for s in recipe_book[recipe_of[e.batch_id]].steps if s.name == e.step_name)
+        cp = e.volume_m3 * CP_WATER_MJ_PER_T_K
+        if step.drain_temp_c > effluent_target_temp_c:
+            hot.append(Stream(step.drain_temp_c, effluent_target_temp_c, cp))
+        if step.target_temp_c > step.fill_temp_c:
+            cold.append(Stream(step.fill_temp_c, step.target_temp_c, cp))
+    return hot, cold
+
+
+def pinch_section(t: Tagger, day: CompiledDay, recipe_book: Mapping[str, Recipe], plant: Plant,
+                  settings: Mapping[str, Valued], claimed_gj_per_day: float) -> dict[str, Any]:
+    """Everything the Recipe & Pinch screen draws from the pinch engine (UI_SPEC §4.4), tagged. The screen computes
+    nothing: curves are already placed, the claim's share and the range check are done here."""
+    target = settings["effluent_target_temp_c"]
+    t._tags["effluent_target"], t._keys["effluent_target"] = target.provenance, "pinch.effluent_target_temp_c"
+    dt_min = t._raw["pinch_dt_min_k"].value
+    deps = t.day + ("effluent_target", "pinch_dt_min_k")
+    hot, cold = day_streams(day, recipe_book, target.value)
+    table = pinch.problem_table(hot, cold, dt_min) if hot or cold else None
+    placed = pinch.placed_composites(hot, cold, dt_min) if table else None
+    gj = lambda v: t.derived(v, "GJ/day", deps)
+    temp = lambda v: t.derived(v, "°C", deps)
+    curve = lambda points: [{"enthalpy_gj": gj(h), "temp_c": temp(c)} for h, c in points]
+    recoverable = table.max_recovery_gj if table else 0.0
+
+    placement = None
+    if table:
+        sink_c = t._raw["max_preheat_temp_c"].value
+        # D24: the heat pump draws from effluent that has already left recovery at the target and is cooled further.
+        check = pinch.heat_pump_placement(table, source_inlet_c=target.value, sink_temp_c=sink_c,
+                                          effluent_target_c=target.value, dt_min_k=dt_min)
+        placement = {"source_outside_pinch_streams": check.source_outside_pinch_streams,
+                     "sink_above_pinch": check.sink_above_pinch,
+                     "source_inlet_c": _valued_dict(target), "sink_temp_c": t.raw("max_preheat_temp_c")}
+
+    kg = day.kg_fabric
+    eta = t._raw["boiler_eff_base"].value * t._raw["distribution_eff_base"].value
+    fuel_mj_per_kg = day.total_kwh_th / KWH_PER_GJ * 1000 / kg / eta if kg else 0.0
+    low, high = settings["fuel_intensity_low_mj_per_kg"], settings["fuel_intensity_high_mj_per_kg"]
+    closest = None
+    if placed and placed.closest_gj is not None:
+        closest = {"enthalpy_gj": gj(placed.closest_gj), "hot_c": temp(placed.closest_hot_c),
+                   "cold_c": temp(placed.closest_cold_c)}
+    return {
+        "dt_min_k": t.raw("pinch_dt_min_k"),
+        "effluent_target_temp_c": _valued_dict(target),
+        "hot_curve": curve(placed.hot) if placed else [],
+        "cold_curve": curve(placed.cold) if placed else [],
+        "cold_offset_gj": gj(placed.cold_offset_gj if placed else 0.0),
+        "overlap_start_gj": gj(placed.overlap_start_gj) if placed and placed.overlap_start_gj is not None else None,
+        "overlap_end_gj": gj(placed.overlap_end_gj) if placed and placed.overlap_end_gj is not None else None,
+        "closest": closest,
+        "pinch_shifted_low_c": temp(table.pinch_shifted_c) if table else None,
+        "pinch_shifted_high_c": temp(table.pinch_shifted_top_c) if table else None,
+        "recoverable_gj_per_day": gj(recoverable),
+        "hot_utility_gj_per_day": gj(table.q_hot_min_gj if table else 0.0),
+        "claimed_gj_per_day": t.derived(claimed_gj_per_day, "GJ/day", RECOVERY),
+        "claimed_share_of_recoverable":
+            t.derived(claimed_gj_per_day / recoverable, "fraction", deps + RECOVERY) if recoverable > 0 else None,
+        "placement": placement,
+        "intensity": {"fuel_mj_per_kg_fabric": t.derived(fuel_mj_per_kg, "MJ/kg", t.day + ETA_TODAY),
+                      "low_mj_per_kg": _valued_dict(low), "high_mj_per_kg": _valued_dict(high),
+                      "within_published_range": low.value <= fuel_mj_per_kg <= high.value},
+    }
 
 
 def demand_section(t: Tagger, day: CompiledDay) -> dict[str, Any]:
@@ -733,6 +808,7 @@ def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, ta
         "batches": batches_section(t, day, recipe_book),
         "effluent": effluent_section(t, day, recipe_book),
         "demand": demand_section(t, day),
+        "pinch": pinch_section(t, day, recipe_book, run_plant, config_keys.load_pinch_settings(), staged.recovered_gj_per_day),
         "dispatch": dispatch_part,
         "planner": planner_part,
         "overview": overview_section(t, planner_part, dispatch_part),

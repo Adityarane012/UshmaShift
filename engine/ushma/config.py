@@ -413,6 +413,23 @@ def load_dev_seed() -> int:
     return d["dev_seed"]
 
 
+def load_pinch_settings() -> dict[str, Valued]:
+    """config/pinch.yaml: the effluent target temperature and the published fuel-intensity range of the Recipe & Pinch
+    screen, each a tagged Valued. ValueError when one is missing or the range is not in order."""
+    path = config_dir() / "pinch.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    out: dict[str, Valued] = {}
+    for key, unit in (("effluent_target_temp_c", "°C"), ("fuel_intensity_low_mj_per_kg", "MJ/kg"),
+                      ("fuel_intensity_high_mj_per_kg", "MJ/kg")):
+        if key not in d:
+            raise ValueError(f"{path.name}: {key}: missing")
+        out[key] = _valued(d[key], unit, f"{path.name}: {key}")
+    if not 0 < out["fuel_intensity_low_mj_per_kg"].value < out["fuel_intensity_high_mj_per_kg"].value:
+        raise ValueError(f"{path.name}: the fuel-intensity range must satisfy 0 < low < high")
+    return out
+
+
 def load_evaluation_report() -> dict | None:
     """The committed final evaluation report (eval/reports/final_evaluation.json, written by eval/run.py), or None if it does
     not exist. $USHMA_EVAL_REPORT points tests elsewhere. It holds no seed (D40)."""
