@@ -12,8 +12,8 @@ from ushma import config, pinch
 from ushma.types import PlacedComposites, Stream
 
 K = 1000.0
-HOT = [Stream(150, 60, 2 * K), Stream(90, 60, 8 * K)]              # the textbook four-stream case of test_pinch.py
-COLD = [Stream(20, 125, 2.5 * K), Stream(25, 100, 3 * K)]
+HOT = [Stream(170, 60, 3 * K), Stream(150, 30, 1.5 * K)]          # the textbook four-stream case of test_pinch.py
+COLD = [Stream(20, 135, 2 * K), Stream(80, 140, 4 * K)]
 
 
 def _temp_at(curve, h):
