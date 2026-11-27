@@ -364,6 +364,9 @@ Pie charts, 3D, gradients on data, gauges with needles, a login screen, settings
 notification centre, any control that writes to equipment.
 
 ## 9. Built in Phase 5 — where the build differs from this spec (D36)
+- **Health (28 Nov):** a simulated development-seed month, not live data. No efficiency strip (indirect efficiency is not
+  built, Q17), no rupees or coal per event (SPEC §7 gives no formula, so events are in time order), no uncertainty band, and
+  days into the month instead of calendar dates. An "as of day" slider replays the forecast; it opens on the latest day.
 - **Recipe & Pinch (28 Nov):** the claim card is not titled "We bank one-sixth": on the reference day the engine's share is
   about a fifth, so the card shows the share it computes. The hatch marks a step with boiler-only heat, not the share's size.
 - **Evidence (28 Nov):** shows what the final evaluation measured. The table is the plan *against* each baseline (rupees saved,

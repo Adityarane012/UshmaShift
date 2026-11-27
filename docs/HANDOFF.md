@@ -48,7 +48,10 @@ Tests (28 Nov, all run by the main session on the final tree): pytest 2175 passe
 Playwright 178 passed, 16 skipped, 0 failed (online + offline).
 **Final evaluation run once on 28 Nov** (`eval/reports/final.md`, seed outside the repo, not blind). Rupees exclude demand
 charges while the plan adds 194 kVA against no heat pump: unresolved, check how MSEDCL bills demand before quoting that figure.
-**Evidence and Recipe & Pinch screens built** (28 Nov; `pinch.placed_composites`, `config/pinch.yaml`). Next: Health. Any change to
+**Evidence, Recipe & Pinch and Health screens built** (28 Nov; `pinch.placed_composites`, `evidence.py`, `health_screen.py`,
+`config/pinch.yaml`, `config/health.yaml`). All three need a human look. Not built: Carbon sheet (P2), operator view (P2),
+demo mode, write-up, video. Open: the demand-charge question below; indirect efficiency (Q17).
+Last full run (28 Nov, health branch): pytest 2212 passed, 35 skipped; Vitest 87; Playwright 226 passed, 16 skipped. Any change to
 `boiler.py`, `health.py` or `config/detectors.yaml` voids the evaluation.
 
 ## 3. Next (in this order)
