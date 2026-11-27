@@ -612,7 +612,7 @@ Decided by the user.
 - **Wheeling is not modelled (found while reviewing the results).** MERC order p.100 shows HT I(A) energy 8.44 plus wheeling
   0.81 = **9.25 Rs/kVAh**; the tariff config charges 8.44 (its comment said so; the evaluation did not repeat it). Rough hand
   arithmetic, not a model run, assuming a flat adder and no re-planning: the median saving would fall from Rs 3,742 to about
-  Rs 1,170 a day against no heat pump and from Rs 2,275 to about Rs 1,640 against run on demand. Re-planning would change both,
+  Rs 1,170 a day against no heat pump and from Rs 2,275 to about Rs 1,640 against run on demand. This applies to HT supply, which the tariff choice (msedcl_ht1) assumes; p.100 shows no wheeling for EHV supply. Re-planning would change both,
   and by the same rough scaling night heat-pump heat would stop beating coal (D26). Whether ToD applies to wheeling: unknown.
 - **Demand charge is not modelled, and its billing rule is not in the order we have.** Case 75 of 2025 (post-remand, 123 pages)
   gives the rate (p.100, Rs 650/kVA/month for FY 2026-27) but no billing-demand definition: no billing hours and no percentage
