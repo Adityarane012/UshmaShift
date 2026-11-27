@@ -1,0 +1,1676 @@
+{
+ "cleaning_cost": {
+  "provenance": "assumption",
+  "source": "health.cleaning_cost_rs",
+  "unit": "₹",
+  "value": 20000.0
+ },
+ "days": {
+  "provenance": "simulated",
+  "source": "batch_plan_reference",
+  "unit": "days",
+  "value": 30.0
+ },
+ "efficiency_available": false,
+ "efficiency_reason": "Indirect boiler efficiency is not built: it waits on the worked example in the BEE guide book, so no efficiency figure is shown.",
+ "events": [
+  {
+   "baseline": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 7.0
+   },
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 127.0
+   },
+   "end_min": 1991.0,
+   "kind": "excess_air",
+   "label": "Too much air in the furnace",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 11.466343
+   },
+   "start_min": 1864.0
+  },
+  {
+   "baseline": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 7.0
+   },
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 254.0
+   },
+   "end_min": 21290.0,
+   "kind": "excess_air",
+   "label": "Too much air in the furnace",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 10.1004573
+   },
+   "start_min": 21036.0
+  },
+  {
+   "baseline": null,
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 1440.0
+   },
+   "end_min": 24480.0,
+   "kind": "batch_slip",
+   "label": "Batches starting late",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 9.23375063
+   },
+   "start_min": 23040.0
+  },
+  {
+   "baseline": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 60.0
+   },
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 144.0
+   },
+   "end_min": 30891.0,
+   "kind": "condensate_dump",
+   "label": "Condensate not returning",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 35.2785445
+   },
+   "start_min": 30747.0
+  },
+  {
+   "baseline": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 60.0
+   },
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 707.0
+   },
+   "end_min": 31930.0,
+   "kind": "condensate_dump",
+   "label": "Condensate not returning",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "%",
+    "value": 36.4029961
+   },
+   "start_min": 31223.0
+  },
+  {
+   "baseline": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "-",
+    "value": 1.0
+   },
+   "duration": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "min",
+    "value": 3498.0
+   },
+   "end_min": 41252.0,
+   "kind": "hx_fouling",
+   "label": "Heat exchanger fouling",
+   "observed": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "-",
+    "value": 0.916049214
+   },
+   "start_min": 37754.0
+  }
+ ],
+ "forecasts": [
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 1.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 1,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 2.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 2,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 3.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 3,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 4.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 4,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 5.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 5,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 6.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 6,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 7.0
+   },
+   "last_cleaning_day": null,
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.0
+   },
+   "seq": 7,
+   "state": "no_date"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 67.5956177
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 5.44687692
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 10.8937538
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 8.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 8.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.370419
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 0.270952329
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.270952329
+   },
+   "seq": 8,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 30.8641059
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 58.4919131
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 93.5870609
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 9.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 9.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 222.427189
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 2.32772215
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.86217772
+   },
+   "seq": 9,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.4035953
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 180.96755
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 160.860044
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 10.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 10.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 224.100421
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 4.0009536
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.7782016
+   },
+   "seq": 10,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.6204294
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 370.745813
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 228.151269
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 11.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 11.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 225.774106
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 5.67463875
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.74604269
+   },
+   "seq": 11,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.737049
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 627.847561
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 295.457676
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 12.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 12.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 227.448169
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 7.34870151
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.72910624
+   },
+   "seq": 12,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.8096515
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 952.291562
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 362.777738
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 13.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 13.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 229.122571
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 9.02310391
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.71868646
+   },
+   "seq": 13,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.8590499
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 1344.09461
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 430.110274
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 14.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 14.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 230.797284
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 10.6978166
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.71165065
+   },
+   "seq": 14,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.8947335
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 1803.27175
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 497.454275
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 15.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 15.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 232.472281
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 12.3728144
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.70659509
+   },
+   "seq": 15,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.921646
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 2329.8365
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 564.808847
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 16.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 16.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 234.147542
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 14.0480751
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.70279699
+   },
+   "seq": 16,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.9426155
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 2923.80104
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 632.173197
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 17.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 17.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 235.823046
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 15.7235791
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.69984639
+   },
+   "seq": 17,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.9593763
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 3585.17637
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 699.546608
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 18.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 18.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 237.498775
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 17.3993084
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.6974935
+   },
+   "seq": 18,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 31.9730506
+   },
+   "cumulative_extra_rs": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹",
+    "value": 4313.97244
+   },
+   "extra_rs_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "₹/day",
+    "value": 766.928434
+   },
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.0
+   },
+   "last_cleaning_day": null,
+   "line": [
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 7.75
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 220.099467
+     }
+    },
+    {
+     "day": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "days",
+      "value": 19.0
+     },
+     "stack_temp": {
+      "provenance": "simulated",
+      "source": "batch_plan_reference",
+      "unit": "°C",
+      "value": 239.174714
+     }
+    }
+   ],
+   "rise_now": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 19.075247
+   },
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 1.69557751
+   },
+   "seq": 19,
+   "state": "predicted"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 20.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 20,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 21.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 21,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 22.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 22,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 23.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 23,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 24.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 24,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 25.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 25,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 26.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": null,
+   "seq": 26,
+   "state": "insufficient_data"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 27.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.0
+   },
+   "seq": 27,
+   "state": "no_date"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 28.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.0
+   },
+   "seq": 28,
+   "state": "no_date"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 29.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.0
+   },
+   "seq": 29,
+   "state": "no_date"
+  },
+  {
+   "cleaning_day": null,
+   "cumulative_extra_rs": null,
+   "extra_rs_per_day": null,
+   "history_days": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 30.0
+   },
+   "last_cleaning_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "days",
+    "value": 19.65625
+   },
+   "line": [],
+   "rise_now": null,
+   "rise_per_day": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C/day",
+    "value": 0.0
+   },
+   "seq": 30,
+   "state": "no_date"
+  }
+ ],
+ "min_history_days": {
+  "provenance": "assumption",
+  "source": "detectors.fouling.min_history_days",
+  "unit": "days",
+  "value": 7.0
+ },
+ "schema_version": 1,
+ "stack_daily": [
+  {
+   "seq": 1,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 2,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 3,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 4,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 5,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 6,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 7,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 8,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.099467
+   }
+  },
+  {
+   "seq": 9,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 221.418208
+   }
+  },
+  {
+   "seq": 10,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 223.098355
+   }
+  },
+  {
+   "seq": 11,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 224.778503
+   }
+  },
+  {
+   "seq": 12,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 226.45865
+   }
+  },
+  {
+   "seq": 13,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 228.138798
+   }
+  },
+  {
+   "seq": 14,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 229.818945
+   }
+  },
+  {
+   "seq": 15,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 231.499092
+   }
+  },
+  {
+   "seq": 16,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 233.17924
+   }
+  },
+  {
+   "seq": 17,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 234.859387
+   }
+  },
+  {
+   "seq": 18,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 236.539535
+   }
+  },
+  {
+   "seq": 19,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 238.219682
+   }
+  },
+  {
+   "seq": 20,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 232.869754
+   }
+  },
+  {
+   "seq": 21,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 22,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 23,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 24,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 25,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 26,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 27,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 28,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 29,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  },
+  {
+   "seq": 30,
+   "stack_temp": {
+    "provenance": "simulated",
+    "source": "batch_plan_reference",
+    "unit": "°C",
+    "value": 220.0
+   }
+  }
+ ]
+}
