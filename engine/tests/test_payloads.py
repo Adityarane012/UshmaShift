@@ -117,6 +117,10 @@ def _resolves(key: str, recipe_book, ref_plan) -> bool:
             node = node["scenarios"]
     elif key.startswith("tariffs/"):
         return (CONFIG / f"{key}.yaml").exists()
+    elif key == "health.cleaning_cost_rs":
+        return "cleaning_cost_rs" in yaml.safe_load((CONFIG / "health.yaml").read_text(encoding="utf-8"))
+    elif key == "detectors.fouling.min_history_days":
+        return "min_history_days" in yaml.safe_load((CONFIG / "detectors.yaml").read_text(encoding="utf-8"))["fouling"]
     elif key.startswith("pinch."):
         return key.split(".")[1] in yaml.safe_load((CONFIG / "pinch.yaml").read_text(encoding="utf-8"))
     elif key == "recipes":
@@ -160,6 +164,8 @@ def outputs(built, plant, tariff):
     raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
     raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
     raw |= {id(p["planner"]["payback_target_years"]) for p in everything.values() if "planner" in p}
+    # Health: two config values shown as they are
+    raw |= {id(p[k]) for p in built.values() if "forecasts" in p for k in ("cleaning_cost", "min_history_days")}
     # Recipe & Pinch: config values shown as they are (config/pinch.yaml and two plant inputs)
     with_pinch = [p["pinch"] for p in built.values() if "pinch" in p]
     raw |= {id(s[k]) for s in with_pinch for k in ("dt_min_k", "effluent_target_temp_c")}

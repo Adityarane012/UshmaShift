@@ -28,6 +28,8 @@ STRONG = ("measured", "benchmark")
 RAW_PATHS: dict[str, str] = {
     "$.plant.inputs[*].value": "the assumption register: every plant input with its own tag and citation",
     "$.demand_charge": "the tariff's demand charge from config, read verbatim (Evidence caveat)",
+    "$.cleaning_cost": "config/health.yaml, read verbatim",
+    "$.min_history_days": "config/detectors.yaml, read verbatim",
     "$.pinch.dt_min_k": "plant input read verbatim",
     "$.pinch.effluent_target_temp_c": "config/pinch.yaml, read verbatim",
     "$.pinch.placement.source_inlet_c": "config/pinch.yaml effluent target, read verbatim (D24 source)",
@@ -155,6 +157,8 @@ def resolve() -> Resolver:
     tags["recipes"] = config.recipes_provenance()
     # the committed final evaluation report (UI_SPEC §4.6): every figure in it comes from the simulator
     tags["eval/reports/final_evaluation.json"] = "simulated"
+    tags["health.cleaning_cost_rs"] = config.load_health_settings()["cleaning_cost_rs"].provenance
+    tags["detectors.fouling.min_history_days"] = "assumption"
     tags["pinch.effluent_target_temp_c"] = config.load_pinch_settings()["effluent_target_temp_c"].provenance
     tags["plant.stage2_recovery.dt_min_k"] = plant.inputs["pinch_dt_min_k"].provenance
     scenario_tag = config.load_scenario_config()["provenance"]
