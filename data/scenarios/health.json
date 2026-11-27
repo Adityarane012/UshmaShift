@@ -133,7 +133,7 @@
    "baseline": {
     "provenance": "simulated",
     "source": "batch_plan_reference",
-    "unit": "-",
+    "unit": "fraction",
     "value": 1.0
    },
    "duration": {
@@ -148,7 +148,7 @@
    "observed": {
     "provenance": "simulated",
     "source": "batch_plan_reference",
-    "unit": "-",
+    "unit": "fraction",
     "value": 0.916049214
    },
    "start_min": 37754.0

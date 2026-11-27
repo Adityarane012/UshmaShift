@@ -31,7 +31,8 @@ def _maybe(value: float | None, unit: str) -> dict[str, Any] | None:
 
 
 def _tagged(v: Valued | None) -> dict[str, Any] | None:
-    return None if v is None else _v(v.value, v.unit)
+    # a dimensionless ratio (ramp attainment) is published as a fraction, so it reads as a percentage like the others
+    return None if v is None else _v(v.value, "fraction" if v.unit == "-" else v.unit)
 
 
 def _daily_mean(series, day: int) -> float | None:
