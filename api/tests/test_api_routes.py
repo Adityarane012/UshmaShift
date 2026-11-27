@@ -30,7 +30,7 @@ def test_status(client):
 def test_openapi_lists_every_route(client):
     paths = set(client.get("/openapi.json").json()["paths"])
     assert paths == {"/status", "/scenarios", "/scenarios/{scenario_id}", "/planner/grid", "/overview",
-                     "/dispatch", "/dispatch/replan", "/plan", "/recipes"}
+                     "/dispatch", "/dispatch/replan", "/plan", "/recipes", "/evidence"}
     assert client.get("/docs").status_code == 200
 
 
