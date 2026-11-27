@@ -1,7 +1,7 @@
 // Data access with offline fallback (web/CLAUDE.md). Live engine first; if it is unreachable or fails,
 // the generated scenario files in /scenarios/*.json. Every payload passes assertTagged before use.
 import { assertTagged } from "./guard";
-import type { PlanRequest, PlanResponse, PlannerGrid, ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
+import type { EvidencePayload, PlanRequest, PlanResponse, PlannerGrid, ReplanDelay, ReplanResponse, ScenarioPayload } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 export const STATUS_TIMEOUT_MS = 1500;
@@ -105,4 +105,16 @@ export async function plan(body: PlanRequest, f: Fetch = fetch): Promise<PlanRes
     if (e instanceof ApiError) throw e;
     throw new ApiError(0, "The engine is not reachable.");
   }
+}
+
+/** The evaluation evidence: from the engine if it answers, else from /scenarios/evidence.json. */
+export async function loadEvidence(f: Fetch = fetch): Promise<Loaded<EvidencePayload>> {
+  if (await apiReachable(f)) {
+    try {
+      return { data: assertTagged(await fetchJson(f, `${API_URL}/evidence`)), source: "api" };
+    } catch {
+      /* engine died between /status and now: fall through to the file */
+    }
+  }
+  return { data: assertTagged(await fetchJson(f, "/scenarios/evidence.json")), source: "offline" };
 }
