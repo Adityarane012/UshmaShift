@@ -1,0 +1,929 @@
+{
+ "available": true,
+ "caveats": [
+  {
+   "id": "not_blind",
+   "text": "Not blind: one developer wrote both the fault injector and the detectors."
+  },
+  {
+   "id": "simulated",
+   "text": "Everything here is simulated. There is no plant data."
+  },
+  {
+   "id": "demand_charge",
+   "text": "Rupees are coal plus electricity only. Demand charges, capital and maintenance are not included, and against no heat pump the plan adds peak demand."
+  },
+  {
+   "id": "tuned",
+   "text": "Detector thresholds were tuned on the development seed, and one was changed after scoring it."
+  },
+  {
+   "id": "reference_plan",
+   "text": "The detector test repeats the batch plan the detectors were tuned on, which is the easier test."
+  },
+  {
+   "id": "condensate",
+   "text": "A failed steam trap and a condensate dump cannot be told apart."
+  },
+  {
+   "id": "mv_weak",
+   "text": "Fabric weight did not vary between days, so production normalisation was not tested."
+  },
+  {
+   "id": "assumptions",
+   "text": "Meter noise, batch slips and the cleaning cost are assumptions."
+  }
+ ],
+ "comparisons": [
+  {
+   "id": "no_heat_pump",
+   "label": "Against no heat pump",
+   "rows": [
+    {
+     "id": "cost_saved_rs",
+     "label": "Rupees saved",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 3741.51094
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 3723.16223
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 3749.59983
+     }
+    },
+    {
+     "id": "fuel_saved_gj",
+     "label": "Coal fuel saved",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 58.3960163
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 57.8260299
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 58.9402938
+     }
+    },
+    {
+     "id": "hp_elec_added_kwh",
+     "label": "Heat-pump electricity added",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 3013.46381
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 2983.68336
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 3038.40515
+     }
+    },
+    {
+     "id": "peak_kva_added",
+     "label": "Peak demand added",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 193.984962
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 193.984962
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 193.984962
+     }
+    }
+   ]
+  },
+  {
+   "id": "run_on_demand",
+   "label": "Against run on demand",
+   "rows": [
+    {
+     "id": "cost_saved_rs",
+     "label": "Rupees saved",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 2274.52228
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 2183.69518
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "₹/day",
+      "value": 2426.7827
+     }
+    },
+    {
+     "id": "fuel_saved_gj",
+     "label": "Coal fuel saved",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 14.3982903
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 13.9488291
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "GJ/day",
+      "value": 15.27265
+     }
+    },
+    {
+     "id": "hp_elec_added_kwh",
+     "label": "Heat-pump electricity added",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 749.62534
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 727.258003
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kWh/day",
+      "value": 794.741556
+     }
+    },
+    {
+     "id": "peak_kva_added",
+     "label": "Peak demand added",
+     "median": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 0.0
+     },
+     "p10": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 0.0
+     },
+     "p90": {
+      "provenance": "simulated",
+      "source": "eval/reports/final_evaluation.json",
+      "unit": "kVA",
+      "value": 0.0
+     }
+    }
+   ]
+  }
+ ],
+ "day_counts": {
+  "evaluated": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 600.0
+  },
+  "infeasible": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 0.0
+  },
+  "losing_vs_no_heat_pump": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 0.0
+  },
+  "losing_vs_run_on_demand": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 0.0
+  }
+ },
+ "day_strip": {
+  "days": [
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2654.35533
+    },
+    "seq": 1
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2806.43607
+    },
+    "seq": 2
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2217.52379
+    },
+    "seq": 3
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1970.46381
+    },
+    "seq": 4
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1877.85831
+    },
+    "seq": 5
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1724.53713
+    },
+    "seq": 6
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2111.96334
+    },
+    "seq": 7
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2426.88036
+    },
+    "seq": 8
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2347.35233
+    },
+    "seq": 9
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2041.7569
+    },
+    "seq": 10
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1746.82104
+    },
+    "seq": 11
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1989.66467
+    },
+    "seq": 12
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1902.97855
+    },
+    "seq": 13
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1800.79269
+    },
+    "seq": 14
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1971.11434
+    },
+    "seq": 15
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 3084.75583
+    },
+    "seq": 16
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1555.59922
+    },
+    "seq": 17
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2809.95609
+    },
+    "seq": 18
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2533.32968
+    },
+    "seq": 19
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1810.74139
+    },
+    "seq": 20
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2006.05737
+    },
+    "seq": 21
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2260.55694
+    },
+    "seq": 22
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 1429.99358
+    },
+    "seq": 23
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2963.69758
+    },
+    "seq": 24
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2484.95288
+    },
+    "seq": 25
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 3330.16836
+    },
+    "seq": 26
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2829.87576
+    },
+    "seq": 27
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2252.83804
+    },
+    "seq": 28
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2541.80345
+    },
+    "seq": 29
+   },
+   {
+    "saved": {
+     "provenance": "simulated",
+     "source": "eval/reports/final_evaluation.json",
+     "unit": "₹/day",
+     "value": 2226.56015
+    },
+    "seq": 30
+   }
+  ],
+  "title": "First run, rupees saved against run on demand, day by day"
+ },
+ "demand_charge": {
+  "provenance": "benchmark",
+  "source": "tariffs/msedcl_ht1",
+  "unit": "₹/kVA/month",
+  "value": 650.0
+ },
+ "detectors": [
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 39.0
+   },
+   "id": "excess_air",
+   "label": "Excess air",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 39.0
+   },
+   "precision": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 1.0
+   },
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 1.0
+   },
+   "secondary": false
+  },
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 46.0
+   },
+   "id": "condensate",
+   "label": "Condensate (steam trap or dump)",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 61.0
+   },
+   "precision": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 1.0
+   },
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 0.754098361
+   },
+   "secondary": false
+  },
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 17.0
+   },
+   "id": "hx_fouling",
+   "label": "Heat-exchanger fouling",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 20.0
+   },
+   "precision": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 1.0
+   },
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 0.85
+   },
+   "secondary": false
+  },
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 13.0
+   },
+   "id": "batch_slip",
+   "label": "Batch slip",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 30.0
+   },
+   "precision": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 0.866666667
+   },
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 0.433333333
+   },
+   "secondary": false
+  },
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 14.0
+   },
+   "id": "steam_trap",
+   "label": "Steam trap only",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 29.0
+   },
+   "precision": null,
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 0.482758621
+   },
+   "secondary": true
+  },
+  {
+   "hits": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 32.0
+   },
+   "id": "condensate_dump",
+   "label": "Condensate dump only",
+   "logged": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "faults",
+    "value": 32.0
+   },
+   "precision": null,
+   "recall": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "fraction",
+    "value": 1.0
+   },
+   "secondary": true
+  }
+ ],
+ "false_alarms_per_30_days": {
+  "median": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "per 30 days",
+   "value": 0.0
+  },
+  "p10": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "per 30 days",
+   "value": 0.0
+  },
+  "p90": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "per 30 days",
+   "value": 0.1
+  }
+ },
+ "fouling": {
+  "cleaning_day_error_days": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 8.2889711
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 4.50791482
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 14.097075
+   }
+  },
+  "flagged": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "faults",
+   "value": 20.0
+  },
+  "lead_days": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 10.7503472
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 7.25222222
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "days",
+    "value": 11.3611111
+   }
+  },
+  "logged": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "faults",
+   "value": 20.0
+  }
+ },
+ "mv": {
+  "autocorrelation_warnings": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "runs",
+   "value": 1.0
+  },
+  "cv_limit_pct": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "%",
+   "value": 20.0
+  },
+  "cv_rmse_pct": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": 0.956162062
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": 0.59724475
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": 1.56382936
+   }
+  },
+  "error_pct_of_true": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": 0.272775834
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": -0.510217464
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "%",
+    "value": 0.633152365
+   }
+  },
+  "estimated_fuel_saved_gj": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 576.454482
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 560.364755
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 590.637476
+   }
+  },
+  "fits_refused": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "runs",
+   "value": 0.0
+  },
+  "interval_holds_truth": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "runs",
+   "value": 20.0
+  },
+  "reporting_days": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 10.0
+  },
+  "runs_with_interval": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "runs",
+   "value": 20.0
+  },
+  "true_fuel_saved_gj": {
+   "median": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 575.357024
+   },
+   "p10": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 560.337702
+   },
+   "p90": {
+    "provenance": "simulated",
+    "source": "eval/reports/final_evaluation.json",
+    "unit": "GJ",
+    "value": 591.114331
+   }
+  }
+ },
+ "not_reported": [
+  {
+   "item": "CO₂",
+   "reason": "No CO₂ saving is claimed from moving load in time."
+  },
+  {
+   "item": "Measurement and verification bias",
+   "reason": "Not implemented."
+  },
+  {
+   "item": "Boiler efficiency error",
+   "reason": "Indirect boiler efficiency is not built yet."
+  },
+  {
+   "item": "Daily heat forecast error",
+   "reason": "The evaluation uses the compiled heat as the demand itself."
+  }
+ ],
+ "run": {
+  "date": "2026-11-28",
+  "days_per_run": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "days",
+   "value": 30.0
+  },
+  "freeze_commit": "99072e3",
+  "freeze_tag": "detectors-frozen-v2",
+  "head_commit": "6501c6f",
+  "runs": {
+   "provenance": "simulated",
+   "source": "eval/reports/final_evaluation.json",
+   "unit": "runs",
+   "value": 20.0
+  }
+ },
+ "schema_version": 1
+}

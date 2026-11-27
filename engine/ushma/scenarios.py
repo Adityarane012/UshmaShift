@@ -15,7 +15,7 @@ import os
 import sys
 from pathlib import Path
 
-from ushma import config, dispatch, payloads, planner, recipes, simulate, tariff as tariff_mod
+from ushma import config, dispatch, evidence, payloads, planner, recipes, simulate, tariff as tariff_mod
 from ushma.types import BatchPlan, CompiledDay, DispatchPlan, Plant, Tariff
 from ushma.units import KWH_PER_GJ
 
@@ -133,6 +133,7 @@ def build_payloads() -> dict[str, dict]:
     out = {f"{sid}.json": payloads.scenario_payload(sid, s, plant, tariff, book, tag, plan)
            for sid, s in spec["scenarios"].items()}
     out["planner_grid.json"] = payloads.planner_grid_payload(spec["planner_grid"], plant, tariff, tag)
+    out["evidence.json"] = evidence.evidence_payload(config.load_evaluation_report(), tariff)
     return out
 
 

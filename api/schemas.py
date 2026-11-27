@@ -326,6 +326,106 @@ class PlannerGrid(Model):
     flip_coal_rs_per_kg: dict[str, Valued]
 
 
+# ---------------------------------------------------------------- evidence (UI_SPEC §4.6)
+class Band(Model):
+    median: Valued
+    p10: Valued
+    p90: Valued
+
+
+class EvidenceRow(Band):
+    id: str
+    label: str
+
+
+class EvidenceComparison(Model):
+    id: str
+    label: str
+    rows: list[EvidenceRow]
+
+
+class EvidenceRun(Model):
+    date: str
+    head_commit: str
+    freeze_commit: str
+    freeze_tag: str
+    runs: Valued
+    days_per_run: Valued
+
+
+class EvidenceDayCounts(Model):
+    evaluated: Valued
+    infeasible: Valued
+    losing_vs_no_heat_pump: Valued
+    losing_vs_run_on_demand: Valued
+
+
+class EvidenceDay(Model):
+    seq: int
+    saved: Valued
+
+
+class EvidenceDayStrip(Model):
+    title: str
+    days: list[EvidenceDay]
+
+
+class EvidenceDetector(Model):
+    id: str
+    label: str
+    secondary: bool
+    precision: Valued | None
+    recall: Valued
+    hits: Valued
+    logged: Valued
+
+
+class EvidenceFouling(Model):
+    flagged: Valued
+    logged: Valued
+    lead_days: Band
+    cleaning_day_error_days: Band
+
+
+class EvidenceMv(Model):
+    cv_rmse_pct: Band
+    cv_limit_pct: Valued
+    estimated_fuel_saved_gj: Band
+    true_fuel_saved_gj: Band
+    error_pct_of_true: Band
+    reporting_days: Valued
+    fits_refused: Valued
+    interval_holds_truth: Valued
+    runs_with_interval: Valued
+    autocorrelation_warnings: Valued
+
+
+class EvidenceCaveat(Model):
+    id: str
+    text: str
+
+
+class EvidenceNotReported(Model):
+    item: str
+    reason: str
+
+
+class EvidencePayload(Model):
+    schema_version: int
+    available: bool
+    run: EvidenceRun | None
+    comparisons: list[EvidenceComparison]
+    day_counts: EvidenceDayCounts | None
+    day_strip: EvidenceDayStrip | None
+    detectors: list[EvidenceDetector]
+    false_alarms_per_30_days: Band | None
+    fouling: EvidenceFouling | None
+    mv: EvidenceMv | None
+    demand_charge: Valued | None
+    caveats: list[EvidenceCaveat]
+    not_reported: list[EvidenceNotReported]
+
+
 # ---------------------------------------------------------------- requests and responses
 class Status(Model):
     status: Literal["ok"]

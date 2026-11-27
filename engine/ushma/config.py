@@ -4,6 +4,7 @@ Config directory: $USHMA_CONFIG_DIR if set, else <repo>/config.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -410,6 +411,16 @@ def load_dev_seed() -> int:
     if set(d) != {"dev_seed"} or isinstance(d["dev_seed"], bool) or not isinstance(d["dev_seed"], int):
         raise ValueError(f"{path}: expected exactly one integer key, dev_seed")
     return d["dev_seed"]
+
+
+def load_evaluation_report() -> dict | None:
+    """The committed final evaluation report (eval/reports/final_evaluation.json, written by eval/run.py), or None if it does
+    not exist. $USHMA_EVAL_REPORT points tests elsewhere. It holds no seed (D40)."""
+    env = os.environ.get("USHMA_EVAL_REPORT")
+    path = Path(env) if env else Path(__file__).resolve().parents[2] / "eval" / "reports" / "final_evaluation.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def load_eval_protocol() -> dict[str, Valued]:

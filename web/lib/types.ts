@@ -395,3 +395,106 @@ export interface PlanResponse {
   planner: PlannerSection;
   decision: Decision;
 }
+
+// ---------------------------------------------------------------- evidence (UI_SPEC §4.6)
+export interface Band {
+  median: Valued;
+  p10: Valued;
+  p90: Valued;
+}
+
+export interface EvidenceRow {
+  id: string;
+  label: string;
+  median: Valued;
+  p10: Valued;
+  p90: Valued;
+}
+
+export interface EvidenceComparison {
+  id: string;
+  label: string;
+  rows: EvidenceRow[];
+}
+
+export interface EvidenceRun {
+  date: string;
+  head_commit: string;
+  freeze_commit: string;
+  freeze_tag: string;
+  runs: Valued;
+  days_per_run: Valued;
+}
+
+export interface EvidenceDayCounts {
+  evaluated: Valued;
+  infeasible: Valued;
+  losing_vs_no_heat_pump: Valued;
+  losing_vs_run_on_demand: Valued;
+}
+
+export interface EvidenceDay {
+  seq: number;
+  saved: Valued;
+}
+
+export interface EvidenceDayStrip {
+  title: string;
+  days: EvidenceDay[];
+}
+
+export interface EvidenceDetector {
+  id: string;
+  label: string;
+  secondary: boolean;
+  precision: Valued | null;
+  recall: Valued;
+  hits: Valued;
+  logged: Valued;
+}
+
+export interface EvidenceFouling {
+  flagged: Valued;
+  logged: Valued;
+  lead_days: Band;
+  cleaning_day_error_days: Band;
+}
+
+export interface EvidenceMv {
+  cv_rmse_pct: Band;
+  cv_limit_pct: Valued;
+  estimated_fuel_saved_gj: Band;
+  true_fuel_saved_gj: Band;
+  error_pct_of_true: Band;
+  reporting_days: Valued;
+  fits_refused: Valued;
+  interval_holds_truth: Valued;
+  runs_with_interval: Valued;
+  autocorrelation_warnings: Valued;
+}
+
+export interface EvidenceCaveat {
+  id: string;
+  text: string;
+}
+
+export interface EvidenceNotReported {
+  item: string;
+  reason: string;
+}
+
+export interface EvidencePayload {
+  schema_version: number;
+  available: boolean;
+  run: EvidenceRun | null;
+  comparisons: EvidenceComparison[];
+  day_counts: EvidenceDayCounts | null;
+  day_strip: EvidenceDayStrip | null;
+  detectors: EvidenceDetector[];
+  false_alarms_per_30_days: Band | null;
+  fouling: EvidenceFouling | null;
+  mv: EvidenceMv | null;
+  demand_charge: Valued | null;
+  caveats: EvidenceCaveat[];
+  not_reported: EvidenceNotReported[];
+}
