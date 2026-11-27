@@ -603,6 +603,27 @@ Decided by the user.
   held per slot. It is not part of the reported cost, and the four committed scenarios did not change.
 - These changes and their tests were written by one session, so they are not role-separated (D41).
 
+## D46. Final evaluation run, screens built, and two tariff charges the model leaves out — recorded 28 Nov
+- **Evaluation.** Run once after `detectors-frozen-v2`, seed outside the repo, parameters fixed beforehand (20 runs of 30 days,
+  reference plan, 1 % meter noise). Results and limits: `eval/reports/final.md`. Changing `boiler.py`, `health.py` or
+  `config/detectors.yaml` now voids it.
+- **Screens built afterwards:** Evidence, Recipe & Pinch (`pinch.placed_composites`, `config/pinch.yaml`), Health
+  (`health_screen.py`, `config/health.yaml`). Where they differ from UI_SPEC: its §9.
+- **Wheeling is not modelled (found while reviewing the results).** MERC order p.100 shows HT I(A) energy 8.44 plus wheeling
+  0.81 = **9.25 Rs/kVAh**; the tariff config charges 8.44 (its comment said so; the evaluation did not repeat it). Rough hand
+  arithmetic, not a model run, assuming a flat adder and no re-planning: the median saving would fall from Rs 3,742 to about
+  Rs 1,170 a day against no heat pump and from Rs 2,275 to about Rs 1,640 against run on demand. Re-planning would change both,
+  and by the same rough scaling night heat-pump heat would stop beating coal (D26). Whether ToD applies to wheeling: unknown.
+- **Demand charge is not modelled, and its billing rule is not in the order we have.** Case 75 of 2025 (post-remand, 123 pages)
+  gives the rate (p.100, Rs 650/kVA/month for FY 2026-27) but no billing-demand definition: no billing hours and no percentage
+  floor anywhere in it. The only "billing demand" is a stakeholder's remark (p.40). Page 87 para 25 keeps the MYT Order's other
+  rulings in force (MYT Order, 28 Mar 2025, Case 217 of 2024), which we do not have. The reference day peaks at 52.6 kVA
+  without the heat pump and 246.6 kVA with it, against a 600 kVA contract (assumption): a floor above 246.6 kVA would make the
+  added peak free; billing on recorded peak would cost about Rs 1.26 lakh a month against no heat pump.
+- **No model, config or UI number was changed** for either. The user decides (Q19, Q20).
+- **Stale elsewhere:** D40 mentions `evalseed.py`; it was never written (the seed was made with Python `secrets` at the
+  evaluation step).
+
 ---
 
 ## Open questions (resolve and convert to D-entries)
@@ -626,3 +647,6 @@ Decided by the user.
 | Q16 | ~~Upgrade Next.js?~~ Done: 16.4.6, all tests pass (D37) | A | done |
 | Q17 | BEE Guide Book 2, Chapter 2 PDF in `docs/` (gitignored): needed for the 6d worked example (±0.5 pp). Must be transcribed from the book, not from memory | user | before Session B |
 | Q18 | MERC Table 8 prints peak as "+20%#" with no footnote; does industry carry a different peak %? Check Case 217 of 2024. Effect if +25%: peak ~4% dearer (D39) | A | Dec 4 |
+| Q19 | How is billed demand set (hours counted, any floor)? Not in Case 75 of 2025; check Case 217 of 2024 or a real HT bill (D46) | user | Dec 4 |
+| Q20 | Model wheeling (0.81 Rs/kVAh, order p.100)? Does ToD apply to it? Changes dispatch results (D46) | user | Dec 4 |
+| Q21 | Say 'we bank one-sixth' (D12, demo) or the engine's 21 % on the reference day? | user | Dec 4 |

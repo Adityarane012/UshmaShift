@@ -18,18 +18,12 @@ uvicorn api.main:app --port 8000  # API; open http://localhost:8000/docs
 ## What exists today
 | Part | State |
 |---|---|
-| `config/` | reference plant, recipes, MSEDCL HT-I tariff (base rates and ToD checked against the MERC order, D39), flat test tariff |
-| `engine/ushma/` | config, tariff, boiler heat cost, heat pump, storage, carbon, planner (E4 staged plan), pinch problem table, water-only recipe heat |
-| E1 recipe-to-heat compiler | batch plan → 96 slots of eligible and boiler-only heat, chart bands, effluent drains |
-| Reference day | `config/batch_plan_reference.yaml`, seeded; `python -m ushma.scenarios report` prints it |
-| `engine/tests/` | every SPEC §9 row, parity with `reference/golden.py`, E1 edge cases, end-to-end reference day |
-| E5 dispatcher | daily LP with two baselines and re-plan after a delay; `python -m ushma.scenarios dispatch` |
-| Scenario files | `data/scenarios/*.json`, every number tagged; `python -m ushma.scenarios build` regenerates them |
-| `api/` | FastAPI: overview, dispatch, re-plan, planner, recipes; same data as the scenario files |
-| `web/lib/types.ts` | TypeScript mirror of the API contract, checked by a test |
-| `web/` | scroll-scrubbed landing day, then the Dispatcher (Next.js); works with the API down; needs npm 11.21.1+; `cd web; npm install; npm run dev` |
-| Overview and Planner screens | what the heat costs and what to do first; go / go-if / not-yet with the coal price that would flip it; live or offline |
-| Recipe & Pinch, Health screens; boiler simulator | not built yet |
+| `config/` | reference plant, recipes, MSEDCL HT-I tariff (base energy rate and ToD checked against the MERC order, D39; wheeling and demand charges not modelled, D46), detector, M&V, evaluation, pinch and health settings |
+| `engine/ushma/` | recipe-to-heat compiler, pinch analysis, dispatcher (LP, two baselines, re-plan), planner, boiler waste detectors, fouling forecast, M&V, carbon, simulator with injected faults. Indirect boiler efficiency is not built |
+| `api/` and `data/scenarios/` | FastAPI and the same data as generated JSON, so the demo runs with the API down; every number carries a provenance tag |
+| `web/` | landing, Overview, Dispatcher, Planner, Recipe & Pinch, Health, Evidence (Next.js; `cd web; npm install; npm run dev`; needs npm 11.21.1+) |
+| `eval/` | the 30-day evaluation harness and its one final report (simulated, not blind): `eval/reports/final.md` |
+| Not built | carbon sheet, operator mobile view, demo mode |
 
 ## Where to read
 **`docs/HANDOFF.md` current state and next steps (start here)** · `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·

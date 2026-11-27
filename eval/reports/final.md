@@ -210,3 +210,14 @@ E3 (pinch against the textbook and golden cases) is not part of this harness; it
 Access note: while checking whether demand charges were modelled, one text search I ran had a file filter (`config/*.yaml`) that also covered
 the banned `config/faults.yaml`. The search returned no line from that file, so none of its contents were shown to me. It was after the
 evaluation run and changed nothing.
+
+## Addendum, added after the run (28 Nov, main session; no result above was changed or recomputed)
+
+- **Wheeling charge also excluded.** The MERC order (p.100) shows 0.81 Rs/kVAh of wheeling on top of the 8.44 Rs/kVAh energy
+  charge for HT I(A). The model charges only the energy rate. This affects **both** comparisons, including run on demand,
+  because the plan uses more heat-pump electricity than either baseline. Rough hand arithmetic, not a harness output (flat adder,
+  no re-planning): about Rs 1,170 a day against no heat pump and Rs 1,640 against run on demand, in place of 3,742 and 2,275.
+- **Demand billing rule unknown.** This order does not define billed demand; see DECISIONS D46. The earlier limitation stands, and
+  "peak kVA added 0" against run on demand compares whole-day peaks only: a rule counting only some hours could differ.
+- No rupee figure in this report is a net bill saving.
+

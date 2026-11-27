@@ -340,7 +340,9 @@ screen, provenance tags. Tag the commit `m2-p0-complete`.
 One unit per sitting, each ≤ 3 hours, each merged alone with its tests. **Never leave one half-done on `main`.**
 If a sitting is lost to study, the unit is dropped in the cut order, not carried over.
 
-**Status (24 Nov): not started.** Runs as **two Claude Code sessions** (D40): Session A = 6a, 6b, 6c; Session B (fresh session) =
+**Status (28 Nov): built, except 6d's indirect efficiency (waits on Q17). Evaluation run once (`eval/reports/final.md`);
+Recipe & Pinch, Health and Evidence screens built. Not built: carbon sheet, operator view, demo mode. See `docs/HANDOFF.md`.**
+Original plan: runs as **two Claude Code sessions** (D40): Session A = 6a, 6b, 6c; Session B (fresh session) =
 6d, 6e, 6f, then the local tag `detectors-frozen`. Prompts: `docs/handoff/phase6-session-a.md`, `phase6-session-b.md`.
 Session B needs the BEE Guide Book 2 Ch. 2 PDF in `docs/` (Q17). Handoff state: `docs/HANDOFF.md`.
 

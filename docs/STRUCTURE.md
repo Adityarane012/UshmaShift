@@ -13,6 +13,8 @@ ushmashift/
 │  └─ handoff/                # ready-to-paste prompts for the Phase 6 sessions (D40); local reference PDFs here are gitignored
 ├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 │                             #   faults.yaml (simulator fault ranges, all assumptions; detectors never read it, D40)  eval.yaml (dev_seed only)
+│                             #   detectors.yaml (frozen)  mv.yaml  eval_protocol.yaml  pinch.yaml  health.yaml
+├─ eval/                      # run.py (30-day evaluation harness)  dev_score.py (development seed)  reports/ (final.md + .json)
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
 │  ├─ CLAUDE.md               # engine-only rules
@@ -34,6 +36,7 @@ ushmashift/
 │  │  ├─ carbon.py            # Scope 1/2 per kg fabric
 │  │  ├─ simulate.py          # SIM batch-plan generator + simulate(): boiler telemetry with injected faults (SPEC §7a; detectors never import it, D40)
 │  │  ├─ evidence.py          # the committed final evaluation report → tagged Evidence payload (UI_SPEC §4.6)
+│  │  ├─ health_screen.py     # frozen detectors on a development-seed month → tagged Health payload (UI_SPEC §4.5)
 │  │  ├─ payloads.py          # engine results → tagged JSON; shared by scenario files and the API (D32)
 │  │  └─ scenarios.py         # `python -m ushma.scenarios build` → data/scenarios/*.json
 │  └─ tests/
@@ -45,23 +48,25 @@ ushmashift/
 │     ├─ test_types.py             # the provenance rule (D31)
 │     ├─ test_detector_isolation.py # boiler.py / health.py never import the simulator or touch the evaluation seed (D40)
 │     ├─ test_<module>.py     # mirrors ushma/ one-to-one
-│     └─ oracle/              # optional cross-checks (e.g. OpenPinch) — never imported by ushma/
+│     ├─ validate_plan.py     # independent dispatch-plan checker used by the tests (written without reading dispatch.py)
+│     └─ oracle/              # cross-checks (brute-force dispatcher) — never imported by ushma/
 ├─ api/
 │  ├─ main.py                 # app + router registration + CORS only
 │  ├─ schemas.py              # pydantic models = the contract with web/ (extra="forbid")
 │  ├─ context.py              # config loaded once, payloads cached; a dependency tests can override
 │  ├─ limits.py               # request limits from config/scenarios.yaml → 422 with the reason
 │  ├─ requirements.txt
-│  ├─ routes/                 # one file per screen: status scenarios overview dispatch planner recipes
-│  └─ tests/                  # test_api_contract.py, test_api_routes.py — no conftest.py (name clash)
+│  ├─ routes/                 # one file per screen: status scenarios overview dispatch planner recipes health evidence
+│  └─ tests/                  # contract, routes, provenance rules, replan, evidence — no conftest.py (name clash)
 ├─ web/
 │  ├─ CLAUDE.md               # web-only rules
 │  ├─ app/
 │  │  ├─ (landing)/page.tsx   # animated hero (motion only; gsap and lenis are not used, D35)
-│  │  └─ (app)/               # overview/  dispatch/  planner/  recipes/  health/  operator/
+│  │  └─ (app)/               # overview/  dispatch/  planner/  recipes/  health/  evidence/   (operator/ not built)
 │  ├─ components/
-│  │  ├─ charts/              # TariffRibbon.tsx  SupplyStack.tsx  CompositeCurves.tsx  ClockFlipBars.tsx …
-│  │  └─ ui/                  # Valued.tsx (number + unit + provenance chip)  shadcn components
+│  │  ├─ charts/              # TariffRibbon.tsx  PlanCharts.tsx  layout.ts (shared 00–24 geometry)
+│  │  ├─ <screen>/            # dispatch/ overview/ planner/ recipes/ health/ evidence/
+│  │  └─ ui/                  # Valued.tsx (number + unit + provenance chip)  Sentence.tsx  AppShell.tsx
 │  └─ lib/                    # api.ts (fetch + offline fallback)  types.ts  tokens.css  limits.ts  plan-view.ts  grid.ts  latest-only.ts  quote.ts
 └─ data/scenarios/            # generated JSON, committed, so the demo runs with the API down
 ```

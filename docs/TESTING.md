@@ -10,15 +10,15 @@ authorship**, and the write-up says so.
 |---|---|---|---|
 | Golden | Every SPEC §9 row, typed from the spec, never computed in the test | `engine/tests/test_golden.py` | ✔ exists |
 | Plan validator | An independent checker of a dispatch plan: demand met every slot, throughput and recipes untouched, heat pump ≤ 90 °C, contract demand respected (invariants 2–4, SPEC §8), run over every `data/scenarios/*.json` | `engine/tests/validate_plan.py` + `test_validate_plan.py` | ✔ built (24 Nov), written without reading `dispatch.py`; runs on every plan in `data/scenarios/`. One strict `xfail` records an open decision (baseline (a) vs contract kVA in `contract_too_small`). The `checks` in `payloads.checks_section` are product output computed by the engine itself, so they are not independent |
-| Property | Conservation laws hold on many generated inputs (`docs/PLAN.md` §1) | `engine/tests/` | ◐ seeded-`random` tests exist (for example `test_recipes.py`); `hypothesis` is installed (D41) with no tests yet |
-| Metamorphic | A known change in input has a known effect (same demand under any tariff gives the same fuel plus heat-pump heat; a flat tariff has no time-shift value) | `engine/tests/test_dispatch.py` | ◐ two exist; more are for the spec-tester |
-| Oracle | An independent implementation agrees | `reference/golden.py` parity in `engine/tests/test_reference_parity.py`; OpenPinch under `engine/tests/oracle/` is optional (D15) | ◐ parity ✔; OpenPinch not installed |
+| Property | Conservation laws hold on many generated inputs (`docs/PLAN.md` §1) | `engine/tests/test_properties_*.py` and others | ✔ hypothesis tests (D41) |
+| Metamorphic | A known change in input has a known effect (same demand under any tariff gives the same heat; a flat tariff has no time-shift value) | `engine/tests/test_properties_*.py` | ✔ |
+| Oracle | An independent implementation agrees | `reference/golden.py` parity; brute-force dispatcher under `engine/tests/oracle/`; OpenPinch optional (D15) | ◐ OpenPinch not installed |
 | API contract | Every number crossing the API is a `Valued` with a provenance tag; shapes match `api/schemas.py` | `api/tests/`, `engine/tests/test_payloads.py`, `web/lib/guard.ts` | ✔ exists |
 | Scenario snapshot | Regenerating `data/scenarios/` is byte-identical to what is committed | `engine/tests/test_scenarios.py` | ✔ exists |
 | End to end | The demo script click-through, API down, reduced motion, 360 px, keyboard only, axe | `web/tests/e2e/` (Playwright), `web/tests/unit/` (Vitest) | ✔ exists |
 | Mutation | A deliberately broken line makes a test fail | manual only: break one line in a module, confirm a test fails, restore | ✘ **no tool installed.** A tool such as `mutmut` is a new dependency and needs approval and a `THIRD_PARTY.md` row |
 | Repo guards | The role-separation rules in §3 hold | `engine/tests/test_repo_guards.py` | ✔ exists (D41) |
-| Detector isolation | Detector code never touches the simulator or the evaluation seed (D40) | `engine/tests/test_detector_isolation.py` | ✘ written in Phase 6 session A |
+| Detector isolation | Detector code never touches the simulator or the evaluation seed (D40) | `engine/tests/test_detector_isolation.py` | ✔ exists |
 
 ## 2. Agent roles (`.claude/agents/`)
 
