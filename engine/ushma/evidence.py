@@ -50,8 +50,9 @@ def _caveats(parameters: Mapping[str, Any]) -> list[dict[str, str]]:
     out = [
         ("not_blind", "Not blind: one developer wrote both the fault injector and the detectors."),
         ("simulated", "Everything here is simulated. There is no plant data."),
-        ("demand_charge", "Rupees are coal plus electricity only. Demand charges, capital and maintenance are not included, "
-                          "and against no heat pump the plan adds peak demand."),
+        ("demand_charge", "Rupees are coal plus the electricity energy charge only. Demand charges, wheeling charges, capital "
+                          "and maintenance are not included, so these are not net bill savings; against no heat pump the plan "
+                          "also adds peak demand."),
         ("tuned", "Detector thresholds were tuned on the development seed, and one was changed after scoring it."),
     ]
     if parameters.get("detector_plan") == "reference":

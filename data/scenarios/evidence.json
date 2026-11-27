@@ -11,7 +11,7 @@
   },
   {
    "id": "demand_charge",
-   "text": "Rupees are coal plus electricity only. Demand charges, capital and maintenance are not included, and against no heat pump the plan adds peak demand."
+   "text": "Rupees are coal plus the electricity energy charge only. Demand charges, wheeling charges, capital and maintenance are not included, so these are not net bill savings; against no heat pump the plan also adds peak demand."
   },
   {
    "id": "tuned",
