@@ -29,9 +29,10 @@ fix this file.
 
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values.
 
-## 2a. Test-pipeline session (24 Nov, later) — branch `test-role-separation`, NOT merged, nothing pushed
+## 2a. Test-pipeline session (24-28 Nov) — branch `test-role-separation`, fast-forwarded into `main` on 28 Nov
 Run from `docs/TESTING.md` and D41: spec-tester writes tests from SPEC without reading the module, implementer fixes the module, reviewer
-reads. Commits alternate tests / source. `main` is still at `a148137`. **Local tag `detectors-frozen-v2` -> `99072e3`** (never pushed)
+reads. Commits alternate tests / source. `main` was at `a148137` before the merge. Remote `origin` is
+`github.com/Adityarane012/UshmaShift`; check `git branch -r` for what has been pushed. **Tag `detectors-frozen-v2` -> `99072e3`**
 replaces the stale `detectors-frozen` (`756f32b`). D42 and D43 are **Accepted with the user's changes** (24 Nov); D44 records the
 decisions taken on the testing findings.
 | Module | State |
@@ -43,8 +44,9 @@ decisions taken on the testing findings.
 | simulator + faults | Drawn fault duration capped at 40 % of the run (`config/faults.yaml`, batch_slip exempt). `simulate()` returns a mapping-of-tuples run (no pandas, user decision) |
 | API / web | Replan replaces the scenario's delay; `heat_min`, `hold_min`, `drain_min`, `delay_min` are `Valued` (`simulated`); sentence numbers carry provenance (`message_parts`, `check_parts`); only the diff-strip slot tally is exempt, by name. Tariff ribbon prices are tagged `estimated` (price / pf, pf is an assumption; D31), confirmed by the user |
 | `eval/run.py` | Family-level condensate scoring (primary, per-kind secondary), checks `detectors-frozen-v2`, meter noise 1 % from `config/eval_protocol.yaml`. **The real evaluation seed has not been generated.** The seed is created at the evaluation step with `secrets` into `%USERPROFILE%\.ushmashift\eval_seed.txt`; there is no `evalseed.py` module (STRUCTURE.md and D40 still mention one: stale) |
-Tests: pytest 2161 passed, 18 skipped, 0 failed (24 Nov, own run); Vitest 79; Playwright 178 passed online + offline (reported by the UI agent, not re-run by the main session).
-Do not generate the evaluation seed, push or merge until the user says so. Merging this branch to `main` needs the user's say-so (say so when you do).
+Tests (28 Nov, all run by the main session on the final tree): pytest 2175 passed, 17 skipped, 0 failed; Vitest 79 passed;
+Playwright 178 passed, 16 skipped, 0 failed (online + offline).
+Do not generate the evaluation seed until the user says so.
 
 ## 3. Next (in this order)
 1. **Phase 6 — exam-window units**, run as **two separate Claude Code sessions** (D40):
