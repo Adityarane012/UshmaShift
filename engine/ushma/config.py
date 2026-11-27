@@ -413,6 +413,19 @@ def load_dev_seed() -> int:
     return d["dev_seed"]
 
 
+def load_health_settings() -> dict[str, Valued]:
+    """config/health.yaml: settings of the Health screen that are not detector thresholds -> {"cleaning_cost_rs": Valued}."""
+    path = config_dir() / "health.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    if "cleaning_cost_rs" not in d:
+        raise ValueError(f"{path.name}: cleaning_cost_rs: missing")
+    cost = _valued(d["cleaning_cost_rs"], "₹", f"{path.name}: cleaning_cost_rs")
+    if not 0 < cost.value < float("inf"):
+        raise ValueError(f"{path.name}: cleaning_cost_rs must be positive, got {cost.value}")
+    return {"cleaning_cost_rs": cost}
+
+
 def load_pinch_settings() -> dict[str, Valued]:
     """config/pinch.yaml: the effluent target temperature and the published fuel-intensity range of the Recipe & Pinch
     screen, each a tagged Valued. ValueError when one is missing or the range is not in order."""

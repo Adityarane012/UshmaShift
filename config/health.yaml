@@ -1,0 +1,7 @@
+# Settings of the Health screen (UI_SPEC §4.5). Kept apart from config/detectors.yaml, which is frozen (D40, D42):
+# nothing here changes how a fault is detected.
+provenance: assumption
+
+# TODO verify: cost of one boiler cleaning (labour, materials, lost steam). A placeholder until a plant quotes it; the
+# evaluation used the same figure (eval/dev_score.py CLEANING_COST_RS).
+cleaning_cost_rs: {value: 20000, provenance: assumption, source: "placeholder, confirm with the plant"}

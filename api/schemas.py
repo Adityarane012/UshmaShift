@@ -471,6 +471,52 @@ class EvidencePayload(Model):
     not_reported: list[EvidenceNotReported]
 
 
+# ---------------------------------------------------------------- health (UI_SPEC §4.5)
+class HealthEvent(Model):
+    kind: str
+    label: str
+    start_min: float
+    end_min: float
+    duration: Valued
+    baseline: Valued | None
+    observed: Valued | None
+
+
+class StackDay(Model):
+    seq: int
+    stack_temp: Valued
+
+
+class FoulingPoint(Model):
+    day: Valued
+    stack_temp: Valued
+
+
+class FoulingForecast(Model):
+    seq: int
+    state: Literal["predicted", "no_date", "insufficient_data", "overdue"]
+    history_days: Valued
+    cleaning_day: Valued | None
+    last_cleaning_day: Valued | None
+    rise_per_day: Valued | None
+    rise_now: Valued | None
+    extra_rs_per_day: Valued | None
+    cumulative_extra_rs: Valued | None
+    line: list[FoulingPoint]
+
+
+class HealthPayload(Model):
+    schema_version: int
+    days: Valued
+    efficiency_available: bool
+    efficiency_reason: str
+    min_history_days: Valued
+    cleaning_cost: Valued
+    events: list[HealthEvent]
+    stack_daily: list[StackDay]
+    forecasts: list[FoulingForecast]
+
+
 # ---------------------------------------------------------------- requests and responses
 class Status(Model):
     status: Literal["ok"]

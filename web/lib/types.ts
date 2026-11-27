@@ -543,3 +543,49 @@ export interface EvidencePayload {
   caveats: EvidenceCaveat[];
   not_reported: EvidenceNotReported[];
 }
+
+// ---------------------------------------------------------------- health (UI_SPEC §4.5)
+export interface HealthEvent {
+  kind: string;
+  label: string;
+  start_min: number;
+  end_min: number;
+  duration: Valued;
+  baseline: Valued | null;
+  observed: Valued | null;
+}
+
+export interface StackDay {
+  seq: number;
+  stack_temp: Valued;
+}
+
+export interface FoulingPoint {
+  day: Valued;
+  stack_temp: Valued;
+}
+
+export interface FoulingForecast {
+  seq: number;
+  state: "predicted" | "no_date" | "insufficient_data" | "overdue";
+  history_days: Valued;
+  cleaning_day: Valued | null;
+  last_cleaning_day: Valued | null;
+  rise_per_day: Valued | null;
+  rise_now: Valued | null;
+  extra_rs_per_day: Valued | null;
+  cumulative_extra_rs: Valued | null;
+  line: FoulingPoint[];
+}
+
+export interface HealthPayload {
+  schema_version: number;
+  days: Valued;
+  efficiency_available: boolean;
+  efficiency_reason: string;
+  min_history_days: Valued;
+  cleaning_cost: Valued;
+  events: HealthEvent[];
+  stack_daily: StackDay[];
+  forecasts: FoulingForecast[];
+}

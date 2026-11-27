@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from api.routes import dispatch, evidence, overview, planner, recipes, scenarios, status
+from api.routes import dispatch, evidence, health, overview, planner, recipes, scenarios, status
 
 WEB_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
@@ -17,5 +17,5 @@ app.add_middleware(CORSMiddleware, allow_origins=WEB_ORIGINS, allow_methods=["GE
 # Scenario payloads are ~350 KB of repetitive JSON and ~21 KB gzipped (D33).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-for module in (status, scenarios, overview, dispatch, planner, recipes, evidence):
+for module in (status, scenarios, overview, dispatch, planner, recipes, evidence, health):
     app.include_router(module.router)
