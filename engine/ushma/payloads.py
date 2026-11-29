@@ -18,8 +18,8 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from ushma import boiler, config as config_keys, dispatch, heatpump, pinch, planner, recipes as recipes_mod
 from ushma import simulate, storage, tariff as tariff_mod
-from ushma.types import (BatchPlan, CompiledDay, DispatchInput, DispatchPlan, Plant, PlanDiff, Recipe, StagedPlan, Stream,
-                         Tariff, Valued, ValuedSeries, derive_provenance)
+from ushma.types import (BatchPlan, CompiledDay, DispatchInput, DispatchPlan, Plant, PlanDiff, Recipe, Stage3Decision,
+                         StagedPlan, Stream, Tariff, Valued, ValuedSeries, derive_provenance)
 from ushma.units import CP_WATER_MJ_PER_T_K, KWH_PER_GJ, MINUTES_PER_DAY
 
 SCHEMA_VERSION = 1
@@ -64,8 +64,10 @@ BATCH = ("batch_plan",)
 DAY_CORE = ("batch_plan", "recipes", "machines", "ambient_temp_c", "cp_steel_kj_per_kg_k",
             "cp_fabric_kj_per_kg_k", "step_changeover_min", "max_preheat_temp_c", "hp_max_delivery_temp_c")
 PLANT_LOAD = ("plant_kwh_per_kg_fabric", "fabric_t_per_day", "base_load_shape", "pf")
-DISPATCH_CORE = (RECOVERY + PRICE + COAL + ETA_FIXED + PLANT_LOAD
-                 + ("hp_cop", "hp_kw_th_max", "tank_m3", "tank_delta_t_k", "tank_loss_per_day", "contract_kva",
+FLOOR = ("billing_rule", "contract_kva")                # the billing floor (D47)
+DEMAND = ("demand_rate",) + FLOOR                        # what a billed kVA costs and when it is billed
+DISPATCH_CORE = (RECOVERY + PRICE + COAL + ETA_FIXED + PLANT_LOAD + DEMAND
+                 + ("hp_cop", "hp_kw_th_max", "tank_m3", "tank_delta_t_k", "tank_loss_per_day",
                     "non_recipe_heat_gj_per_day"))
 
 
@@ -89,6 +91,10 @@ class Tagger:
         wheeling = tariff.inputs.get("wheeling_rs_per_kvah")         # its own tag and key (D47); none for a flat tariff
         self._tags["wheeling"] = wheeling.provenance if wheeling else tariff.provenance
         self._keys["wheeling"] = f"tariffs/{tariff.id}" + (".wheeling_rs_per_kvah" if wheeling else "")
+        self._tags["demand_rate"], self._keys["demand_rate"] = tariff.provenance, f"tariffs/{tariff.id}"
+        rule = tariff.inputs.get("billing_floor_frac")              # the billed-demand rule is an assumption (D47)
+        self._tags["billing_rule"] = rule.provenance if rule else tariff.provenance
+        self._keys["billing_rule"] = f"tariffs/{tariff.id}" + (".billing_demand" if rule else "")
         self._tags["recipes"], self._keys["recipes"] = recipes_provenance, "recipes"
         self._tags["machines"], self._keys["machines"] = plant.machines_provenance, "plant.machines"
         self._tags["base_load_shape"] = plant.base_load_shape_provenance
@@ -161,10 +167,26 @@ def _window_names(tariff: Tariff) -> list[str]:
     return list(dict.fromkeys(w.name for w in tariff.windows))
 
 
+def tariff_demand_section(tariff: Tariff) -> dict[str, Any] | None:
+    """The demand charge and how billed demand is set, as read from config: raw values with their own tags (D47)."""
+    if tariff.demand_rs_per_kva_month is None:
+        return None
+    source = f"tariffs/{tariff.id}"
+    return {
+        "rs_per_kva_month": _valued_dict(Valued(tariff.demand_rs_per_kva_month, "₹/kVA/month", tariff.provenance, source)),
+        "billing_floor_frac": _valued_dict(tariff.inputs["billing_floor_frac"]),
+        "billing_days_per_month": _valued_dict(tariff.inputs["billing_days_per_month"]),
+        "md_start_min": tariff.md_start_min, "md_end_min": tariff.md_end_min,
+    }
+
+
 def tariff_section(t: Tagger, tariff: Tariff, season: str) -> dict[str, Any]:
     pf = t.plant.pf
+    wheeling = tariff.inputs.get("wheeling_rs_per_kvah")
     return {
         "id": tariff.id, "billing_basis": tariff.billing_basis, "verified": tariff.verified, "season": season,
+        "wheeling_rs_per_kvah": _valued_dict(wheeling) if wheeling else None,
+        "demand": tariff_demand_section(tariff),
         "windows": [{"name": w.name, "start_min": w.start_min, "end_min": w.end_min,
                      "price_rs_per_kwh": t.derived(tariff_mod.price_rs_per_kwh(tariff, w.name, pf, season),
                                                    "₹/kWh", PRICE)}
@@ -338,6 +360,9 @@ _TOTAL_FIELDS: tuple[tuple[str, str, str, float], ...] = (
     ("cost_rs_per_day", "cost_rs", "₹/day", 1.0),
     ("fuel_cost_rs_per_day", "fuel_cost_rs", "₹/day", 1.0),
     ("electricity_cost_rs_per_day", "electricity_cost_rs", "₹/day", 1.0),
+    ("demand_charge_rs_per_day", "demand_charge_rs", "₹/day", 1.0),
+    ("md_kva", "md_kva", "kVA", 1.0),
+    ("billed_kva", "billed_kva", "kVA", 1.0),
     ("fuel_gj_per_day", "fuel_gj", "GJ/day", 1.0),
     ("hp_elec_kwh_per_day", "hp_elec_kwh", "kWh/day", 1.0),
     ("hp_heat_gj_per_day", "hp_heat_kwh_th", "GJ/day", 1 / KWH_PER_GJ),
@@ -487,6 +512,10 @@ def sentence_parts(t: Tagger, p: DispatchPlan, inp: DispatchInput, checks: Seque
             [_text("Contract demand ("), contract(), _text(") limits the heat pump in "), count(len(at_kva))],
             [_text("Tank full in "), count(len(full))],
         ]
+        if p.totals is not None:
+            held = dispatch._held_by_billed_demand(inp, q, p.totals.billed_kva)
+            candidates.append([_text("Billed demand ("), _quantity(t.derived(p.totals.billed_kva, "kVA", deps)),
+                               _text(") limits the heat pump in "), count(len(held))])
     by_text = {parts_text(c): c for c in candidates}
 
     def attach(sentence: str) -> list[Part] | None:
@@ -519,6 +548,11 @@ def checks_section(t: Tagger, p: DispatchPlan, kg_planned: float | None, kg_comp
                 "message": "Heat pump serves water only up to its limit; hotter heat and all steam stay on the boiler",
                 "margin": t.raw("hp_max_delivery_temp_c")})
     contract = t.plant.contract_kva
+    within = all(s.plant_kva <= contract * (1 + 1e-9) for s in p.slots)
+    out.append({"id": "within_contract", "status": "ok" if within else "fail",
+                "message": ("No slot draws more than the contract demand" if within
+                            else "A slot draws more than the contract demand"),
+                "margin": t.derived(p.totals.peak_kva, "kVA", t.dispatch_deps)})
     headroom = (contract - p.totals.peak_kva) / contract * 100 if contract > 0 else 0.0
     out.append({"id": "contract_headroom", "status": "ok" if headroom > 1 else "warning",
                 "message": "Contract demand headroom at the plan's peak" if headroom > 1
@@ -542,6 +576,8 @@ def comparison(t: Tagger, plan: DispatchPlan, baseline: DispatchPlan) -> dict[st
         "saving_rs_per_day": t.derived(b.cost_rs - a.cost_rs, "₹/day", t.dispatch_deps),
         "fuel_saved_gj_per_day": t.derived(b.fuel_gj - a.fuel_gj, "GJ/day", t.dispatch_deps),
         "electricity_added_kwh_per_day": t.derived(a.hp_elec_kwh - b.hp_elec_kwh, "kWh/day", t.dispatch_deps),
+        # part of saving_rs_per_day: negative when the plan's demand charge is the higher one
+        "demand_charge_saved_rs_per_day": t.derived(b.demand_charge_rs - a.demand_charge_rs, "₹/day", t.dispatch_deps),
     }
 
 
@@ -561,6 +597,7 @@ def dispatch_section(t: Tagger, tariff: Tariff, season: str,
                       "run_on_demand": plan_section(t, on_demand, kg_planned, kg_compiled, inp)},
         "tank_capacity_kwh_th": t.derived(storage.capacity_kwh_th(t.plant.tank_m3, t.plant.tank_delta_t_k),
                                          "kWh_th", ("tank_m3", "tank_delta_t_k")),
+        "billing_floor_kva": t.derived(tariff_mod.billing_floor_kva(tariff, t.plant.contract_kva), "kVA", FLOOR),
         "comparison": {"vs_no_heat_pump": comparison(t, best, none),
                        "vs_run_on_demand": comparison(t, best, on_demand)},
         "hp_heat_gj_by_window": ({w: t.derived(v, "GJ/day", t.dispatch_deps) for w, v in by_window.items()}
@@ -572,11 +609,18 @@ def diff_section(t: Tagger, d: PlanDiff) -> dict[str, Any]:
     return {"changed_slots": list(d.changed_slots),
             "cost_rs_per_day": t.derived(d.cost_rs, "₹/day", t.dispatch_deps),
             "fuel_gj_per_day": t.derived(d.fuel_gj, "GJ/day", t.dispatch_deps),
-            "hp_elec_kwh_per_day": t.derived(d.hp_elec_kwh, "kWh/day", t.dispatch_deps)}
+            "hp_elec_kwh_per_day": t.derived(d.hp_elec_kwh, "kWh/day", t.dispatch_deps),
+            "demand_charge_rs_per_day": t.derived(d.demand_charge_rs, "₹/day", t.dispatch_deps)}
 
 
-NET_DEPS = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",)
-"""Inputs of Stage 3's net rupees for one window."""
+ENERGY_NET_DEPS = STAGES + RUPEES_YEAR + ("tariff", "pf") + HP_ELEC + ("pv_rs_per_kwh",)
+"""Inputs of Stage 3's net rupees on the energy-only reference (SPEC §9)."""
+
+SIZE_DEPS = STAGES + HP_ELEC + DEMAND + PLANT_LOAD + ("tariff", "run_window", "hp_max_delivery_temp_c")
+"""Inputs of the heat-pump size the verdict recommends (SPEC §8a)."""
+
+NET_DEPS = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",) + DEMAND + PLANT_LOAD
+"""Inputs of Stage 3's net rupees for one window, wheeling and demand charge included."""
 
 PLANNER_ALL = NET_DEPS + ("run_window", "payback_target_years", "tank_delta_t_k", "plant_kwh_per_kg_fabric") + EMISSIONS
 """Every input the planner section can depend on (for the count of assumptions behind it)."""
@@ -597,6 +641,41 @@ def _net_by_window(staged: StagedPlan) -> dict[str, float]:
     return {**staged.s3_net_rs_per_year_by_window, "pv": staged.s3_net_pv_rs_per_year}
 
 
+def headroom_section(t: Tagger, tariff: Tariff) -> dict[str, Any]:
+    """Free demand headroom and the sizes it and the contract allow (SPEC §8a, D47)."""
+    h = planner.demand_headroom(t.plant, tariff)
+    base = FLOOR + PLANT_LOAD
+    return {"contract_demand_kva": t.raw("contract_kva"),
+            "billing_floor_kva": t.derived(h.floor_kva, "kVA", FLOOR),
+            "base_md_kva": t.derived(h.base_md_kva, "kVA", PLANT_LOAD),
+            "free_headroom_kva": t.derived(h.headroom_kva, "kVA", base),
+            "fits_hp_kw_th": t.derived(h.fit_kw_th, "kW_th", base + ("hp_cop",)),
+            "contract_allows_hp_kw_th": t.derived(h.cap_kw_th, "kW_th", PLANT_LOAD + ("contract_kva", "hp_cop"))}
+
+
+def energy_only_reference_section(t: Tagger, tariff: Tariff, season: str, payback: float,
+                                  payback_field: str) -> dict[str, Any]:
+    """The SPEC §9 view, labelled as such: energy charge only, no wheeling, no demand charge. Not what the plant pays."""
+    bare = tariff_mod.energy_only(tariff)
+    reference = planner.staged(t.plant, bare, season)
+    net = _net_by_window(reference)
+    price_deps = ("tariff", "pf") + HP_ELEC
+    return {
+        "window_cost_rs_per_gj": {w: t.derived(planner.run_window_rs_per_gj(t.plant, bare, w, season), "₹/GJ", price_deps)
+                                  for w in _window_names(tariff)},
+        "s3_net_rs_per_year": {w: t.derived(v, "₹/yr", ENERGY_NET_DEPS) for w, v in net.items()},
+        "breakeven_capex_rs": {w: t.derived(planner.breakeven_capex_rs(v, payback), "₹",
+                                            ENERGY_NET_DEPS + (payback_field,)) for w, v in net.items()},
+    }
+
+
+def _recommended_share(t: Tagger, tariff: Tariff, season: str, window: str) -> float:
+    """Share of the planner's own heat pump that the verdict recommends; 0 when it recommends none."""
+    d = planner.stage3_decision(t.plant, tariff, window, season)
+    size = planner.planned_hp_kw_th(t.plant, tariff, window, season)
+    return d.recommended.hp_kw_th / size if d.recommended.net_rs_per_year > 0 and size > 0 else 0.0
+
+
 def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
                     payback_field: str = "payback_target_years") -> dict[str, Any]:
     """The top-down staged plan (E4). Every output is an estimate; no batch plan goes into it."""
@@ -605,7 +684,9 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
     gj = lambda v, deps: t.derived(v, "GJ/day", deps)
     rs_year = lambda v, deps: t.derived(v, "₹/yr", deps)
     payback = staged.payback_target_years
-    net = _net_by_window(staged)
+    net = {w: planner.stage3_decision(p, tariff, w, season).recommended.net_rs_per_year
+           for w in planner.window_names(tariff)}
+    footprint = planner.stage3_footprint(p, staged, _recommended_share(t, tariff, season, p.hp_run_window))
     sec_deps = STAGES + HP_ELEC + ("plant_kwh_per_kg_fabric",)
     co2_deps = STAGES + HP_ELEC + EMISSIONS + ("plant_kwh_per_kg_fabric", "operating_days_per_year")
     co2_kg = STAGES + HP_ELEC + EMISSIONS + ("plant_kwh_per_kg_fabric",)
@@ -648,15 +729,21 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
                                for w, v in net.items()},
         "sec_mj_per_kg": {"base": t.derived(staged.sec_base_mj_per_kg, "MJ/kg", sec_deps),
                           "s12": t.derived(staged.sec_s12_mj_per_kg, "MJ/kg", sec_deps),
-                          "s3": t.derived(staged.sec_s3_mj_per_kg, "MJ/kg", sec_deps)},
+                          "s3": t.derived(staged.sec_s3_mj_per_kg, "MJ/kg", sec_deps),
+                          "s3_recommended": t.derived(footprint.sec_mj_per_kg, "MJ/kg", SIZE_DEPS + sec_deps + RUPEES_YEAR
+                                                      + COAL)},
         "co2_t_per_year": {"base": t.derived(staged.co2_base_t_per_year, "t CO₂/yr", co2_deps),
                            "s12": t.derived(staged.co2_s12_t_per_year, "t CO₂/yr", co2_deps),
                            "s3_grid": t.derived(staged.co2_s3_grid_t_per_year, "t CO₂/yr", co2_deps),
-                           "s3_pv": t.derived(staged.co2_s3_pv_t_per_year, "t CO₂/yr", co2_deps)},
+                           "s3_pv": t.derived(staged.co2_s3_pv_t_per_year, "t CO₂/yr", co2_deps),
+                           "s3_grid_recommended": t.derived(footprint.co2_t_per_year, "t CO₂/yr",
+                                                            SIZE_DEPS + co2_deps + COAL)},
         "co2_kg_per_kg_fabric": {"base": t.derived(staged.co2_base_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
                                  "s12": t.derived(staged.co2_s12_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
                                  "s3_grid": t.derived(staged.co2_s3_grid_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
-                                 "s3_pv": t.derived(staged.co2_s3_pv_kg_per_kg_fabric, "kg CO₂/kg", co2_kg)},
+                                 "s3_pv": t.derived(staged.co2_s3_pv_kg_per_kg_fabric, "kg CO₂/kg", co2_kg),
+                                 "s3_grid_recommended": t.derived(footprint.co2_kg_per_kg_fabric, "kg CO₂/kg",
+                                                                  SIZE_DEPS + co2_kg + RUPEES_YEAR + COAL)},
         "sizing": {"hp_kw_th": t.derived(staged.hp_kw_th, "kW_th", size_deps),
                    "hp_kw_e": t.derived(staged.hp_kw_e, "kW_e", size_deps),
                    "tank_m3": t.derived(staged.tank_m3, "m³", size_deps),
@@ -664,6 +751,8 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
                    "hp_run_h": t.derived(staged.hp_run_h, "h/day", ("tariff", "run_window"))},
         "clock_flip": flip,
         "window_cost_rs_per_gj": window_cost,
+        "demand": headroom_section(t, tariff),
+        "energy_only_reference": energy_only_reference_section(t, tariff, season, payback, payback_field),
         "assumption_keys": t.assumption_keys(PLANNER_ALL),
     }
 
@@ -671,33 +760,46 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
 def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tuple[Valued, str] | None,
                      tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE,
                      payback_field: str = "payback_target_years") -> dict[str, Any]:
-    """The Planner's answer for one run window (D6, D20, D36): verdict, breakeven capex always, simple payback
-    once a quote is entered, the coal price that would flip the verdict, and Stage 3 split into fuel saved,
-    electricity added and net (invariant 2). Never pays back → payback null + note."""
-    net = _net_by_window(staged)
-    if run_window not in net:
-        raise ValueError(f"run_window must be one of {sorted(net)}, got {run_window!r}")
+    """The Planner's answer for one run window (D6, D20, D36, D47): verdict, breakeven capex always, simple payback
+    once a quote is entered, the coal price that would flip the verdict, and Stage 3 split into fuel saved, electricity
+    added, demand charge and net (invariant 2). Every figure is for the recommended heat-pump size; `size_limit` says why
+    that is smaller than the planned one. Never pays back → payback null + note."""
+    if run_window not in planner.window_names(tariff):
+        raise ValueError(f"run_window must be one of {sorted(planner.window_names(tariff))}, got {run_window!r}")
+    choice = planner.stage3_decision(t.plant, tariff, run_window, season)
+    part, whole = choice.recommended, choice.planned
+    net = part.net_rs_per_year
     deps = NET_DEPS + ("run_window",)
+    size_deps = SIZE_DEPS + RUPEES_YEAR + COAL
+    price_deps = _window_price_deps(run_window) + ("run_window",)
+    kw = lambda v: t.derived(v, "kW_th", size_deps)
+    rs_year = lambda v, d: t.derived(v, "₹/yr", d)
     out: dict[str, Any] = {
         "run_window": run_window,
-        "net_rs_per_year": t.derived(net[run_window], "₹/yr", deps),
-        "breakeven_capex_rs": t.derived(planner.breakeven_capex_rs(net[run_window], staged.payback_target_years), "₹",
+        "net_rs_per_year": rs_year(net, deps),
+        "breakeven_capex_rs": t.derived(planner.breakeven_capex_rs(net, staged.payback_target_years), "₹",
                                         deps + (payback_field,)),
         "quote_rs": None, "payback_years": None, "payback_note": None,
+        "hp_kw_th": kw(part.hp_kw_th),
+        "planned_hp_kw_th": kw(whole.hp_kw_th),
+        "planned_net_rs_per_year": rs_year(whole.net_rs_per_year, deps),
+        "planned_demand_charge_rs_per_year": rs_year(whole.demand_charge_rs_per_year, DEMAND + PLANT_LOAD + size_deps),
+        # "yes up to X; beyond that, not yet" only where X saves money
+        "size_limit": choice.size_limit if net > 0 else None,
     }
     quote_value = None if quote is None else quote[0].value
-    verdict = planner.verdict(net[run_window], staged.payback_target_years, quote_value)
-    part = planner.stage3_breakdown(t.plant, tariff, run_window, season)
-    price_deps = _window_price_deps(run_window) + ("run_window",)
-    out["fuel_saved_gj_per_day"] = t.derived(part.fuel_saved_gj_per_day, "GJ/day", STAGES)
-    out["fuel_saved_rs_per_year"] = t.derived(part.fuel_saved_rs_per_year, "₹/yr", STAGES + RUPEES_YEAR)
-    out["electricity_added_kwh_per_day"] = t.derived(part.electricity_added_kwh_per_day, "kWh/day", STAGES + HP_ELEC)
-    out["electricity_cost_rs_per_year"] = t.derived(
-        part.electricity_cost_rs_per_year, "₹/yr", STAGES + HP_ELEC + ("operating_days_per_year",) + price_deps)
+    verdict = planner.verdict(net, staged.payback_target_years, quote_value)
+    out["fuel_saved_gj_per_day"] = t.derived(part.fuel_saved_gj_per_day, "GJ/day", size_deps)
+    out["fuel_saved_rs_per_year"] = rs_year(part.fuel_saved_rs_per_year, size_deps)
+    out["electricity_added_kwh_per_day"] = t.derived(part.electricity_added_kwh_per_day, "kWh/day", size_deps)
+    out["electricity_cost_rs_per_year"] = rs_year(part.electricity_cost_rs_per_year, size_deps + price_deps)
+    out["demand_charge_rs_per_year"] = rs_year(part.demand_charge_rs_per_year, DEMAND + PLANT_LOAD + size_deps)
     flip_price = planner.flip_coal_rs_per_kg(t.plant, tariff, run_window, season)
-    out["flip_coal_rs_per_kg"] = (None if flip_price is None else t.derived(
-        flip_price, "₹/kg", STAGES + HP_ELEC + ("coal_gcv_kcal_per_kg",) + price_deps))
-    out["flip_direction"] = None if flip_price is None else _flip_direction(net[run_window])
+    flip_deps = STAGES + HP_ELEC + DEMAND + PLANT_LOAD + ("coal_gcv_kcal_per_kg", "operating_days_per_year") + price_deps
+    out["flip_coal_rs_per_kg"] = None if flip_price is None else t.derived(flip_price, "₹/kg", flip_deps)
+    out["flip_direction"] = None if flip_price is None else _flip_direction(net)
+    full = planner.full_size_coal_rs_per_kg(t.plant, tariff, run_window, season)
+    out["full_size_coal_rs_per_kg"] = None if full is None else t.derived(full, "₹/kg", flip_deps)
     out["verdict"] = {"state": verdict.state, "gap_rs": None, "reasons": list(verdict.reasons)}
     if quote is not None:
         value, key = quote
@@ -707,7 +809,7 @@ def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tupl
             out["verdict"]["gap_rs"] = {"value": num(verdict.gap_rs), "unit": "₹",
                                          "provenance": derive_provenance([provenance, value.provenance]),
                                          "source": ", ".join(sorted({*source.split(", "), key}))}
-        years = planner.simple_payback_years(value.value, net[run_window])
+        years = planner.simple_payback_years(value.value, net)
         if years is None:
             out["payback_note"] = "Never pays back: running in this window costs more than the coal it saves."
         else:
@@ -718,7 +820,8 @@ def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tupl
     return out
 
 
-def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dict[str, Any]) -> dict[str, Any]:
+def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dict[str, Any],
+                     choice: Stage3Decision) -> dict[str, Any]:
     """KPI tiles and 'do these first', ranked by net rupees a year. All values come from the sections above."""
     plan_totals = dispatch_part["plan"]["totals"]
     on_demand = dispatch_part["baselines"]["run_on_demand"]["totals"]
@@ -740,9 +843,13 @@ def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dic
                                           "₹/yr", NET_DEPS + ("run_window",)), "investment", "planner"),
     ]
     actions.sort(key=lambda a: -a[1]["value"])
+    size = t.derived(choice.recommended.hp_kw_th, "kW_th", SIZE_DEPS + RUPEES_YEAR + COAL)
+    limit = choice.size_limit if hp_net > 0 else None
     return {"kpis": kpis,
             "actions": [{"rank": i, "id": a, "net_rs_per_year": v, "needs": needs, "screen": screen,
-                         "verdict": hp_verdict if a == "heat_pump_and_tank" else None}
+                         "verdict": hp_verdict if a == "heat_pump_and_tank" else None,
+                         "size_limit": limit if a == "heat_pump_and_tank" else None,
+                         "hp_kw_th": size if a == "heat_pump_and_tank" else None}
                         for i, (a, v, needs, screen) in enumerate(actions, start=1)],
             "sec_mj_per_kg": planner_part["sec_mj_per_kg"]}
 
@@ -814,7 +921,8 @@ def scenario_payload(scenario_id: str, spec: Mapping[str, Any], plant: Plant, ta
         "pinch": pinch_section(t, day, recipe_book, run_plant, config_keys.load_pinch_settings(), staged.recovered_gj_per_day),
         "dispatch": dispatch_part,
         "planner": planner_part,
-        "overview": overview_section(t, planner_part, dispatch_part),
+        "overview": overview_section(t, planner_part, dispatch_part,
+                                     planner.stage3_decision(run_plant, tariff, run_plant.hp_run_window, season)),
         "disruption": disruption,
     }
 
@@ -826,7 +934,10 @@ def _axis(spec: Mapping[str, float]) -> list[float]:
 
 def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, recipes_provenance: str,
                          season: str = tariff_mod.ANNUAL_AVERAGE) -> dict[str, Any]:
-    """Every planner answer the sliders can ask for, so the Planner works with the API down."""
+    """Every planner answer the sliders can ask for, so the Planner works with the API down.
+
+    The recommended heat-pump size depends on the run window and the coal price (D47), so fuel saved, electricity,
+    demand charge and size are given per window at every point."""
     coal_key, pay_key = "scenarios.planner_grid.coal_rs_per_kg", "scenarios.planner_grid.payback_target_years"
     coal_unit, pay_unit = plant.inputs["coal_rs_per_kg"].unit, plant.inputs["payback_target_years"].unit
     points = []
@@ -837,35 +948,42 @@ def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, 
                          "payback_target_years": (Valued(years, pay_unit, "assumption", "planner grid point"), pay_key)}
             p = apply_overrides(plant, overrides)
             t = Tagger(p, tariff, recipes_provenance=recipes_provenance, overrides=overrides)
-            staged = planner.staged(p, tariff, season)
-            net = _net_by_window(staged)
-            deps = NET_DEPS
-            parts = {w: planner.stage3_breakdown(p, tariff, w, season) for w in windows}
+            choice = {w: planner.stage3_decision(p, tariff, w, season) for w in windows}
+            part = {w: c.recommended for w, c in choice.items()}
+            net = {w: x.net_rs_per_year for w, x in part.items()}
+            size_deps = SIZE_DEPS + RUPEES_YEAR + COAL
+            per = lambda unit, field, deps: {w: t.derived(getattr(part[w], field), unit, deps(w)) for w in windows}
             points.append({
                 "coal_rs_per_kg": t.raw("coal_rs_per_kg"),
                 "payback_target_years": t.raw("payback_target_years"),
-                "s3_net_rs_per_year": {w: t.derived(v, "₹/yr", deps) for w, v in net.items()},
+                "s3_net_rs_per_year": {w: t.derived(v, "₹/yr", NET_DEPS) for w, v in net.items()},
                 "breakeven_capex_rs": {w: t.derived(planner.breakeven_capex_rs(v, years), "₹",
-                                                    deps + ("payback_target_years",)) for w, v in net.items()},
-                "fuel_saved_rs_per_year": t.derived(parts[windows[0]].fuel_saved_rs_per_year, "₹/yr",
-                                                     STAGES + RUPEES_YEAR),
-                "electricity_cost_rs_per_year": {
-                    w: t.derived(parts[w].electricity_cost_rs_per_year, "₹/yr",
-                                 STAGES + HP_ELEC + ("operating_days_per_year",) + _window_price_deps(w))
-                    for w in windows},
+                                                    NET_DEPS + ("payback_target_years",)) for w, v in net.items()},
+                "hp_kw_th": per("kW_th", "hp_kw_th", lambda w: size_deps),
+                "fuel_saved_gj_per_day": per("GJ/day", "fuel_saved_gj_per_day", lambda w: size_deps),
+                "fuel_saved_rs_per_year": per("₹/yr", "fuel_saved_rs_per_year", lambda w: size_deps),
+                "electricity_added_kwh_per_day": per("kWh/day", "electricity_added_kwh_per_day", lambda w: size_deps),
+                "electricity_cost_rs_per_year": per("₹/yr", "electricity_cost_rs_per_year",
+                                                    lambda w: size_deps + _window_price_deps(w)),
+                "demand_charge_rs_per_year": per("₹/yr", "demand_charge_rs_per_year", lambda w: size_deps),
+                "planned_net_rs_per_year": {w: t.derived(choice[w].planned.net_rs_per_year, "₹/yr", NET_DEPS)
+                                            for w in windows},
+                "size_limit": {w: choice[w].size_limit if net[w] > 0 else None for w in windows},
                 "verdict_state": {w: planner.verdict(net[w], years).state for w in windows},
                 "flip_direction": {w: _flip_direction(net[w]) for w in windows},
             })
     # independent of the coal price and the payback target, so published once
     base = Tagger(plant, tariff, recipes_provenance=recipes_provenance)
-    part0 = planner.stage3_breakdown(plant, tariff, windows[0], season)
     flips = {w: planner.flip_coal_rs_per_kg(plant, tariff, w, season) for w in windows}
+    full = {w: planner.full_size_coal_rs_per_kg(plant, tariff, w, season) for w in windows}
+    flip_deps = STAGES + HP_ELEC + DEMAND + PLANT_LOAD + ("coal_gcv_kcal_per_kg", "operating_days_per_year", "run_window")
+    planned = {w: planner.stage3_decision(plant, tariff, w, season).planned.hp_kw_th for w in windows}
     return {"schema_version": SCHEMA_VERSION, "season": season, "windows": windows, "points": points,
-            "fuel_saved_gj_per_day": base.derived(part0.fuel_saved_gj_per_day, "GJ/day", STAGES),
-            "electricity_added_kwh_per_day": base.derived(part0.electricity_added_kwh_per_day, "kWh/day", STAGES + HP_ELEC),
-            "flip_coal_rs_per_kg": {
-                w: base.derived(f, "₹/kg", STAGES + HP_ELEC + ("coal_gcv_kcal_per_kg",) + _window_price_deps(w))
-                for w, f in flips.items() if f is not None}}
+            "planned_hp_kw_th": {w: base.derived(v, "kW_th", SIZE_DEPS) for w, v in planned.items()},
+            "flip_coal_rs_per_kg": {w: base.derived(f, "₹/kg", flip_deps + _window_price_deps(w))
+                                    for w, f in flips.items() if f is not None},
+            "full_size_coal_rs_per_kg": {w: base.derived(f, "₹/kg", flip_deps + _window_price_deps(w))
+                                         for w, f in full.items() if f is not None}}
 
 
 def request_value(value: float, unit: str, field: str) -> tuple[Valued, str]:

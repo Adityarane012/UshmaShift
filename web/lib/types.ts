@@ -49,11 +49,21 @@ export interface TariffWindow {
   price_rs_per_kwh: Valued;
 }
 
+export interface DemandTariff {
+  rs_per_kva_month: Valued;
+  billing_floor_frac: Valued;
+  billing_days_per_month: Valued;
+  md_start_min: number;
+  md_end_min: number;
+}
+
 export interface TariffSection {
   id: string;
   billing_basis: string;
   verified: boolean;
   season: string;
+  wheeling_rs_per_kvah: Valued | null;
+  demand: DemandTariff | null;
   windows: TariffWindow[];
 }
 
@@ -121,6 +131,9 @@ export interface PlanTotals {
   cost_rs_per_day: Valued;
   fuel_cost_rs_per_day: Valued;
   electricity_cost_rs_per_day: Valued;
+  demand_charge_rs_per_day: Valued;
+  md_kva: Valued;
+  billed_kva: Valued;
   fuel_gj_per_day: Valued;
   hp_elec_kwh_per_day: Valued;
   hp_heat_gj_per_day: Valued;
@@ -189,6 +202,7 @@ export interface Comparison {
   saving_rs_per_day: Valued;
   fuel_saved_gj_per_day: Valued;
   electricity_added_kwh_per_day: Valued;
+  demand_charge_saved_rs_per_day: Valued;
 }
 
 export interface Comparisons {
@@ -203,6 +217,7 @@ export interface DispatchSection {
   comparison: Comparisons;
   hp_heat_gj_by_window: Record<string, Valued> | null;
   tank_capacity_kwh_th: Valued;
+  billing_floor_kva: Valued;
 }
 
 export interface ClockFlipItem {
@@ -217,6 +232,23 @@ export interface Sizing {
   hp_elec_kwh_per_day: Valued;
   hp_run_h: Valued;
 }
+
+export interface Headroom {
+  contract_demand_kva: Valued;
+  billing_floor_kva: Valued;
+  base_md_kva: Valued;
+  free_headroom_kva: Valued;
+  fits_hp_kw_th: Valued;
+  contract_allows_hp_kw_th: Valued;
+}
+
+export interface EnergyOnlyReference {
+  window_cost_rs_per_gj: Record<string, Valued>;
+  s3_net_rs_per_year: Record<string, Valued>;
+  breakeven_capex_rs: Record<string, Valued>;
+}
+
+export type SizeLimit = "demand_charge" | "contract_demand";
 
 export interface PlannerSection {
   season: string;
@@ -238,6 +270,8 @@ export interface PlannerSection {
   sizing: Sizing;
   clock_flip: ClockFlipItem[];
   window_cost_rs_per_gj: Record<string, Valued>;
+  demand: Headroom;
+  energy_only_reference: EnergyOnlyReference;
   assumption_keys: string[];
 }
 
@@ -255,6 +289,8 @@ export interface Action {
   needs: string;
   screen: string;
   verdict: VerdictState | null;
+  size_limit: SizeLimit | null;
+  hp_kw_th: Valued | null;
 }
 
 export interface OverviewSection {
@@ -273,6 +309,7 @@ export interface PlanDiffOut {
   cost_rs_per_day: Valued;
   fuel_gj_per_day: Valued;
   hp_elec_kwh_per_day: Valued;
+  demand_charge_rs_per_day: Valued;
 }
 
 export interface Disruption {
@@ -344,8 +381,14 @@ export interface GridPoint {
   payback_target_years: Valued;
   s3_net_rs_per_year: Record<string, Valued>;
   breakeven_capex_rs: Record<string, Valued>;
-  fuel_saved_rs_per_year: Valued;
+  hp_kw_th: Record<string, Valued>;
+  fuel_saved_gj_per_day: Record<string, Valued>;
+  fuel_saved_rs_per_year: Record<string, Valued>;
+  electricity_added_kwh_per_day: Record<string, Valued>;
   electricity_cost_rs_per_year: Record<string, Valued>;
+  demand_charge_rs_per_year: Record<string, Valued>;
+  planned_net_rs_per_year: Record<string, Valued>;
+  size_limit: Record<string, SizeLimit | null>;
   verdict_state: Record<string, VerdictState>;
   flip_direction: Record<string, "above" | "below">;
 }
@@ -355,9 +398,9 @@ export interface PlannerGrid {
   season: string;
   windows: string[];
   points: GridPoint[];
-  fuel_saved_gj_per_day: Valued;
-  electricity_added_kwh_per_day: Valued;
+  planned_hp_kw_th: Record<string, Valued>;
   flip_coal_rs_per_kg: Record<string, Valued>;
+  full_size_coal_rs_per_kg: Record<string, Valued>;
 }
 
 // ---------------------------------------------------------------- requests and responses
@@ -431,6 +474,13 @@ export interface Decision {
   fuel_saved_rs_per_year: Valued;
   electricity_added_kwh_per_day: Valued;
   electricity_cost_rs_per_year: Valued;
+  demand_charge_rs_per_year: Valued;
+  hp_kw_th: Valued;
+  planned_hp_kw_th: Valued;
+  planned_net_rs_per_year: Valued;
+  planned_demand_charge_rs_per_year: Valued;
+  size_limit: SizeLimit | null;
+  full_size_coal_rs_per_kg: Valued | null;
   flip_coal_rs_per_kg: Valued | null;
   flip_direction: "above" | "below" | null;
   verdict: VerdictOut;

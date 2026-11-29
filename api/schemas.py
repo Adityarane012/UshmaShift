@@ -59,11 +59,22 @@ class TariffWindow(Model):
     price_rs_per_kwh: Valued
 
 
+class DemandTariff(Model):
+    """The demand charge and how billed demand is set (D47)."""
+    rs_per_kva_month: Valued
+    billing_floor_frac: Valued
+    billing_days_per_month: Valued
+    md_start_min: int
+    md_end_min: int
+
+
 class TariffSection(Model):
     id: str
     billing_basis: str
     verified: bool
     season: str
+    wheeling_rs_per_kvah: Valued | None
+    demand: DemandTariff | None
     windows: list[TariffWindow]
 
 
@@ -131,6 +142,9 @@ class PlanTotals(Model):
     cost_rs_per_day: Valued
     fuel_cost_rs_per_day: Valued
     electricity_cost_rs_per_day: Valued
+    demand_charge_rs_per_day: Valued
+    md_kva: Valued
+    billed_kva: Valued
     fuel_gj_per_day: Valued
     hp_elec_kwh_per_day: Valued
     hp_heat_gj_per_day: Valued
@@ -199,6 +213,7 @@ class Comparison(Model):
     saving_rs_per_day: Valued
     fuel_saved_gj_per_day: Valued
     electricity_added_kwh_per_day: Valued
+    demand_charge_saved_rs_per_day: Valued
 
 
 class Comparisons(Model):
@@ -213,6 +228,7 @@ class DispatchSection(Model):
     comparison: Comparisons
     hp_heat_gj_by_window: dict[str, Valued] | None
     tank_capacity_kwh_th: Valued
+    billing_floor_kva: Valued
 
 
 class ClockFlipItem(Model):
@@ -226,6 +242,26 @@ class Sizing(Model):
     tank_m3: Valued
     hp_elec_kwh_per_day: Valued
     hp_run_h: Valued
+
+
+class Headroom(Model):
+    """Free demand headroom and the heat-pump sizes it and the contract demand allow (D47)."""
+    contract_demand_kva: Valued
+    billing_floor_kva: Valued
+    base_md_kva: Valued
+    free_headroom_kva: Valued
+    fits_hp_kw_th: Valued
+    contract_allows_hp_kw_th: Valued
+
+
+class EnergyOnlyReference(Model):
+    """SPEC §9 view: energy charge only, no wheeling, no demand charge. Not what the plant pays (D47)."""
+    window_cost_rs_per_gj: dict[str, Valued]
+    s3_net_rs_per_year: dict[str, Valued]
+    breakeven_capex_rs: dict[str, Valued]
+
+
+SizeLimit = Literal["demand_charge", "contract_demand"]
 
 
 class PlannerSection(Model):
@@ -248,6 +284,8 @@ class PlannerSection(Model):
     sizing: Sizing
     clock_flip: list[ClockFlipItem]
     window_cost_rs_per_gj: dict[str, Valued]
+    demand: Headroom
+    energy_only_reference: EnergyOnlyReference
     assumption_keys: list[str]
 
 
@@ -266,6 +304,8 @@ class Action(Model):
     needs: str
     screen: str
     verdict: VerdictState | None
+    size_limit: SizeLimit | None         # heat-pump action only: why the recommended size is smaller than planned
+    hp_kw_th: Valued | None              # heat-pump action only: the recommended size
 
 
 class OverviewSection(Model):
@@ -284,6 +324,7 @@ class PlanDiffOut(Model):
     cost_rs_per_day: Valued
     fuel_gj_per_day: Valued
     hp_elec_kwh_per_day: Valued
+    demand_charge_rs_per_day: Valued
 
 
 class Disruption(Model):
@@ -355,8 +396,14 @@ class GridPoint(Model):
     payback_target_years: Valued
     s3_net_rs_per_year: dict[str, Valued]
     breakeven_capex_rs: dict[str, Valued]
-    fuel_saved_rs_per_year: Valued
+    hp_kw_th: dict[str, Valued]
+    fuel_saved_gj_per_day: dict[str, Valued]
+    fuel_saved_rs_per_year: dict[str, Valued]
+    electricity_added_kwh_per_day: dict[str, Valued]
     electricity_cost_rs_per_year: dict[str, Valued]
+    demand_charge_rs_per_year: dict[str, Valued]
+    planned_net_rs_per_year: dict[str, Valued]
+    size_limit: dict[str, SizeLimit | None]
     verdict_state: dict[str, VerdictState]
     flip_direction: dict[str, Literal["above", "below"]]
 
@@ -366,9 +413,9 @@ class PlannerGrid(Model):
     season: str
     windows: list[str]
     points: list[GridPoint]
-    fuel_saved_gj_per_day: Valued
-    electricity_added_kwh_per_day: Valued
+    planned_hp_kw_th: dict[str, Valued]
     flip_coal_rs_per_kg: dict[str, Valued]
+    full_size_coal_rs_per_kg: dict[str, Valued]
 
 
 # ---------------------------------------------------------------- evidence (UI_SPEC §4.6)
@@ -588,6 +635,13 @@ class Decision(Model):
     fuel_saved_rs_per_year: Valued
     electricity_added_kwh_per_day: Valued
     electricity_cost_rs_per_year: Valued
+    demand_charge_rs_per_year: Valued
+    hp_kw_th: Valued
+    planned_hp_kw_th: Valued
+    planned_net_rs_per_year: Valued
+    planned_demand_charge_rs_per_year: Valued
+    size_limit: SizeLimit | None
+    full_size_coal_rs_per_kg: Valued | None
     flip_coal_rs_per_kg: Valued | None
     flip_direction: Literal["above", "below"] | None
     verdict: VerdictOut

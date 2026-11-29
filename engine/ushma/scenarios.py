@@ -82,15 +82,16 @@ def run_dispatch(plant: Plant, tariff: Tariff, day: CompiledDay,
 def dispatch_report(tariff: Tariff, plans: tuple[DispatchPlan, ...]) -> str:
     """Plain-text plan vs baselines. Rupees, fuel and electricity stay in separate columns (invariant 2)."""
     best = plans[0]
-    lines = ["strategy        cost Rs/day   fuel GJ  HP elec kWh  HP heat GJ  CO2 t  peak kVA  peak boiler kW_th"]
+    lines = ["strategy        cost Rs/day  of which demand   fuel GJ  HP elec kWh  HP heat GJ  CO2 t  peak kVA  billed kVA  "
+             "peak boiler kW_th"]
     for p in plans:
         if p.totals is None:
             lines.append(f"{p.strategy:<15} {p.status}: {p.message}")
             continue
         t = p.totals
-        lines.append(f"{p.strategy:<15} {t.cost_rs:>11,.0f} {t.fuel_gj:>9.1f} {t.hp_elec_kwh:>12,.0f} "
-                     f"{t.hp_heat_kwh_th / KWH_PER_GJ:>11.1f} {t.co2_t:>6.2f} {t.peak_kva:>9.0f} "
-                     f"{t.peak_boiler_output_kw_th:>18,.0f}")
+        lines.append(f"{p.strategy:<15} {t.cost_rs:>11,.0f} {t.demand_charge_rs:>16,.0f} {t.fuel_gj:>9.1f} "
+                     f"{t.hp_elec_kwh:>12,.0f} {t.hp_heat_kwh_th / KWH_PER_GJ:>11.1f} {t.co2_t:>6.2f} {t.peak_kva:>9.0f} "
+                     f"{t.billed_kva:>11.1f} {t.peak_boiler_output_kw_th:>18,.0f}")
     if best.totals is None:
         return "\n".join(lines)
     for other in plans[1:]:
