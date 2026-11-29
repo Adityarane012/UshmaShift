@@ -575,9 +575,10 @@ class Verdict:
 
 @dataclass(frozen=True)
 class Stage3Breakdown:
-    """Stage 3 for one run window with its parts kept apart (invariant 2): fuel saved, electricity added, net.
+    """Stage 3 for one run window with its parts kept apart (invariant 2): fuel saved, electricity added, demand, net.
 
-    net_rs_per_year = fuel_saved_rs_per_year − electricity_cost_rs_per_year (to float precision).
+    net_rs_per_year = fuel_saved_rs_per_year − electricity_cost_rs_per_year − demand_charge_rs_per_year.
+    hp_kw_th and demand_charge_rs_per_year are filled only for a sized heat pump (planner.stage3_at_size, D47).
     """
     window: str
     fuel_saved_gj_per_day: float
@@ -585,6 +586,47 @@ class Stage3Breakdown:
     electricity_added_kwh_per_day: float
     electricity_cost_rs_per_year: float
     net_rs_per_year: float
+    hp_kw_th: float = 0.0
+    demand_charge_rs_per_year: float = 0.0     # the demand charge this heat pump adds
+
+
+@dataclass(frozen=True)
+class DemandHeadroom:
+    """What the contract demand leaves for a heat pump (SPEC §8a, D47). Free headroom costs no demand charge only if the
+    contract demand exists whether or not the heat pump is bought."""
+    contract_kva: float
+    floor_kva: float            # billed demand is never below this
+    base_md_kva: float          # the plant's own maximum demand, no heat pump
+    headroom_kva: float         # floor − base_md, never negative
+    fit_kw_th: float            # heat-pump heat that adds no demand charge
+    cap_kw_th: float            # most the contract demand allows
+
+
+SizeLimit = Literal["demand_charge", "contract_demand"]
+
+
+@dataclass(frozen=True)
+class Stage3Decision:
+    """The size the Planner recommends for one run window (SPEC §8a).
+
+    planned      the planner's size, capped by the contract demand
+    recommended  the size the verdict is taken on
+    size_limit   why recommended is smaller than the planner's own size, or None
+    """
+    window: str
+    planned: Stage3Breakdown
+    recommended: Stage3Breakdown
+    size_limit: SizeLimit | None
+
+
+@dataclass(frozen=True)
+class Stage3Footprint:
+    """Fuel, electricity, SEC and CO2 with a fraction of Stage 3's heat pump built (0 = Stages 1–2 only)."""
+    fuel_gj_per_day: float
+    hp_elec_kwh_per_day: float
+    sec_mj_per_kg: float
+    co2_t_per_year: float
+    co2_kg_per_kg_fabric: float
 
 
 # ---------------------------------------------------------------- simulator: telemetry and faults (SPEC §7a)

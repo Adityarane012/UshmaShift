@@ -3,14 +3,18 @@
 Top-down model (D18): it uses the plant's assumed low-temperature share, not the
 bottom-up demand from E1. The dispatcher (E5) works from E1 instead, so the two
 will not match exactly; the 30-day evaluation replaces these estimates.
+
+Prices include wheeling, and the verdict subtracts the demand charge the heat pump adds (D47, SPEC §8a).
+With `tariff.energy_only` the staged figures are the SPEC §9 golden reference.
 """
 from __future__ import annotations
 
 import math
 
-from ushma import boiler, carbon, heatpump, storage, tariff as tariff_mod
-from ushma.types import Plant, Stage3Breakdown, StagedPlan, Tariff, Verdict
-from ushma.units import KWH_PER_GJ, MJ_PER_KWH, gcv_mj_per_kg
+from ushma import boiler, carbon, dispatch, heatpump, storage, tariff as tariff_mod
+from ushma.types import (DemandHeadroom, Plant, Stage3Breakdown, Stage3Decision, Stage3Footprint, StagedPlan, Tariff,
+                         Verdict)
+from ushma.units import KWH_PER_GJ, MJ_PER_KWH, SLOTS_PER_DAY, gcv_mj_per_kg
 
 
 def sec_mj_per_kg(fuel_gj_per_day: float, elec_kwh_per_day: float, fabric_t_per_day: float) -> float:
@@ -119,6 +123,8 @@ def staged(plant: Plant, tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE
 
 
 # ---------------------------------------------------------------- Phase 5: verdict, flip price, window costs (D36)
+MONTHS_PER_YEAR = 12
+
 PV_WINDOW = "pv"
 """Run-window name for heat-pump electricity from the plant's own solar (priced at pv_rs_per_kwh)."""
 
@@ -167,24 +173,159 @@ def stage3_breakdown(plant: Plant, tariff: Tariff, window: str,
                            electricity_cost_rs_per_year=elec_rs, net_rs_per_year=saved_rs - elec_rs)
 
 
+def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
+    """Free demand headroom and the heat-pump sizes it and the contract demand allow   [kVA, kW_th]  (SPEC §8a, D47).
+
+        base_md  = the plant's own maximum demand over the counted slots
+        floor    = billing_floor_frac × contract_demand
+        headroom = max(floor − base_md, 0)
+        fit_kw_th = headroom × pf × COP          cap_kw_th = (contract_demand − base_md) × pf × COP
+
+    Without a demand charge there is no floor, so headroom and fit are 0.
+    """
+    profile = dispatch.base_kva_profile(plant, SLOTS_PER_DAY)
+    counted = tariff_mod.md_slots(tariff, SLOTS_PER_DAY)
+    base_md = max(kva for kva, on in zip(profile, counted) if on)
+    floor = tariff_mod.billing_floor_kva(tariff, plant.contract_kva)
+    headroom = max(floor - base_md, 0.0)
+    kw_th_per_kva = plant.pf * plant.hp_cop
+    return DemandHeadroom(contract_kva=plant.contract_kva, floor_kva=floor, base_md_kva=base_md, headroom_kva=headroom,
+                          fit_kw_th=headroom * kw_th_per_kva,
+                          cap_kw_th=max(plant.contract_kva - base_md, 0.0) * kw_th_per_kva)
+
+
+def _counts_for_demand(tariff: Tariff, window: str) -> bool:
+    """Whether a heat pump run in `window` can set the maximum demand: the window overlaps the counted hours.
+    The plant's own solar is behind the meter (assumption, D47), so it never does."""
+    if window == PV_WINDOW or tariff_mod.demand_rs_per_kva_day(tariff) <= 0:
+        return False
+    return any(w.name == window and w.start_min < tariff.md_end_min and w.end_min > tariff.md_start_min
+               for w in tariff.windows)
+
+
+def planned_hp_kw_th(plant: Plant, tariff: Tariff, window: str, season: str = tariff_mod.ANNUAL_AVERAGE) -> float:
+    """The planner's heat-pump size for a run window: Stage 3 heat over that window's hours   [kW_th]  (SPEC §9).
+    Own solar runs in the plant's configured window."""
+    run = plant.hp_run_window if window == PV_WINDOW else window
+    return staged(plant, tariff, season).hp_heat_gj_per_day * KWH_PER_GJ / tariff_mod.window_hours(tariff, run)
+
+
+def _added_demand_rs_per_year(plant: Plant, tariff: Tariff, window: str, hp_kw_th: float) -> float:
+    """12 × rate × [max(base_md + hp_kva, floor) − max(base_md, floor)]   [₹/yr]  (SPEC §8a).
+
+    The heat pump is assumed to coincide with the plant's own peak.
+    """
+    if not _counts_for_demand(tariff, window):
+        return 0.0
+    h = demand_headroom(plant, tariff)
+    with_hp = h.base_md_kva + hp_kw_th / plant.hp_cop / plant.pf
+    added = max(with_hp, h.floor_kva) - max(h.base_md_kva, h.floor_kva)
+    return MONTHS_PER_YEAR * tariff.demand_rs_per_kva_month * added
+
+
+def stage3_at_size(plant: Plant, tariff: Tariff, window: str, hp_kw_th: float,
+                   season: str = tariff_mod.ANNUAL_AVERAGE) -> Stage3Breakdown:
+    """Stage 3 with a heat pump of `hp_kw_th`, run in `window`, with the demand charge it adds (SPEC §8a).
+
+    Fuel saved and electricity are the §9 figures scaled by hp_kw_th over the planner's own size for that window.
+    """
+    full = stage3_breakdown(plant, tariff, window, season)
+    size = planned_hp_kw_th(plant, tariff, window, season)
+    share = hp_kw_th / size if size > 0 else 0.0
+    saved_rs = full.fuel_saved_rs_per_year * share
+    elec_rs = full.electricity_cost_rs_per_year * share
+    demand_rs = _added_demand_rs_per_year(plant, tariff, window, hp_kw_th)
+    return Stage3Breakdown(
+        window=window, fuel_saved_gj_per_day=full.fuel_saved_gj_per_day * share, fuel_saved_rs_per_year=saved_rs,
+        electricity_added_kwh_per_day=full.electricity_added_kwh_per_day * share, electricity_cost_rs_per_year=elec_rs,
+        net_rs_per_year=saved_rs - elec_rs - demand_rs, hp_kw_th=hp_kw_th, demand_charge_rs_per_year=demand_rs)
+
+
+def stage3_decision(plant: Plant, tariff: Tariff, window: str,
+                    season: str = tariff_mod.ANNUAL_AVERAGE) -> Stage3Decision:
+    """The heat-pump size the verdict is taken on (SPEC §8a, D47).
+
+        top         = min(planner size, cap_kw_th)
+        recommended = fit_kw_th when 0 < fit_kw_th < top, it saves money, and saves at least as much as top
+                      else top
+    Own solar has neither a demand charge nor a contract cap.
+    """
+    size = planned_hp_kw_th(plant, tariff, window, season)
+    capped = _counts_for_demand(tariff, window)
+    h = demand_headroom(plant, tariff)
+    top = min(size, h.cap_kw_th) if capped else size
+    planned = stage3_at_size(plant, tariff, window, top, season)
+    over_contract = "contract_demand" if top < size * (1 - 1e-9) else None
+    if capped and 0 < h.fit_kw_th < top * (1 - 1e-9):
+        fits = stage3_at_size(plant, tariff, window, h.fit_kw_th, season)
+        if fits.net_rs_per_year > 0 and fits.net_rs_per_year >= planned.net_rs_per_year:
+            return Stage3Decision(window=window, planned=planned, recommended=fits, size_limit="demand_charge")
+    return Stage3Decision(window=window, planned=planned, recommended=planned, size_limit=over_contract)
+
+
+def stage3_footprint(plant: Plant, plan: StagedPlan, share: float) -> Stage3Footprint:
+    """Fuel, electricity, SEC and CO2 with `share` of Stage 3's heat pump built: linear between Stages 1–2 and Stage 3."""
+    fuel = plan.fuel_s12_gj_per_day - share * (plan.fuel_s12_gj_per_day - plan.fuel_s3_gj_per_day)
+    hp_kwh = share * plan.hp_elec_kwh_per_day
+    base_kwh = plant.plant_kwh_per_kg_fabric * plant.fabric_t_per_day * 1000
+    co2 = carbon.co2_t_per_day(fuel, plant.fuel_ef_t_per_gj, base_kwh + hp_kwh, plant.grid_ef_t_per_mwh)
+    return Stage3Footprint(
+        fuel_gj_per_day=fuel, hp_elec_kwh_per_day=hp_kwh,
+        sec_mj_per_kg=sec_mj_per_kg(fuel, base_kwh + hp_kwh, plant.fabric_t_per_day),
+        co2_t_per_year=co2 * plant.operating_days_per_year,
+        co2_kg_per_kg_fabric=carbon.co2_kg_per_kg_fabric(co2, plant.fabric_t_per_day))
+
+
+def _coal_at_zero_net(plant: Plant, saved_gj_per_day: float, cost_rs_per_year: float) -> float:
+    """coal_rs_per_kg at which the coal saved is worth cost_rs_per_year:
+    coal = cost × gcv_mj_per_kg / (saved_gj_per_day × operating_days × 1000)."""
+    return cost_rs_per_year * gcv_mj_per_kg(plant.coal_gcv_kcal_per_kg) / (
+        saved_gj_per_day * plant.operating_days_per_year * 1000)
+
+
 def flip_coal_rs_per_kg(plant: Plant, tariff: Tariff, window: str,
                         season: str = tariff_mod.ANNUAL_AVERAGE) -> float | None:
-    """Coal price at which running the heat pump in `window` saves exactly nothing   [₹/kg]  (D36).
+    """Coal price above which a heat pump run in `window` saves money   [₹/kg]  (D36, D47).
 
-    Stage 3 net is linear in the coal price, so it can be solved directly:
+    Net is linear in the coal price, so it is solved directly. A size that adds no demand charge is the first to pay:
+    where one exists the flip is the energy price alone (wheeling included),
 
-        fuel_saved_gj × (coal / gcv_mj_per_kg) × 1000  =  hp_elec_kwh × price_rs_per_kwh(window)
         coal* = hp_elec_kwh × price × gcv_mj_per_kg / (fuel_saved_gj × 1000)
 
-    Above coal* the heat pump saves money in that window, below it it does not. Independent of the plant's
-    own coal price and of the payback target. None when Stage 3 saves no fuel (nothing to flip).
+    and where none does, the planned size's demand charge is added to its electricity cost.
+    Independent of the plant's own coal price and of the payback target. None when Stage 3 saves no fuel.
     """
-    plan = staged(plant, tariff, season)
-    saved_gj = plan.fuel_s12_gj_per_day - plan.fuel_s3_gj_per_day
-    if saved_gj <= 0:
+    d = stage3_decision(plant, tariff, window, season)
+    part = d.planned
+    if part.fuel_saved_gj_per_day <= 0:
         return None
-    price = window_price_rs_per_kwh(plant, tariff, window, season)
-    return plan.hp_elec_kwh_per_day * price * gcv_mj_per_kg(plant.coal_gcv_kcal_per_kg) / (saved_gj * 1000)
+    free = _counts_for_demand(tariff, window) and demand_headroom(plant, tariff).fit_kw_th > 0
+    demand = 0.0 if free else part.demand_charge_rs_per_year
+    return _coal_at_zero_net(plant, part.fuel_saved_gj_per_day, part.electricity_cost_rs_per_year + demand)
+
+
+def full_size_coal_rs_per_kg(plant: Plant, tariff: Tariff, window: str,
+                             season: str = tariff_mod.ANNUAL_AVERAGE) -> float | None:
+    """Coal price above which the planned size beats the size that fits under the billing floor   [₹/kg]  (SPEC §8a).
+
+        coal at which   net(top) − net(fit) = 0
+    None when there is no such pair: no demand charge on this window, or the whole size already fits.
+    """
+    if not _counts_for_demand(tariff, window):
+        return None
+    h = demand_headroom(plant, tariff)
+    size = planned_hp_kw_th(plant, tariff, window, season)
+    top = min(size, h.cap_kw_th)
+    if not 0 < h.fit_kw_th < top * (1 - 1e-9):
+        return None
+    big = stage3_at_size(plant, tariff, window, top, season)
+    fits = stage3_at_size(plant, tariff, window, h.fit_kw_th, season)
+    extra_gj = big.fuel_saved_gj_per_day - fits.fuel_saved_gj_per_day
+    if extra_gj <= 0:
+        return None
+    extra_cost = (big.electricity_cost_rs_per_year - fits.electricity_cost_rs_per_year
+                  + big.demand_charge_rs_per_year - fits.demand_charge_rs_per_year)
+    return _coal_at_zero_net(plant, extra_gj, extra_cost)
 
 
 def verdict(net_rs_per_year: float, payback_target_years: float, quote_rs: float | None = None) -> Verdict:
