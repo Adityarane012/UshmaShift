@@ -219,6 +219,12 @@ def _spans(slots: Sequence[int], slot_h: float) -> str:
     return ", ".join(out)
 
 
+def _on_limit(kva: float, *limits: float) -> float:
+    """A demand that the solver left a hair off the billing floor or the contract demand is put on it (CBC gives about seven
+    digits), so 187.499994 is not printed as 187 beside a billed 188. Anything further off is left as it is.   [kVA]"""
+    return next((limit for limit in limits if limit > 0 and abs(kva - limit) <= 1e-6 * limit), kva)
+
+
 def _at_limit(value: float, limit: float) -> bool:
     """True when a solver value sits on its limit. CBC reports about seven significant digits,
     so the test is relative: 161.24999 kWh_th counts as at a 161.25 kWh_th limit."""
@@ -266,7 +272,7 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
             tank_to_process_kw_th=dis[t] / h, tank_soc_kwh_th=soc[t],
             boiler_eligible_kw_th=boiler_eligible / h, boiler_only_kw_th=inp.boiler_only_kwh_th[t] / h,
             boiler_kw_th=boiler_useful / h, boiler_output_kw_th=boiler_useful / h / inp.distribution_eff,
-            plant_kva=inp.base_kva[t] + q[t] / inp.cop / h / inp.pf,
+            plant_kva=_on_limit(inp.base_kva[t] + q[t] / inp.cop / h / inp.pf, inp.billing_floor_kva, inp.contract_kva),
         ))
 
     hp_heat = sum(q)
