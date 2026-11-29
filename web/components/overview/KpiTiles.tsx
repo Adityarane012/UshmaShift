@@ -27,7 +27,7 @@ export function KpiTiles({ kpis }: { kpis: Kpi[] }) {
         </motion.li>
       ))}
       <motion.li {...enter(4)} className="card p-4" data-kpi="plan_cost_per_day">
-        <div className="text-[12px] text-muted">Planned cost, tomorrow</div>
+        <div className="text-[12px] text-muted">Planned cost, tomorrow, demand charge included</div>
         {plan ? (
           <>
             <div className="mt-1"><Valued v={plan} size="L" count fromZero className="[&>span:first-child]:text-[28px] [&>span:first-child]:leading-[32px]" /></div>

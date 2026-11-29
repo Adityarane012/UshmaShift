@@ -144,7 +144,7 @@ export function PlanCharts(p: Props) {
             {guides(p.tariff, p.slotMinutes)}
             {noTip}
             <Line dataKey="kva" type="stepAfter" stroke="var(--electric)" dot={false} isAnimationActive={false} />
-            {p.contractKva && <ReferenceLine y={p.contractKva.value} stroke="var(--peak)" strokeDasharray="4 3" />}
+            {p.contractKva && <ReferenceLine y={p.contractKva.value} stroke="var(--peak)" strokeDasharray="4 3" ifOverflow="extendDomain" />}
             <ReferenceLine y={p.billingFloorKva.value} stroke="var(--muted)" strokeDasharray="2 3" />
             {cursor}
           </ComposedChart>

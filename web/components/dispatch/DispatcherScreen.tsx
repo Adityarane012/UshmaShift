@@ -158,7 +158,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
   return (
     <div className="relative flex h-full flex-col gap-2 p-3 xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_minmax(0,1fr)]">
       <motion.div {...enter(0)} className="flex items-center gap-3 xl:col-span-2">
-        <h1 className="font-display text-[20px] font-semibold leading-tight">Make heat at noon. Use it at night.</h1>
+        <h1 className="font-display text-[20px] font-semibold leading-tight">Make heat at noon. Use it into the evening.</h1>
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={() => setTable((v) => !v)} aria-pressed={table}
             className="min-h-11 rounded-md border border-line px-3 text-[13px]">{table ? "Show charts" : "View as table"}</button>

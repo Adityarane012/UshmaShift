@@ -389,6 +389,7 @@ are the energy-only reference; the screens show the figures of docs/NUMBERS.md. 
 - Dispatcher: billed demand and demand charge in the decision column and table, the billed floor on the kVA chart, the demand
   charge in the re-plan summary.
 - Overview: the third SEC step is the recommended heat pump, with the full design beside it; the heat-pump action names the size.
+- The Dispatcher headline is "Make heat at noon. Use it into the evening.": the tank no longer lasts the night.
 - Landing: the three story sentences were rewritten (the heat pump no longer runs flat out, and the tank covers only the start
   of the evening).
 \r\n
