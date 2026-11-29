@@ -38,7 +38,8 @@ test("defaults: go if the installed price is at most the engine's breakeven", as
   await expect(page.getByTestId("verdict-headline")).toContainText(`≤ ${breakeven(9, 4, "solar")}`);
   await expect(page.getByTestId("verdict-demand")).toContainText("Demand charge added");
   await expect(page.getByTestId("verdict-beyond")).toContainText("645");
-  await expect(page.getByTestId("headroom")).toContainText("134.9");           // free demand headroom, kVA
+  await expect(page.getByTestId("headroom")).toContainText("Free demand headroom135kVA");   // 134.9, shown whole
+  await expect(page.getByTestId("headroom-condition")).toContainText("₹10.5 L");
   await expect(page.getByTestId("headroom-condition")).toContainText("free only if");
   await expect(page.getByTestId("energy-only")).toContainText("₹581");        // the golden reference, labelled
   await expect(card(page)).toContainText("Fuel saved");
@@ -88,8 +89,9 @@ test("own solar uses the PV figures and shows its assumed price with an ASSUME c
 test("the normal window follows the engine's verdict, whichever way it falls", async ({ page }) => {
   await openPlanner(page);
   await page.getByRole("radio", { name: /Normal/ }).click();
-  await expect(card(page)).toHaveAttribute("data-verdict-state", point(9, 4).verdict_state.normal!);
-  await expect(page.getByTestId("verdict-headline")).toContainText(breakeven(9, 4, "normal"));
+  const state = point(9, 4).verdict_state.normal!;
+  await expect(card(page)).toHaveAttribute("data-verdict-state", state);
+  await expect(page.getByTestId("verdict-headline")).toContainText(state === "not_yet" ? "Not yet." : breakeven(9, 4, "normal"));
 });
 
 test("each window option shows the engine's cost per GJ", async ({ page }) => {
@@ -148,7 +150,7 @@ test("quote: zero, negative and text are rejected inline and send nothing", asyn
   }
   await page.waitForTimeout(400);
   expect(posts).toBe(before);
-  await typeQuote(page, "30");
+  await typeQuote(page, "10");
   await expect(page.getByTestId("quote-error")).toHaveCount(0);
   await expect(card(page)).toHaveAttribute("data-verdict-state", "go");
 });
@@ -333,7 +335,7 @@ test("touch targets: every control is at least 44 px tall", async ({ page }) => 
 test("keyboard-only walk reaches every control with a visible focus ring", async ({ page }) => {
   await openPlanner(page);
   const seen = new Set<string>();
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 70; i++) {                       // the headroom card's provenance chips are tab stops too (D47)
     await page.keyboard.press("Tab");
     const f = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

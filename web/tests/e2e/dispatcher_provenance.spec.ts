@@ -18,8 +18,8 @@ test("the tariff ribbon sits above the charts with the three windows and their p
   await openDispatcher(page);
   const ribbon = page.locator(RIBBON);
   await expect(ribbon).toBeVisible();
-  // UI_SPEC §3.2: NORMAL ₹8.88 · SOLAR ₹7.11 · PEAK ₹10.66 per kWh
-  for (const [name, price] of [["normal", "₹8.88"], ["solar", "₹7.11"], ["peak", "₹10.66"]] as const) {
+  // UI_SPEC §3.2 with wheeling (D47): NORMAL ₹9.74 · SOLAR ₹7.96 · PEAK ₹11.51 per kWh
+  for (const [name, price] of [["normal", "₹9.74"], ["solar", "₹7.96"], ["peak", "₹11.51"]] as const) {
     const w = ribbon.locator(`[data-window="${name}"]`);
     await expect(w).toHaveCount(1);
     await expect(w).toContainText(name, { ignoreCase: true });

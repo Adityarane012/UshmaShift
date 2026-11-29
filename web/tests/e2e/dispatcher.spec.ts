@@ -126,7 +126,7 @@ test("keyboard: cursor, hour jump, table view, visible focus", async ({ page }) 
   await page.keyboard.press("t");
 
   const reached = new Set<string>();
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {                       // the demand column and lines add provenance chips (D47)
     await page.keyboard.press("Tab");
     const f = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

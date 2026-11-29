@@ -63,7 +63,7 @@ test("accessibility: Planner with a vendor quote", async ({ page, apiDown }) => 
   test.skip(apiDown, "the quote box needs the live engine");
   await page.goto("/planner");
   await expect(page.getByTestId("verdict-card")).toBeVisible();
-  await page.getByLabel("Vendor quote, in lakh").fill("30");
+  await page.getByLabel("Vendor quote, in lakh").fill("10");
   await expect(page.getByTestId("verdict-card")).toHaveAttribute("data-verdict-state", "go");
   await expectNoSeriousViolations(page);
 });
