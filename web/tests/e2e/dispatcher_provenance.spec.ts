@@ -59,7 +59,7 @@ test("an unverified tariff is flagged on the ribbon and in the top bar (UI_SPEC 
 
 // ---------------------------------------------------------------- every displayed number carries a provenance chip
 /** The ONE number exempted from showing a provenance chip (D44, decided 24 Nov): the slot tally in the diff strip
- *  ("... -> 46 slots changed"). It counts slots, how many 15-minute cells moved; it is not a physical quantity (no unit, no
+ *  ("... -> 48 slots changed"). It counts slots, how many 15-minute cells moved; it is not a physical quantity (no unit, no
  *  engine estimate behind it). Nothing else may be added here: every other number, including the slot counts inside the
  *  engine's constraint sentences, must be a Valued with its chip. */
 const DIFF_STRIP_SLOT_TALLY = {

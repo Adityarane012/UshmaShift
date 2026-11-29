@@ -31,9 +31,9 @@ const VIEW_MIN = -24; // the viewBox starts here so the hour labels can sit outs
 const PIVOT = `${160 - VIEW_MIN}px ${160 - VIEW_MIN}px`;
 const STROKE: Record<string, string> = { solar: "var(--solar)", peak: "var(--peak)" };
 const STORY: Record<string, string> = {
-  normal: "Normal hours. Heat-pump heat is only just cheaper than coal after fixes, so running it is a close call.",
-  solar: "Solar hours. The cheapest heat of the day: the heat pump runs flat out and the tank fills.",
-  peak: "Evening peak. Heat-pump heat would cost more than coal, so it stops and the tank carries the baths.",
+  normal: "Normal hours. With the wheeling charge, heat-pump heat costs more than coal after fixes, so the heat pump rests.",
+  solar: "Solar hours. The cheapest heat of the day: the heat pump runs, held to the size that adds no demand charge.",
+  peak: "Evening peak. Heat-pump heat would cost more than coal, so it stops. The tank covers the start of the evening.",
 };
 
 /** One tariff window's arc: drawn from its start as the hand passes, via stroke-dashoffset. */

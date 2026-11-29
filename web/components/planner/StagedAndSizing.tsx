@@ -10,7 +10,7 @@ const STAGES = [
   { id: "base", label: "Today" },
   { id: "s1", label: "Stage 1: boiler and steam fixes" },
   { id: "s12", label: "Stage 2: plus effluent heat recovery" },
-  { id: "s3", label: "Stage 3: plus heat pump and tank" },
+  { id: "s3", label: "Stage 3: plus the full heat pump and tank" },
 ] as const;
 
 export function StagedPlan({ planner }: { planner: PlannerSection }) {
@@ -50,7 +50,8 @@ export function Sizing({ planner, needsEngine = false }: { planner: PlannerSecti
   ];
   return (
     <section className="card p-5 lg:col-span-5" aria-label="Sizing">
-      <h2 className="font-display text-[18px] font-semibold leading-6">What to buy</h2>
+      <h2 className="font-display text-[18px] font-semibold leading-6">The full design</h2>
+      <p className="mt-1 text-[12px] text-muted">Sized to the heat it could serve. The verdict says how much of it pays.</p>
       {needsEngine ? (
         <p className="mt-3 text-[13px] text-muted" data-testid="sizing-needs-engine">
           Sizing for this run window needs the live engine: the heat pump is resized to the hours it runs.

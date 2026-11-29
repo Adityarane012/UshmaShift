@@ -8,7 +8,9 @@ test("the Overview shows the SEC steps, four tiles, five prices and ranked actio
   await expect(page.getByTestId(apiDown ? "offline-pill" : "live-pill")).toBeVisible();
 
   const sec = page.getByRole("region", { name: "Energy per kilogram of fabric" });
-  for (const v of ["15.54", "12.05", "9.15"]) await expect(sec).toContainText(v);          // SPEC §9
+  // today and Stages 1-2 are SPEC §9; the third step is the heat pump the Planner recommends, the full design beside it (D47)
+  for (const v of ["15.54", "12.05", "10.03"]) await expect(sec).toContainText(v);
+  await expect(page.getByTestId("sec-full-size")).toContainText("9.15");
 
   await expect(page.locator("[data-kpi]")).toHaveCount(4);
   await expect(page.locator('[data-kpi="fuel_cost_per_year"]')).toContainText("₹1.89 Cr");
@@ -18,14 +20,16 @@ test("the Overview shows the SEC steps, four tiles, five prices and ranked actio
   const bars = page.locator("[data-bar]");
   await expect(bars).toHaveCount(5);
   const expected: Record<string, string> = {
-    coal_today: "₹865", coal_after_fixes: "₹737", heat_pump_solar: "₹581", heat_pump_normal: "₹726", heat_pump_peak: "₹872",
+    coal_today: "₹865", coal_after_fixes: "₹737", heat_pump_solar: "₹651", heat_pump_normal: "₹796", heat_pump_peak: "₹941",
   };
   for (const [id, text] of Object.entries(expected)) await expect(page.locator(`[data-bar="${id}"]`)).toContainText(text);
   await expect(page.getByTestId("coal-reference-line")).toBeAttached();
 
   const order = await page.locator("[data-action]").evaluateAll((els) => els.map((e) => e.getAttribute("data-action")));
   expect(order).toEqual(["boiler_fixes", "effluent_recovery", "heat_pump_and_tank"]);     // by net ₹ per year
-  await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("go if the installed price is at most ₹38.3 L");
+  await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("yes up to 448");
+  await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("beyond that not yet");
+  await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("go if the installed price is at most ₹14.7 L");
   await expect(page.locator('[data-action="boiler_fixes"]').getByRole("link")).toHaveAttribute("href", "/health");
   await expect(page.locator('[data-provenance="untagged"]')).toHaveCount(0);
 });

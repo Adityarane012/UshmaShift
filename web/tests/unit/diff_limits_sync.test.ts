@@ -21,9 +21,9 @@ describe("changedRuns", () => {
   it("matches the engine's diff for the committed delay scenario", () => {
     const d = JSON.parse(readFileSync(path.join(ROOT, "data", "scenarios", "delay_3h.json"), "utf8"));
     const slots: number[] = d.disruption.diff.changed_slots;
-    expect(slots.length).toBe(46);
+    expect(slots.length).toBe(48);
     const runs = changedRuns(slots);
-    expect(runs.reduce((n, r) => n + r.last - r.first + 1, 0)).toBe(46);
+    expect(runs.reduce((n, r) => n + r.last - r.first + 1, 0)).toBe(48);
   });
 });
 

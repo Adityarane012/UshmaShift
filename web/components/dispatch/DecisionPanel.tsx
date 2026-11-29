@@ -53,6 +53,9 @@ export function DecisionPanel({ dispatch }: { dispatch: DispatchSection }) {
           <div>
             <div className="text-[12px] text-muted">Plan cost</div>
             <Valued v={t.cost_rs_per_day} size="M" count fromZero />
+            <p className="mt-1 text-[11px] leading-4 text-muted">
+              Coal, heat-pump electricity with wheeling, and the plant&apos;s whole demand charge.
+            </p>
           </div>
           <dl className="space-y-1 text-[12px]">
             {dispatch.comparison.vs_no_heat_pump && (
@@ -72,6 +75,8 @@ export function DecisionPanel({ dispatch }: { dispatch: DispatchSection }) {
             <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Fuel</dt><dd><Valued v={t.fuel_gj_per_day} count /></dd></div>
             <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Electricity used</dt><dd><Valued v={t.hp_elec_kwh_per_day} count /></dd></div>
             <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Peak demand</dt><dd><Valued v={t.peak_kva} count /></dd></div>
+            <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Billed demand</dt><dd><Valued v={t.billed_kva} count /></dd></div>
+            <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Demand charge</dt><dd><Valued v={t.demand_charge_rs_per_day} count /></dd></div>
           </dl>
         </>
       ) : (

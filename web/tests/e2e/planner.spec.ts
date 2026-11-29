@@ -32,8 +32,15 @@ test("defaults: go if the installed price is at most the engine's breakeven", as
   await openPlanner(page);
   await expect(page.getByTestId(apiDown ? "offline-pill" : "live-pill")).toBeVisible();
   await expect(card(page)).toHaveAttribute("data-verdict-state", "go_if_at_most");
-  await expect(page.getByTestId("verdict-headline")).toContainText("Go if the installed price is ≤ ₹38.3 L");     // SPEC §9
+  await expect(page.getByTestId("verdict-size")).toContainText("Yes up to 448");
+  await expect(page.getByTestId("verdict-size")).toContainText("beyond that, not yet");
+  await expect(page.getByTestId("verdict-headline")).toContainText("Go if the installed price is ≤ ₹14.7 L");
   await expect(page.getByTestId("verdict-headline")).toContainText(`≤ ${breakeven(9, 4, "solar")}`);
+  await expect(page.getByTestId("verdict-demand")).toContainText("Demand charge added");
+  await expect(page.getByTestId("verdict-beyond")).toContainText("645");
+  await expect(page.getByTestId("headroom")).toContainText("134.9");           // free demand headroom, kVA
+  await expect(page.getByTestId("headroom-condition")).toContainText("free only if");
+  await expect(page.getByTestId("energy-only")).toContainText("₹581");        // the golden reference, labelled
   await expect(card(page)).toContainText("Fuel saved");
   await expect(card(page)).toContainText("Electricity added");
   await expect(card(page)).toContainText("Net");
@@ -87,7 +94,7 @@ test("the normal window follows the engine's verdict, whichever way it falls", a
 
 test("each window option shows the engine's cost per GJ", async ({ page }) => {
   await openPlanner(page);
-  for (const [name, text] of [["Solar", "₹581"], ["Normal", "₹726"], ["Peak", "₹872"], ["Own PV", "₹327"]] as const) {
+  for (const [name, text] of [["Solar", "₹651"], ["Normal", "₹796"], ["Peak", "₹941"], ["Own PV", "₹327"]] as const) {
     await expect(page.getByRole("radio", { name: new RegExp(name) })).toContainText(text);
   }
 });
@@ -110,15 +117,15 @@ test("quote: empty shows the breakeven only; inside it is go with a payback; abo
   await openPlanner(page);
   await expect(page.getByTestId("verdict-payback")).toHaveCount(0);
 
-  await typeQuote(page, "30");
+  await typeQuote(page, "10");
   await expect(card(page)).toHaveAttribute("data-verdict-state", "go");
   await expect(page.getByTestId("verdict-headline")).toContainText("Pays back in");
   await expect(page.getByTestId("verdict-headline")).toContainText("years");
 
-  await typeQuote(page, "38.2");                              // just under the breakeven of about 38.27 lakh
+  await typeQuote(page, "14.7");                              // just under the breakeven of about 14.74 lakh
   await expect(card(page)).toHaveAttribute("data-verdict-state", "go");
 
-  await typeQuote(page, "38.4");                              // just over it
+  await typeQuote(page, "14.8");                              // just over it
   await expect(card(page)).toHaveAttribute("data-verdict-state", "go_if_at_most");
   await expect(page.getByTestId("verdict-gap")).toContainText("above that");
 

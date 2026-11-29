@@ -24,7 +24,7 @@ test("demo steps 1-4: landing, dispatcher, delay three batches, see what moved",
     await dialog.getByTestId("replan").click();
   }
   await expect(page.getByTestId("diff-summary")).toBeVisible();
-  await expect(page.getByTestId("changed-count")).toHaveText("46");
+  await expect(page.getByTestId("changed-count")).toHaveText("48");
   await expect(page.getByTestId("diff-summary")).toContainText("B01, B02, B03");
   await expect(page.getByTestId("readout")).toBeVisible();            // the charts stay up
 

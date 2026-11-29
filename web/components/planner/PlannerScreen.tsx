@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controls } from "@/components/planner/Controls";
+import { Headroom } from "@/components/planner/Headroom";
 import { SensitivityChart } from "@/components/planner/SensitivityChart";
 import { Sizing, StagedPlan } from "@/components/planner/StagedAndSizing";
 import { VerdictCard } from "@/components/planner/VerdictCard";
@@ -139,6 +140,7 @@ export function PlannerScreen() {
         </motion.div>
         <StagedPlan planner={planner} />
         <Sizing planner={planner} needsEngine={mode === "offline" && window !== ref.planner.run_window && window !== "pv"} />
+        <Headroom planner={planner} />
         <SensitivityChart grid={grid} payback={view ? view.target.value : payback} coal={view ? view.coal.value : coal}
           quote={view?.quote ?? null} />
       </div>

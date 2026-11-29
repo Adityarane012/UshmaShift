@@ -188,6 +188,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
                 <motion.div key="charts" {...fade}>
                   <PlanCharts slots={plan.slots} tariff={base.tariff} slotMinutes={slotMinutes}
                     tankCapacity={view.dispatch.tank_capacity_kwh_th} contractKva={contractKva}
+                    billingFloorKva={view.dispatch.billing_floor_kva}
                     cursor={cursor} onCursor={setCursor} highlight={highlight} ghostHp={replanned?.ghostHp ?? null} />
                 </motion.div>
               )}

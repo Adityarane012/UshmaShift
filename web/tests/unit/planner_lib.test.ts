@@ -103,7 +103,13 @@ describe("grid lookup", () => {
     expect(v.state).toBe("go_if_at_most");
     expect(v.breakeven).toBe(pt.breakeven_capex_rs.solar);
     expect(v.net).toBe(pt.s3_net_rs_per_year.solar);
-    expect(v.fuelGj).toBe(grid.fuel_saved_gj_per_day);
+    // size, and so fuel saved, depends on the run window (D47)
+    expect(v.fuelGj).toBe(pt.fuel_saved_gj_per_day.solar);
+    expect(v.hp).toBe(pt.hp_kw_th.solar);
+    expect(v.demandRs).toBe(pt.demand_charge_rs_per_year.solar);
+    expect(v.sizeLimit).toBe("demand_charge");
+    expect(v.plannedHp).toBe(grid.planned_hp_kw_th.solar);
+    expect(v.fullSizeCoal).toBe(grid.full_size_coal_rs_per_kg.solar);
     expect(v.flip).toBe(grid.flip_coal_rs_per_kg.solar);
     expect(v.quote).toBeNull();
     expect(v.snapped).toBe(true);
@@ -111,6 +117,8 @@ describe("grid lookup", () => {
   });
   it("cheap coal is not yet in the solar window, dear coal is not in the peak window", () => {
     expect(viewFromGrid(grid, nearestGridPoint(grid, 7, 4)!, "solar")!.state).toBe("not_yet");
+    expect(viewFromGrid(grid, nearestGridPoint(grid, 7, 4)!, "solar")!.sizeLimit).toBeNull();    // nothing to size down
+    expect(viewFromGrid(grid, nearestGridPoint(grid, 12, 4)!, "solar")!.sizeLimit).toBeNull();   // the whole design pays
     expect(viewFromGrid(grid, nearestGridPoint(grid, 9, 4)!, "peak")!.state).toBe("not_yet");
     expect(viewFromGrid(grid, nearestGridPoint(grid, 12, 4)!, "peak")!.state).toBe("go_if_at_most");
   });
@@ -124,6 +132,9 @@ describe("live view", () => {
       payback_years: V(4, "years"), payback_note: null, fuel_saved_gj_per_day: V(5, "GJ/day"),
       fuel_saved_rs_per_year: V(6, "₹/yr"), electricity_added_kwh_per_day: V(7, "kWh/day"),
       electricity_cost_rs_per_year: V(8, "₹/yr"), flip_coal_rs_per_kg: V(9, "₹/kg"), flip_direction: "below" as const,
+      demand_charge_rs_per_year: V(10, "₹/yr"), hp_kw_th: V(11, "kW_th"), planned_hp_kw_th: V(12, "kW_th"),
+      planned_net_rs_per_year: V(13, "₹/yr"), planned_demand_charge_rs_per_year: V(14, "₹/yr"),
+      size_limit: "demand_charge" as const, full_size_coal_rs_per_kg: V(15, "₹/kg"),
       verdict: { state: "go" as const, gap_rs: null, reasons: [] },
     };
     const coal = V(9, "₹/kg");

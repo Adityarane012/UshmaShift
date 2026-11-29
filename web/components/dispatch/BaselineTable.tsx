@@ -19,6 +19,7 @@ export function BaselineTable({ dispatch }: { dispatch: DispatchSection }) {
           <tr className="text-muted">
             <th scope="col" className="py-1 text-left font-normal">Strategy</th>
             <th scope="col" className="py-1 text-right font-normal">Cost</th>
+            <th scope="col" className="py-1 text-right font-normal">Of which demand</th>
             <th scope="col" className="py-1 text-right font-normal">Fuel</th>
             <th scope="col" className="py-1 text-right font-normal">Electricity used</th>
             <th scope="col" className="py-1 text-right font-normal">CO₂</th>
@@ -35,13 +36,14 @@ export function BaselineTable({ dispatch }: { dispatch: DispatchSection }) {
                 {t ? (
                   <>
                     <td className="py-1 text-right"><Valued v={t.cost_rs_per_day} dot /></td>
+                    <td className="py-1 text-right"><Valued v={t.demand_charge_rs_per_day} dot /></td>
                     <td className="py-1 text-right"><Valued v={t.fuel_gj_per_day} dot /></td>
                     <td className="py-1 text-right"><Valued v={t.hp_elec_kwh_per_day} dot /></td>
                     <td className="py-1 text-right"><Valued v={t.co2_t_per_day} dot /></td>
                     <td className="py-1 text-right"><Valued v={t.peak_kva} dot /></td>
                   </>
                 ) : (
-                  <td colSpan={5} className="py-1 text-right text-peak">{p.status}</td>
+                  <td colSpan={6} className="py-1 text-right text-peak">{p.status}</td>
                 )}
               </tr>
             );

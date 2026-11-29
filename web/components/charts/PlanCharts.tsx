@@ -9,7 +9,7 @@ import { slotClock } from "@/lib/format";
 import type { PlanSlots, TariffSection, Valued as V, ValuedSeries } from "@/lib/types";
 import { CHART_MARGIN, Y_AXIS_WIDTH } from "./layout";
 import { TariffRibbon } from "./TariffRibbon";
-import { ProvenanceChip } from "@/components/ui/Valued";
+import { ProvenanceChip, Valued } from "@/components/ui/Valued";
 
 export const at = (s: ValuedSeries, i: number): V => ({
   value: s.values[i] ?? Number.NaN, unit: s.unit, provenance: s.provenance, source: s.source,
@@ -21,6 +21,7 @@ interface Props {
   slotMinutes: number;
   tankCapacity: V;
   contractKva: V | undefined;
+  billingFloorKva: V;
   cursor: number;
   onCursor: (slot: number) => void;
   highlight: SlotRun[];
@@ -130,7 +131,11 @@ export function PlanCharts(p: Props) {
         </ResponsiveContainer>
       </div>
 
-      <ChartTitle text="Plant demand, kVA — dashed line is the contract demand" series={s.plant_kva} />
+      <ChartTitle text="Plant demand, kVA. Dashed lines: contract demand and the least that is billed" series={s.plant_kva} />
+      <div className="flex flex-wrap items-baseline gap-x-4 px-1 text-[12px] text-muted" data-testid="demand-lines">
+        <span className="flex items-baseline gap-1">contract <Valued v={p.contractKva} dot /></span>
+        <span className="flex items-baseline gap-1">billed floor <Valued v={p.billingFloorKva} dot /></span>
+      </div>
       <div className="h-[70px]" role="img" aria-label="Plant demand stays under the contract demand in every slot.">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart {...common}>
@@ -140,6 +145,7 @@ export function PlanCharts(p: Props) {
             {noTip}
             <Line dataKey="kva" type="stepAfter" stroke="var(--electric)" dot={false} isAnimationActive={false} />
             {p.contractKva && <ReferenceLine y={p.contractKva.value} stroke="var(--peak)" strokeDasharray="4 3" />}
+            <ReferenceLine y={p.billingFloorKva.value} stroke="var(--muted)" strokeDasharray="2 3" />
             {cursor}
           </ComposedChart>
         </ResponsiveContainer>

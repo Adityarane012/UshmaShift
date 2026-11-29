@@ -19,6 +19,7 @@ export function DiffSummary({ diff, delays, onDismiss }: { diff: PlanDiffOut; de
       <span className="flex items-center gap-1 text-muted">cost <Valued v={diff.cost_rs_per_day} count fromZero /></span>
       <span className="flex items-center gap-1 text-muted">fuel <Valued v={diff.fuel_gj_per_day} /></span>
       <span className="flex items-center gap-1 text-muted">electricity <Valued v={diff.hp_elec_kwh_per_day} /></span>
+      <span className="flex items-center gap-1 text-muted">demand charge <Valued v={diff.demand_charge_rs_per_day} /></span>
       <button type="button" onClick={onDismiss} className="ml-auto min-h-9 rounded-md px-2 text-muted underline">Back to the original plan</button>
     </motion.div>
   );

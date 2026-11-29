@@ -26,6 +26,13 @@ export function VerdictCard({ v, window, tariff, offline }: { v: PlanView; windo
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={v.state} {...fade} data-verdict-state={v.state} data-testid="verdict-card"
         className={`card border-2 p-5 ${LOOK[v.state]}`} aria-live="polite">
+        {v.sizeLimit && v.state !== "not_yet" && (
+          <p className="mb-1 font-display text-[18px] font-semibold leading-6" data-testid="verdict-size">
+            {v.sizeLimit === "demand_charge"
+              ? <>Yes up to <Valued v={v.hp} size="M" /> of heat pump; beyond that, not yet.</>
+              : <>Yes up to <Valued v={v.hp} size="M" /> of heat pump; the contract demand allows no more.</>}
+          </p>
+        )}
         <h2 className="font-display text-[22px] font-semibold leading-[28px]" data-testid="verdict-headline">
           {v.state === "go" && <>Go. Pays back in <Valued v={v.payback} size="M" /> at your quote.</>}
           {v.state === "go_if_at_most" && <>Go if the installed price is ≤ <Valued v={v.breakeven} size="M" />.</>}
@@ -56,11 +63,24 @@ export function VerdictCard({ v, window, tariff, offline }: { v: PlanView; windo
             <dt className="text-muted">Electricity added</dt>
             <dd className="flex flex-wrap items-baseline gap-x-3"><Valued v={v.elecKwh} /><Valued v={v.elecRs} /></dd>
           </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3" data-testid="verdict-demand">
+            <dt className="text-muted">Demand charge added</dt>
+            <dd><Valued v={v.demandRs} /></dd>
+          </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-2">
             <dt className="font-semibold">Net</dt>
             <dd><Valued v={v.net} size="M" count /></dd>
           </div>
         </dl>
+
+        {v.sizeLimit === "demand_charge" && v.state !== "not_yet" && (
+          <p className="mt-4 text-[13px]" data-testid="verdict-beyond">
+            <span className="text-muted">The whole design, </span><Valued v={v.plannedHp} />
+            <span className="text-muted">, would net </span><Valued v={v.plannedNet} />
+            <span className="text-muted"> after its demand charge.</span>
+            {v.fullSizeCoal && <> Above <Valued v={v.fullSizeCoal} /> coal the whole design pays more than the part.</>}
+          </p>
+        )}
 
         {v.flip && v.flipDirection && (
           <p className="mt-4 text-[13px]" data-testid="verdict-flip">

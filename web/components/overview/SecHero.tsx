@@ -10,7 +10,7 @@ import type { Valued as V } from "@/lib/types";
 const STAGES = [
   { id: "base", label: "Today" },
   { id: "s12", label: "After boiler fixes and effluent recovery" },
-  { id: "s3", label: "Plus a heat pump and tank" },
+  { id: "s3_recommended", label: "Plus the heat pump the Planner recommends" },
 ] as const;
 
 const W = 600;
@@ -43,6 +43,9 @@ export function SecHero({ sec }: { sec: Record<string, V> }) {
           </li>
         ))}
       </ol>
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-[12px] text-muted" data-testid="sec-full-size">
+        With the full heat-pump design instead: <Valued v={sec.s3} />
+      </p>
     </motion.section>
   );
 }

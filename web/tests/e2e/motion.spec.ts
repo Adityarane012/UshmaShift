@@ -26,13 +26,13 @@ test("the hero scrubs a day: night, solar hours, evening peak", async ({ page })
   await expect(clockText(page)).toHaveText(/^1[12]:\d\d$/);
   await expect(hero).toContainText("Solar hours");
   await expect(hero).toContainText("HEAT PUMP ON");
-  await expect(hero.getByText("₹581", { exact: false })).toBeVisible();   // the engine's solar ₹/GJ
+  await expect(hero.getByText("₹651", { exact: false })).toBeVisible();   // the engine's solar ₹/GJ, with wheeling
 
   await scrubTo(page, 0.85);                                          // ~20:24
   await expect(clockText(page)).toHaveText(/^20:\d\d$/);
   await expect(hero).toContainText("Evening peak");
   await expect(hero).toContainText("HEAT PUMP OFF");
-  await expect(hero.getByText("₹872", { exact: false })).toBeVisible();
+  await expect(hero.getByText("₹941", { exact: false })).toBeVisible();
 
   // past the hero, the final frame
   await page.locator("#final").scrollIntoViewIfNeeded();
