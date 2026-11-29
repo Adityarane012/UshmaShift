@@ -35,6 +35,8 @@ def test_tariff_loads(tariff, flat_tariff):
         assert tariff.inputs[name].provenance == "assumption", name
     assert "347" in tariff.inputs["billing_floor_frac"].source
     assert flat_tariff.demand_rs_per_kva_month is None and flat_tariff.billing_floor_frac == 0
+    assert set(tariff.multipliers) == {"annual_average", "apr_sep", "oct_mar"}
+    assert [w.name for w in flat_tariff.windows] == ["flat"]
 
 
 def test_contract_demand_is_the_smallest_round_value_over_the_heat_pump_peak(plant):
@@ -43,8 +45,6 @@ def test_contract_demand_is_the_smallest_round_value_over_the_heat_pump_peak(pla
     assert plant.contract_kva == 250
     assert plant.inputs["contract_kva"].provenance == "assumption"
     assert config.config_key("contract_kva") == "plant.electricity.contract_demand_kva"
-    assert set(tariff.multipliers) == {"annual_average", "apr_sep", "oct_mar"}
-    assert [w.name for w in flat_tariff.windows] == ["flat"]
 
 
 def test_recipes_load(plant):

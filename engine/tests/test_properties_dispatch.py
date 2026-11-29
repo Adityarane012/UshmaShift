@@ -602,7 +602,7 @@ def test_metamorphic_10_totals_and_diff_carry_fuel_electricity_and_rupees_as_sep
         assert "cost_rs" in names and "fuel_gj" in names and "hp_elec_kwh" in names
     t = [f.name for f in dataclasses.fields(DispatchTotals)]
     assert [n for n in t if n.endswith("_gj")] == ["fuel_gj"]                      # one fuel figure, in GJ
-    assert {n for n in t if n.endswith("_rs")} == {"cost_rs", "fuel_cost_rs", "electricity_cost_rs"}
+    assert {n for n in t if n.endswith("_rs")} == {"cost_rs", "fuel_cost_rs", "electricity_cost_rs", "demand_charge_rs"}
     assert [n for n in t if n.endswith("_kwh")] == ["hp_elec_kwh"]                 # the only electric energy field
     for cls in (DispatchSlot,):
         assert not any(w in f.name for f in dataclasses.fields(cls) for w in ("saving", "saved", "energy"))

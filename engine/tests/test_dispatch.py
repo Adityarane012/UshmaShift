@@ -78,8 +78,10 @@ def test_baselines_are_physical(inp):
 
 
 def test_beats_both_baselines_on_rupees(inp, solved):
+    """With wheeling and the demand charge (D47), running whenever there is demand costs more than having no heat pump."""
     a, b = dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp)
-    assert solved.totals.cost_rs < b.totals.cost_rs < a.totals.cost_rs
+    assert solved.totals.cost_rs < a.totals.cost_rs < b.totals.cost_rs
+
 
 
 def test_all_strategies_serve_the_same_heat(inp, solved):
@@ -90,26 +92,36 @@ def test_all_strategies_serve_the_same_heat(inp, solved):
 
 
 def test_storage_costs_energy_it_never_saves_any(inp, solved):
-    """Invariant 2: against run-on-demand the plan uses MORE electricity, not less. The gain is rupees."""
-    b = dispatch.baseline_run_on_demand(inp)
+    """The tank adds standing loss: the plan makes more heat than it delivers, never less (invariant 2)."""
     assert solved.totals.tank_loss_kwh_th > 0
-    assert solved.totals.hp_elec_kwh > b.totals.hp_elec_kwh
-    assert solved.totals.cost_rs < b.totals.cost_rs
+    served = (sum(inp.eligible_kwh_th) - sum(inp.recovered_kwh_th) + sum(inp.boiler_only_kwh_th) + sum(inp.non_recipe_kwh_th))
+    assert solved.totals.hp_heat_kwh_th + solved.totals.boiler_heat_kwh_th == pytest.approx(
+        served + solved.totals.tank_loss_kwh_th, abs=1e-3)
+    assert solved.totals.cost_rs < dispatch.baseline_run_on_demand(inp).totals.cost_rs
+
 
 
 def test_plan_shape_on_reference_prices(inp, solved, tariff):
-    """D26: always in solar hours, never in the evening peak, night is marginal."""
+    """D47: at ₹9 coal the heat pump runs through solar hours at the size that fits under the billing floor, never in the
+    evening peak, and no longer at night (the normal-hours price plus wheeling is above the coal price)."""
     window = lambda s: tariff_mod.window_at(tariff, s.slot * 15)
     solar = [s for s in solved.slots if window(s) == "solar"]
-    peak = [s for s in solved.slots if window(s) == "peak"]
-    assert all(s.hp_kw_th == pytest.approx(inp.hp_kw_th_max) for s in solar)
-    assert all(s.hp_kw_th == pytest.approx(0, abs=1e-6) for s in peak)
-    assert sum(s.tank_to_process_kw_th for s in peak) > 0              # the tank carries the evening
-    assert any("Heat pump at full capacity" in b for b in solved.binding)
+    others = [s for s in solved.slots if window(s) != "solar"]
+    fits_kw_th = (inp.billing_floor_kva - inp.base_kva[0]) * inp.pf * inp.cop
+    assert fits_kw_th < inp.hp_kw_th_max
+    assert all(s.hp_kw_th == pytest.approx(fits_kw_th, rel=1e-5) for s in solar)
+    assert all(s.hp_kw_th == pytest.approx(0, abs=1e-6) for s in others)
+    assert sum(s.tank_to_process_kw_th for s in solved.slots if window(s) == "peak") > 0     # the tank still carries evening heat
+    assert "Billed demand (188 kVA) limits the heat pump in 32 slots" in solved.binding
 
 
-def test_tank_shaves_the_boiler_peak(inp, solved):
-    assert solved.totals.peak_boiler_output_kw_th < 0.5 * dispatch.baseline_no_heat_pump(inp).totals.peak_boiler_output_kw_th
+
+def test_the_plan_lowers_the_boiler_peak(inp, solved):
+    """The demand charge caps the heat pump, so the boiler's peak falls, but far less than with an uncapped heat pump."""
+    assert solved.totals.peak_boiler_output_kw_th < dispatch.baseline_no_heat_pump(inp).totals.peak_boiler_output_kw_th
+    assert solved.totals.peak_boiler_output_kw_th < dispatch.solve(dataclasses.replace(
+        inp, hp_kw_th_max=0.0)).totals.peak_boiler_output_kw_th
+
 
 
 def test_no_slot_charges_and_discharges_at_once(solved):
@@ -186,15 +198,18 @@ def test_flat_tariff_with_small_heat_pump_still_gains_by_filling_the_tank_off_pe
 
 
 def test_no_tank_means_run_only_where_cheaper(inp):
-    p = dispatch.solve(dataclasses.replace(inp, tank_capacity_kwh_th=0.0))
-    assert_physical(dataclasses.replace(inp, tank_capacity_kwh_th=0.0), p)
+    """Price against price, so the demand charge is switched off here; its own cases are below."""
+    bare = dataclasses.replace(inp, tank_capacity_kwh_th=0.0, demand_rs_per_kva_day=0.0)
+    p = dispatch.solve(bare)
+    assert_physical(bare, p)
     assert all(s.hp_to_tank_kw_th == 0 and s.tank_to_process_kw_th == 0 and s.tank_soc_kwh_th == 0 for s in p.slots)
     for s in p.slots:
         need = s.demand_eligible_kw_th - s.recovered_kw_th
         cheaper = s.price_rs_per_kwh / inp.cop < inp.boiler_rs_per_kwh_th
         # CBC reports about seven significant digits, hence the tolerance
         assert s.hp_kw_th == pytest.approx(min(need, inp.hp_kw_th_max) if cheaper else 0.0, abs=1e-3)
-    assert p.totals.cost_rs <= dispatch.baseline_run_on_demand(inp).totals.cost_rs
+    assert p.totals.cost_rs <= dispatch.baseline_run_on_demand(bare).totals.cost_rs
+
 
 
 def test_no_heat_pump_capacity_equals_baseline_a(inp):
@@ -225,17 +240,20 @@ def test_dear_coal_runs_the_heat_pump_even_in_the_evening(plant, tariff, plan, r
 
 
 def test_night_running_flips_with_the_coal_price(plant, tariff, plan, ref_day):
-    """The night margin is thin (D26). Just below the flip the heat pump keeps to solar hours."""
+    """With wheeling, normal-hours heat costs 9.7368 / 3.5 = ₹2.782 per kWh_th, which coal matches near ₹9.43/kg (D47).
+    Below that the heat pump keeps to solar hours."""
     night = lambda p: sum(s.hp_kw_th for s in p.slots[:36])
-    low = dispatch.solve(_at_coal_price(plant, tariff, plan, ref_day, 8.0))
-    high = dispatch.solve(_at_coal_price(plant, tariff, plan, ref_day, 9.0))
+    low = dispatch.solve(_at_coal_price(plant, tariff, plan, ref_day, 9.0))
+    high = dispatch.solve(_at_coal_price(plant, tariff, plan, ref_day, 10.0))
     assert night(low) == pytest.approx(0, abs=1e-4) and night(high) > 0
     assert sum(s.hp_kw_th for s in low.slots[36:68]) > 0                 # still runs 09–17
 
 
+
 def test_at_the_flip_price_the_answer_is_stable(plant, tariff, plan, ref_day):
-    flip = _at_coal_price(plant, tariff, plan, ref_day, 8.613)
+    flip = _at_coal_price(plant, tariff, plan, ref_day, 9.435)
     assert dispatch.solve(flip) == dispatch.solve(flip)
+
 
 
 def test_contract_demand_below_the_plants_own_load_is_infeasible_in_plain_words(inp):
@@ -273,19 +291,23 @@ def test_demand_above_boiler_rating_is_a_warning_not_a_failure():
 
 
 def test_zero_demand_day(inp):
+    """No heat wanted: nothing runs and nothing burns. The plant still pays its demand charge (D47)."""
     idle = dataclasses.replace(inp, eligible_kwh_th=(0.0,) * 96, boiler_only_kwh_th=(0.0,) * 96,
                                recovered_kwh_th=(0.0,) * 96, non_recipe_kwh_th=(0.0,) * 96)
     for strategy in STRATEGIES:
         p = strategy(idle)
-        assert p.status == "optimal" and p.totals.cost_rs == pytest.approx(0, abs=1e-6)
+        assert p.status == "optimal" and p.totals.fuel_gj == 0 and p.totals.hp_elec_kwh == pytest.approx(0, abs=1e-6)
+        assert p.totals.cost_rs == pytest.approx(p.totals.demand_charge_rs)
+        assert p.totals.demand_charge_rs == pytest.approx(inp.demand_rs_per_kva_day * inp.billing_floor_kva)
         assert p.warnings == () and p.message == ""
+
 
 
 def test_seasonal_prices_reach_the_dispatcher(plant, tariff, plan, ref_day, inp):
     season = tariff_mod.season_for_month(tariff, 11)
     winter = dispatch.build_input(plant, tariff, ref_day, plan.recovered_gj_per_day, season=season)
     assert season == "oct_mar"
-    assert winter.price_rs_per_kwh[40] == pytest.approx(8.44 / 0.95 * 0.75)
+    assert winter.price_rs_per_kwh[40] == pytest.approx((8.44 * 0.75 + 0.81) / 0.95)
     assert dispatch.solve(winter).totals.cost_rs < dispatch.solve(inp).totals.cost_rs
 
 
@@ -459,18 +481,33 @@ def test_property_every_seeded_day_solves_and_wins(plant, tariff, plan, recipe_b
 
 
 def test_binding_counts_match_the_slots(inp, solved):
-    """The 'full capacity' count is every slot the heat pump sits at its size, despite solver rounding.
-    Reference day: 59 slots, most of 00:00–17:00."""
-    at_size = sum(1 for s in solved.slots if s.hp_kw_th >= inp.hp_kw_th_max * (1 - 1e-6))
-    assert at_size == 59
-    assert f"Heat pump at full capacity (645 kW_th) in {at_size} slots" in solved.binding
+    """The count is every demand-window slot the heat pump sits at the billed demand, despite solver rounding:
+    reference day, the 32 solar slots."""
+    at_billed = sum(1 for s in solved.slots if s.hp_kw_th > 1e-6 and s.plant_kva >= solved.totals.billed_kva * (1 - 1e-6))
+    assert at_billed == 32
+    assert f"Billed demand ({solved.totals.billed_kva:.0f} kVA) limits the heat pump in {at_billed} slots" in solved.binding
 
 
-def test_below_the_night_flip_the_heat_pump_does_exactly_the_planners_job(plant, tariff, plan, ref_day):
-    """At ₹8/kg coal the heat pump runs only 09–17 at full size: 645 kW_th × 8 h = the planner's 18.6 GJ.
+def test_full_capacity_count_matches_the_slots_without_a_demand_charge(inp):
+    p = dispatch.solve(dataclasses.replace(inp, demand_rs_per_kva_day=0.0, billing_floor_kva=0.0))
+    at_size = sum(1 for s in p.slots if s.hp_kw_th >= inp.hp_kw_th_max * (1 - 1e-6))
+    assert at_size > 0 and f"Heat pump at full capacity (645 kW_th) in {at_size} slots" in p.binding
+
+
+
+def test_without_a_demand_charge_the_heat_pump_does_exactly_the_planners_job(inp, plan):
+    """At ₹9 coal and no demand charge the heat pump runs only 09–17 at full size: 645 kW_th × 8 h = the planner's 18.6 GJ.
     The two models agree when they make the same assumption about running hours (D18)."""
-    p = dispatch.solve(_at_coal_price(plant, tariff, plan, ref_day, 8.0))
+    p = dispatch.solve(dataclasses.replace(inp, demand_rs_per_kva_day=0.0, billing_floor_kva=0.0))
     assert p.totals.hp_heat_kwh_th / KWH_PER_GJ == pytest.approx(plan.hp_heat_gj_per_day, rel=0.002)
+
+
+def test_with_the_demand_charge_the_heat_pump_stops_at_the_size_that_fits(inp, solved):
+    """Floor 187.5 kVA less the plant's own 52.6 leaves 134.9 kVA: 134.9 x 0.95 x 3.5 = 448 kW_th for the 8 solar hours."""
+    fits_kw_th = (inp.billing_floor_kva - inp.base_kva[0]) * inp.pf * inp.cop
+    assert fits_kw_th == pytest.approx(448.4, abs=0.1)
+    assert solved.totals.hp_heat_kwh_th == pytest.approx(fits_kw_th * 8, rel=1e-5)
+
 
 
 # =====================================================================================================================
@@ -852,9 +889,12 @@ def test_baseline_a_numbers_do_not_depend_on_how_far_under_the_contract_the_plan
 
 
 def test_baseline_a_reference_day_under_the_contract_keeps_its_spec_cost(inp):
-    # SPEC §9 / test_scenarios: the reference day's baseline (a) costs 43,994 rs per day, optimal.
+    # Coal for the day is unchanged at 43,994 rs; the demand charge on the 187.5 kVA floor is added: 187.5 x 650 / (365/12) = 4,007.
     a = dispatch.baseline_no_heat_pump(inp)
-    assert a.status == "optimal" and a.totals.cost_rs == pytest.approx(43994, abs=1)
+    assert a.status == "optimal" and a.totals.fuel_cost_rs == pytest.approx(43994, abs=1)
+    assert a.totals.demand_charge_rs == pytest.approx(4007, abs=1)
+    assert a.totals.cost_rs == pytest.approx(43994 + 4007, abs=2)
+
 
 
 @pytest.mark.parametrize("change", [
@@ -1012,14 +1052,14 @@ def test_halving_the_slot_length_keeps_energy_and_changes_only_power():
 
 
 def test_output_field_names_carry_units_and_totals_are_not_one_energy_number():
-    # Invariant 6 and 2: no bare 'energy', 'cost' or 'power'; the diff has three separate deltas.
-    allowed = re.compile(r"(_kwh_th|_kw_th|_kw_e|_kwh|_kva|_rs|_rs_per_kwh|_gj|_t|_h|_c|_per_slot|_frac|_eff|_rs_per_kwh_th|_t_per_gj|_t_per_mwh)(_max)?$")
-    dimensionless = {"slot", "strategy", "status", "message", "slots", "totals", "warnings", "binding", "cop", "pf", "changed_slots"}
+    # Invariant 6 and 2: no bare 'energy', 'cost' or 'power'; the diff keeps its deltas separate; the demand charge is the part of the rupees it shows (D47).
+    allowed = re.compile(r"(_kwh_th|_kw_th|_kw_e|_kwh|_kva|_rs|_rs_per_kwh|_gj|_t|_h|_c|_per_slot|_frac|_eff|_rs_per_kwh_th|_t_per_gj|_t_per_mwh|_rs_per_kva_day)(_max)?$")
+    dimensionless = {"slot", "strategy", "status", "message", "slots", "totals", "warnings", "binding", "cop", "pf", "changed_slots", "md_slots"}
     for cls in (DispatchInput, DispatchSlot, DispatchTotals, PlanDiff):
         for f in dataclasses.fields(cls):
             assert f.name in dimensionless or allowed.search(f.name), f"{cls.__name__}.{f.name} has no unit suffix"
             assert f.name not in {"energy", "cost", "power", "energy_saved", "kwh_saved"}
-    assert [f.name for f in dataclasses.fields(PlanDiff)] == ["changed_slots", "cost_rs", "fuel_gj", "hp_elec_kwh"]
+    assert [f.name for f in dataclasses.fields(PlanDiff)] == ["changed_slots", "cost_rs", "fuel_gj", "hp_elec_kwh", "demand_charge_rs"]
 
 
 # ------------------------------------------------------------------ warnings, not constraints (L142-144, D28)
