@@ -25,6 +25,9 @@ def test_tariff_loads(tariff, flat_tariff):
     assert (tariff.windows[1].start_min, tariff.windows[1].end_min) == (540, 1020)
     assert tariff.verified is False
     assert tariff.demand_rs_per_kva_month == 650.0   # MERC order p.100 (D39)
+    assert tariff.wheeling_rs_per_kvah == 0.81       # MERC order p.100 (D47)
+    wheeling = tariff.inputs["wheeling_rs_per_kvah"]
+    assert wheeling.provenance == "benchmark" and "p.100" in wheeling.source
     assert set(tariff.multipliers) == {"annual_average", "apr_sep", "oct_mar"}
     assert [w.name for w in flat_tariff.windows] == ["flat"]
 

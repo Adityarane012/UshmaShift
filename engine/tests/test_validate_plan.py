@@ -582,7 +582,7 @@ def _config_for(scenario: dict):
 
 def _inputs_from_scenario(scenario: dict, base_kva: tuple[float, ...] = ()) -> vp.PlanInputs:
     """Validator inputs from config/ (plant, tariff, scenario overrides) plus the compiled demand series from the scenario file.
-    Price per slot = energy_rs_per_kvah / pf x multiplier(window, season)  (SPEC section 1); tank capacity = m3 x 1.163 x dT (section 4);
+    Price per slot = (energy_rs_per_kvah x multiplier(window, season) + wheeling_rs_per_kvah) / pf  (SPEC section 1, D47); tank capacity = m3 x 1.163 x dT (section 4);
     non-recipe heat = non_recipe_heat_gj_per_day x 277.78 / slots_per_day as a per-slot power (D30). Recovered heat has no independent
     source in a scenario file, so it is not supplied here (the plan's own value is used in the balance)."""
     plant, tariff, contract_kva = _config_for(scenario)
@@ -596,7 +596,7 @@ def _inputs_from_scenario(scenario: dict, base_kva: tuple[float, ...] = ()) -> v
     for t in range(n):
         minute = t * slot_minutes
         window = next(w for w in tariff.windows if w.start_min <= minute < w.end_min)
-        price.append(tariff.energy_rs_per_kvah / plant.pf * multipliers[window.name])
+        price.append((tariff.energy_rs_per_kvah * multipliers[window.name] + tariff.wheeling_rs_per_kvah) / plant.pf)
     return vp.PlanInputs(
         slot_h=slot_h, eligible_kw_th=eligible, boiler_only_kw_th=_values(demand["boiler_only_kw_th"]),
         non_recipe_kw_th=(plant.non_recipe_heat_gj_per_day * vp.KWH_PER_GJ / n / slot_h,) * n, price_rs_per_kwh=tuple(price),
@@ -770,14 +770,16 @@ def test_scenario_plant_echo_matches_config(path):
 
 @pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: Path(p).stem)
 def test_scenario_tariff_windows_match_spec_section_1(path):
-    """price_rs_per_kwh(window) = energy_rs_per_kvah / pf x multiplier, from config/tariffs; the 8.44 / 0.95 = 8.8842 normal price is typed by hand."""
+    """price_rs_per_kwh(window) = (energy x multiplier + wheeling) / pf, from config/tariffs; the (8.44 + 0.81) / 0.95 = 9.7368
+    normal price is typed by hand (SPEC section 1, D47)."""
     scenario = _utf8_json(path)
     if "dispatch" not in scenario:
         pytest.skip("no dispatch plan in this file")
     plant, tariff, _ = _config_for(scenario)
-    assert tariff.energy_rs_per_kvah / plant.pf == pytest.approx(8.8842, abs=1e-4)
+    assert (tariff.energy_rs_per_kvah + tariff.wheeling_rs_per_kvah) / plant.pf == pytest.approx(9.7368, abs=1e-4)
     for window in scenario["tariff"]["windows"]:
-        want = tariff.energy_rs_per_kvah / plant.pf * tariff.multipliers[scenario["tariff"]["season"]][window["name"]]
+        multiplier = tariff.multipliers[scenario["tariff"]["season"]][window["name"]]
+        want = (tariff.energy_rs_per_kvah * multiplier + tariff.wheeling_rs_per_kvah) / plant.pf
         assert window["price_rs_per_kwh"]["value"] == pytest.approx(want, rel=1e-8)
 
 

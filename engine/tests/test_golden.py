@@ -5,12 +5,23 @@ engine is wrong — do not edit the number (engine/CLAUDE.md).
 """
 import pytest
 
-from ushma import boiler, carbon, config, heatpump, pinch, recipes, tariff as tariff_mod
+from ushma import boiler, carbon, config, heatpump, pinch, planner, recipes, tariff as tariff_mod
 from ushma.types import Stream
 from ushma.units import CP_WATER_MJ_PER_T_K
 
 LAKH = 1e5
 CRORE = 1e7
+
+
+@pytest.fixture(scope="module")
+def tariff(plant):
+    """SPEC section 9 is the energy-only reference (D47): the tariff without wheeling or demand charge."""
+    return tariff_mod.energy_only(config.load_tariff(plant.tariff_id))
+
+
+@pytest.fixture(scope="module")
+def plan(plant, tariff):
+    return planner.staged(plant, tariff)
 
 
 def _hp_rs_per_gj(plant, tariff, window):

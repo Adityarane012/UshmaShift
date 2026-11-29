@@ -3,11 +3,45 @@ import pytest
 from ushma import tariff as tariff_mod
 
 
+# MERC Case 75 of 2025, p.100, HT I(A), FY 2026-27: energy 8.44 and wheeling 0.81 Rs/kVAh. ToD is a percentage of the
+# energy charge (Table 8, pp.76-77), so wheeling is the same in every window (D47). Typed from the order.
+ENERGY, WHEELING, PF = 8.44, 0.81, 0.95
+
+
+def _paid(multiplier):
+    return (ENERGY * multiplier + WHEELING) / PF
+
+
 def test_price_per_window(tariff):
-    base = 8.44 / 0.95
-    assert tariff_mod.price_rs_per_kwh(tariff, "normal", 0.95) == pytest.approx(base)
-    assert tariff_mod.price_rs_per_kwh(tariff, "solar", 0.95) == pytest.approx(base * 0.80)
-    assert tariff_mod.price_rs_per_kwh(tariff, "peak", 0.95) == pytest.approx(base * 1.20)
+    assert tariff_mod.price_rs_per_kwh(tariff, "normal", PF) == pytest.approx(_paid(1.00))
+    assert tariff_mod.price_rs_per_kwh(tariff, "solar", PF) == pytest.approx(_paid(0.80))
+    assert tariff_mod.price_rs_per_kwh(tariff, "peak", PF) == pytest.approx(_paid(1.20))
+
+
+def test_wheeling_is_added_in_every_slot(tariff):
+    paid = tariff_mod.slot_prices_rs_per_kwh(tariff, PF)
+    energy = tariff_mod.slot_prices_rs_per_kwh(tariff_mod.energy_only(tariff), PF)
+    assert len(paid) == len(energy) == 96
+    assert all(a - b == pytest.approx(WHEELING / PF) for a, b in zip(paid, energy))
+
+
+@pytest.mark.parametrize("season", ["annual_average", "apr_sep", "oct_mar"])
+@pytest.mark.parametrize("window", ["normal", "solar", "peak"])
+def test_time_of_day_does_not_touch_wheeling(tariff, season, window):
+    m = tariff.multipliers[season][window]
+    got = tariff_mod.price_rs_per_kwh(tariff, window, PF, season)
+    assert got == pytest.approx((ENERGY * m + WHEELING) / PF)
+    if m != 1.0:
+        assert got != pytest.approx((ENERGY + WHEELING) * m / PF)      # the multiplier is not applied to wheeling
+
+
+def test_energy_only_is_the_golden_reference_view(tariff):
+    """SPEC section 9 rows are the energy charge alone: no wheeling, no demand charge. The tariff itself is untouched."""
+    bare = tariff_mod.energy_only(tariff)
+    assert bare.wheeling_rs_per_kvah == 0.0 and bare.demand_rs_per_kva_month is None
+    assert (bare.windows, bare.multipliers, bare.energy_rs_per_kvah) == (tariff.windows, tariff.multipliers, ENERGY)
+    assert tariff.wheeling_rs_per_kvah == WHEELING and tariff.demand_rs_per_kva_month == 650.0
+    assert tariff_mod.price_rs_per_kwh(bare, "normal", PF) == pytest.approx(ENERGY / PF)
 
 
 def test_lower_pf_costs_more_per_kwh(tariff):
@@ -34,14 +68,13 @@ def test_window_hours(tariff):
 
 
 def test_slot_prices(tariff):
-    prices = tariff_mod.slot_prices_rs_per_kwh(tariff, 0.95)
+    prices = tariff_mod.slot_prices_rs_per_kwh(tariff, PF)
     assert len(prices) == 96
-    base = 8.44 / 0.95
-    assert prices[35] == pytest.approx(base)          # 08:45
-    assert prices[36] == pytest.approx(base * 0.80)   # 09:00
-    assert prices[67] == pytest.approx(base * 0.80)   # 16:45
-    assert prices[68] == pytest.approx(base * 1.20)   # 17:00
-    assert sum(1 for p in prices if p == pytest.approx(base * 0.80)) == 32
+    assert prices[35] == pytest.approx(_paid(1.00))   # 08:45
+    assert prices[36] == pytest.approx(_paid(0.80))   # 09:00
+    assert prices[67] == pytest.approx(_paid(0.80))   # 16:45
+    assert prices[68] == pytest.approx(_paid(1.20))   # 17:00
+    assert sum(1 for p in prices if p == pytest.approx(_paid(0.80))) == 32
 
 
 def test_seasonal_multipliers(tariff):
@@ -50,10 +83,11 @@ def test_seasonal_multipliers(tariff):
     assert tariff_mod.season_for_month(tariff, 6) == "apr_sep"
     winter = tariff_mod.price_rs_per_kwh(tariff, "solar", 0.95, "oct_mar")
     summer = tariff_mod.price_rs_per_kwh(tariff, "solar", 0.95, "apr_sep")
-    assert winter == pytest.approx(8.44 / 0.95 * 0.75)
-    assert summer == pytest.approx(8.44 / 0.95 * 0.85)
+    assert winter == pytest.approx(_paid(0.75))
+    assert summer == pytest.approx(_paid(0.85))
 
 
 def test_flat_tariff_has_no_time_signal(flat_tariff):
     assert len(set(tariff_mod.slot_prices_rs_per_kwh(flat_tariff, 0.95))) == 1
     assert tariff_mod.season_for_month(flat_tariff, 11) == "annual_average"
+    assert flat_tariff.wheeling_rs_per_kvah == 0.0      # the test tariff states none, so none is charged

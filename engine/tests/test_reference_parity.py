@@ -8,11 +8,24 @@ from pathlib import Path
 
 import pytest
 
+from ushma import config, planner, tariff as tariff_mod
+
 _PATH = Path(__file__).resolve().parents[2] / "reference" / "golden.py"
 _spec = importlib.util.spec_from_file_location("golden_reference", _PATH)
 golden = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = golden      # dataclasses needs the module registered
 _spec.loader.exec_module(golden)
+
+
+@pytest.fixture(scope="module")
+def tariff(plant):
+    """SPEC section 9 is the energy-only reference (D47): the tariff without wheeling or demand charge."""
+    return tariff_mod.energy_only(config.load_tariff(plant.tariff_id))
+
+
+@pytest.fixture(scope="module")
+def plan(plant, tariff):
+    return planner.staged(plant, tariff)
 
 
 def test_staged_matches_reference(plan):
