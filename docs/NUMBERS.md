@@ -8,6 +8,7 @@ Before quoting a rupee figure, quote its conditions:
 - The billed-demand rule is an assumption (Circular 347, not read) and its eleven-month ratchet is not modelled.
 - The plant is assumed to hold a 250 kVA HT contract with or without a heat pump. Its own peak is LT scale.
 - Duties, taxes, capital and maintenance are not in any saving. These are not net bill savings.
+- "No heat pump" is the plant after the boiler fixes and effluent recovery, not the plant as it runs now.
 - Problem-statement facts from outside sources are in PROJECT.md section 2, not here.
 
 Sources, as abbreviated below:

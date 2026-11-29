@@ -135,7 +135,7 @@ Every figure is in `docs/NUMBERS.md` (engine-generated, D47). All are simulated 
    ₹12 → the whole 645 kW_th pays. **Say the condition aloud:** this room under the demand charge is free only if the plant
    already holds the contract demand; if it takes it for the heat pump, the answer changes.
 8. **Close:** SEC 15.5 → 12.1 → 10.0 MJ/kg with the recommended heat pump; 30-day evaluation: median ₹1,355 a day against
-   today's plant, 0 of 600 days worse; "every number tagged."
+   no heat pump (after boiler fixes and effluent recovery), 0 of 600 days worse; "every number tagged."
 
 ## 10. Build plan — **exam-aware** (Nov 11 → Dec 7)
 Aditya's end-sem exams: **19, 23, 25, 27 Nov; 2, 3 Dec**. Teammates: add yours to this table.

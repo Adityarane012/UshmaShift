@@ -346,6 +346,7 @@ def numbers_markdown(payloads: Mapping[str, Mapping[str, Any]], reports: Mapping
         f"- The plant is assumed to hold a {plant.contract_kva:.0f} kVA HT contract with or without a heat pump. Its own "
         "peak is LT scale.",
         "- Duties, taxes, capital and maintenance are not in any saving. These are not net bill savings.",
+        "- \"No heat pump\" is the plant after the boiler fixes and effluent recovery, not the plant as it runs now.",
         "- Problem-statement facts from outside sources are in PROJECT.md section 2, not here.",
         "",
         "Sources, as abbreviated below:",

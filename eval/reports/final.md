@@ -51,7 +51,8 @@ Rupees are coal, heat-pump electricity with wheeling, and the demand charge. Mov
 
 **Read these two together.** Against (b) the dispatcher now **burns more coal** and uses less electricity: running whenever there is
 demand buys electricity that costs more than the coal it saves, and raises billed demand. (b) is also dearer than having no heat pump
-at all, so a saving against (b) is not a saving over today's plant. The comparison with today's plant is (a).
+at all, so a saving against (b) is not a saving over having no heat pump. The comparison that matters is (a). Both baselines
+already include the boiler fixes and effluent recovery (Stages 1 and 2): (a) is not the plant as it runs now.
 Location-based CO2 is not computed by the harness.
 
 ### What each strategy costs
@@ -99,7 +100,7 @@ because every simulated day reaches the same peak. A plant whose days differ mor
 
 - The result depends mainly on the contract demand, which is an assumption. The floor is demand the plant pays for anyway; the
   heat pump is free to use it, and at these prices it does not pay to go above it.
-- **No floor:** billing the recorded demand only, the heat pump never runs. Against today's plant the saving is zero.
+- **No floor:** billing the recorded demand only, the heat pump never runs. Against no heat pump (after those fixes) the saving is zero.
 - **150 kVA** is under the LT limit (Supply Code 2021, Reg. 3.2(b)); it is a what-if priced at HT rates.
 
 ## 3. Detectors [simulated]
