@@ -170,10 +170,13 @@ class Tariff:
     billing_basis: str
     energy_rs_per_kvah: float
     windows: tuple[TariffWindow, ...]
-    multipliers: Mapping[str, Mapping[str, float]]   # season -> window name -> multiplier
+    multipliers: Mapping[str, Mapping[str, float]]   # season -> window name -> multiplier, on the energy charge only
     demand_rs_per_kva_month: float | None
     provenance: Provenance
     verified: bool
+    wheeling_rs_per_kvah: float = 0.0                # flat network charge on every kVAh bought, no ToD (D47)
+    # field name -> the tagged value as loaded, for values whose tag differs from the file's own (D47)
+    inputs: Mapping[str, Valued] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------- recipes and batches

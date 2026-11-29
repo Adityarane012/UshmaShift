@@ -1,9 +1,13 @@
 """Time-of-day electricity price (SPEC §1).
 
+What the plant pays per kWh is the energy charge under time-of-day, plus a flat wheeling charge (D47).
+
 Time-shifting changes rupees, never kWh (invariant 2, D4): this module prices
 energy, it does not create or remove any.
 """
 from __future__ import annotations
+
+import dataclasses
 
 from ushma.types import Tariff
 from ushma.units import MINUTES_PER_DAY, SLOTS_PER_DAY
@@ -13,13 +17,22 @@ _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
 
 
 def price_rs_per_kwh(tariff: Tariff, window: str, pf: float, season: str = ANNUAL_AVERAGE) -> float:
-    """price_rs_per_kwh = energy_rs_per_kvah / pf × multiplier(window)   [₹/kWh]  (SPEC §1).
+    """price_rs_per_kwh = (energy_rs_per_kvah × multiplier(window) + wheeling_rs_per_kvah) / pf   [₹/kWh]  (SPEC §1, D47).
 
+    The time-of-day multiplier applies to the energy charge only; wheeling is the same in every window.
     kVAh billing: kvah = kwh / pf, so a kWh costs more at a lower power factor.
     """
     if not 0 < pf <= 1:
         raise ValueError(f"pf must be in (0, 1], got {pf}")
-    return tariff.energy_rs_per_kvah / pf * tariff.multipliers[season][window]
+    return (tariff.energy_rs_per_kvah * tariff.multipliers[season][window] + tariff.wheeling_rs_per_kvah) / pf
+
+
+def energy_only(tariff: Tariff) -> Tariff:
+    """The same tariff with only the energy charge: no wheeling, no demand charge.
+
+    This is the view the golden values of SPEC §9 are stated in (the energy-only reference, D47). It is not what a plant pays.
+    """
+    return dataclasses.replace(tariff, wheeling_rs_per_kvah=0.0, demand_rs_per_kva_month=None)
 
 
 def window_at(tariff: Tariff, minute_of_day: int) -> str:

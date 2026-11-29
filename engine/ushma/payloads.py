@@ -53,7 +53,7 @@ def _valued_dict(v: Valued) -> dict[str, Any]:
 COAL = ("coal_rs_per_kg", "coal_gcv_kcal_per_kg")
 ETA_TODAY = ("boiler_eff_base", "distribution_eff_base")
 ETA_FIXED = ("boiler_eff_after_fixes", "distribution_eff_after_fixes")
-PRICE = ("tariff", "pf")
+PRICE = ("tariff", "wheeling", "pf")
 HP_ELEC = ("hp_cop", "tank_loss_per_day")
 EMISSIONS = ("fuel_ef_t_per_gj", "grid_ef_t_per_mwh")
 TOP_DOWN = ("fabric_t_per_day", "fuel_mj_per_kg_fabric") + ETA_TODAY
@@ -86,6 +86,9 @@ class Tagger:
         if "fuel_ef_t_per_gj" in self._keys:      # the factor actually used, for this plant's fuel
             self._keys["fuel_ef_t_per_gj"] = f"plant.emission_factors.{plant.fuel_type}_t_per_gj"
         self._tags["tariff"], self._keys["tariff"] = tariff.provenance, f"tariffs/{tariff.id}"
+        wheeling = tariff.inputs.get("wheeling_rs_per_kvah")         # its own tag and key (D47); none for a flat tariff
+        self._tags["wheeling"] = wheeling.provenance if wheeling else tariff.provenance
+        self._keys["wheeling"] = f"tariffs/{tariff.id}" + (".wheeling_rs_per_kvah" if wheeling else "")
         self._tags["recipes"], self._keys["recipes"] = recipes_provenance, "recipes"
         self._tags["machines"], self._keys["machines"] = plant.machines_provenance, "plant.machines"
         self._tags["base_load_shape"] = plant.base_load_shape_provenance

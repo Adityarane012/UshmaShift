@@ -228,7 +228,14 @@ def load_tariff(tariff_id: str) -> Tariff:
         multipliers[season] = {k: float(v) for k, v in table.items()}
 
     demand = d.get("demand_rs_per_kva_month")
+    inputs: dict[str, Valued] = {}
+    if "wheeling_rs_per_kvah" in d:
+        inputs["wheeling_rs_per_kvah"] = _valued(d["wheeling_rs_per_kvah"], "₹/kVAh", f"{path.name}: wheeling_rs_per_kvah")
+        if not 0 <= inputs["wheeling_rs_per_kvah"].value < float("inf"):
+            raise ValueError(f"{path.name}: wheeling_rs_per_kvah must be zero or more")
     return Tariff(
+        wheeling_rs_per_kvah=inputs["wheeling_rs_per_kvah"].value if "wheeling_rs_per_kvah" in inputs else 0.0,
+        inputs=inputs,
         id=d["id"], billing_basis=d["billing_basis"],
         energy_rs_per_kvah=float(d["energy_rs_per_kvah"]),
         windows=windows, multipliers=multipliers,
