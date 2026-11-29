@@ -181,7 +181,10 @@ def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
         headroom = max(floor − base_md, 0)
         fit_kw_th = headroom × pf × COP          cap_kw_th = (contract_demand − base_md) × pf × COP
 
-    Without a demand charge there is no floor, so headroom and fit are 0.
+        headroom_charge_rs_per_year = 12 × demand rate × headroom
+    The headroom is free only if the contract demand exists with or without the heat pump; the last figure is what it
+    costs if the plant takes the contract for the heat pump (D47).
+    Without a demand charge there is no floor, so headroom, fit and charge are 0.
     """
     profile = dispatch.base_kva_profile(plant, SLOTS_PER_DAY)
     counted = tariff_mod.md_slots(tariff, SLOTS_PER_DAY)
@@ -189,7 +192,9 @@ def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
     floor = tariff_mod.billing_floor_kva(tariff, plant.contract_kva)
     headroom = max(floor - base_md, 0.0)
     kw_th_per_kva = plant.pf * plant.hp_cop
+    charge = MONTHS_PER_YEAR * (tariff.demand_rs_per_kva_month or 0.0) * headroom
     return DemandHeadroom(contract_kva=plant.contract_kva, floor_kva=floor, base_md_kva=base_md, headroom_kva=headroom,
+                          headroom_charge_rs_per_year=charge,
                           fit_kw_th=headroom * kw_th_per_kva,
                           cap_kw_th=max(plant.contract_kva - base_md, 0.0) * kw_th_per_kva)
 

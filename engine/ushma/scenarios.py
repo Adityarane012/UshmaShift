@@ -5,6 +5,7 @@
     python -m ushma.scenarios dispatch [--delay B01,B02 --by 180] [--coal 9.0] [--month 11]
                                                              # plan vs both baselines, optional disruption
     python -m ushma.scenarios build                          # writes data/scenarios/*.json (PLAN phase 3)
+    python -m ushma.scenarios numbers                        # writes docs/NUMBERS.md, the quotable figures (D47)
 """
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ import os
 import sys
 from pathlib import Path
 
-from ushma import config, dispatch, evidence, health_screen, payloads, planner, recipes, simulate, tariff as tariff_mod
+from ushma import config, dispatch, evidence, health_screen, numbers, payloads, planner, recipes, simulate
+from ushma import tariff as tariff_mod
 from ushma.types import BatchPlan, CompiledDay, DispatchPlan, Plant, Tariff
 from ushma.units import KWH_PER_GJ
 
@@ -140,6 +142,23 @@ def build_payloads() -> dict[str, dict]:
     return out
 
 
+def numbers_text() -> str:
+    """docs/NUMBERS.md as the engine has it now. Reads config and the evaluation reports; writes nothing."""
+    plant = config.load_plant()
+    tariff = config.load_tariff(plant.tariff_id)
+    tagger = payloads.Tagger(plant, tariff, recipes_provenance=config.recipes_provenance())
+    decision = payloads.decision_section(tagger, planner.staged(plant, tariff), plant.hp_run_window, None, tariff)
+    return numbers.numbers_markdown(build_payloads(), config.load_evaluation_sensitivity(), tariff, plant, decision)
+
+
+def write_numbers(path: Path | None = None) -> int:
+    """Write docs/NUMBERS.md; returns its size in bytes."""
+    path = path or Path(__file__).resolve().parents[2] / "docs" / "NUMBERS.md"
+    text = numbers_text()
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return len(text.encode("utf-8"))
+
+
 def build(target: Path | None = None) -> dict[str, int]:
     """Write data/scenarios/*.json. Returns file name -> size in bytes. Removes no other file."""
     target = target or data_dir()
@@ -159,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     bp.add_argument("--seed", type=int, required=True)
     sub.add_parser("report", help="print the compiled reference day")
     sub.add_parser("build", help="regenerate data/scenarios/*.json")
+    sub.add_parser("numbers", help="regenerate docs/NUMBERS.md")
     dp = sub.add_parser("dispatch", help="solve the reference day and compare with both baselines")
     dp.add_argument("--delay", default="", help="comma-separated batch ids to start later, e.g. B01,B02,B03")
     dp.add_argument("--by", type=int, default=180, help="delay in minutes (default 180)")
@@ -172,6 +192,9 @@ def main(argv: list[str] | None = None) -> int:
     plan = config.load_batch_plan(REFERENCE_PLAN)
     book = config.load_recipes()
     sys.stdout.reconfigure(encoding="utf-8")
+    if args.command == "numbers":
+        print(f"NUMBERS.md             {write_numbers() / 1024:7.1f} KB")
+        return 0
     if args.command == "build":
         for name, size in build().items():
             print(f"{name:<22} {size / 1024:7.1f} KB")

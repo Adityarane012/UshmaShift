@@ -600,6 +600,7 @@ class DemandHeadroom:
     headroom_kva: float         # floor − base_md, never negative
     fit_kw_th: float            # heat-pump heat that adds no demand charge
     cap_kw_th: float            # most the contract demand allows
+    headroom_charge_rs_per_year: float = 0.0   # what the headroom costs if the contract exists only for the heat pump
 
 
 SizeLimit = Literal["demand_charge", "contract_demand"]

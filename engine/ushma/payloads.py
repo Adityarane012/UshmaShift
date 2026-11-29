@@ -650,7 +650,8 @@ def headroom_section(t: Tagger, tariff: Tariff) -> dict[str, Any]:
             "base_md_kva": t.derived(h.base_md_kva, "kVA", PLANT_LOAD),
             "free_headroom_kva": t.derived(h.headroom_kva, "kVA", base),
             "fits_hp_kw_th": t.derived(h.fit_kw_th, "kW_th", base + ("hp_cop",)),
-            "contract_allows_hp_kw_th": t.derived(h.cap_kw_th, "kW_th", PLANT_LOAD + ("contract_kva", "hp_cop"))}
+            "contract_allows_hp_kw_th": t.derived(h.cap_kw_th, "kW_th", PLANT_LOAD + ("contract_kva", "hp_cop")),
+            "headroom_charge_rs_per_year": t.derived(h.headroom_charge_rs_per_year, "₹/yr", base + ("demand_rate",))}
 
 
 def energy_only_reference_section(t: Tagger, tariff: Tariff, season: str, payback: float,

@@ -252,6 +252,7 @@ class Headroom(Model):
     free_headroom_kva: Valued
     fits_hp_kw_th: Valued
     contract_allows_hp_kw_th: Valued
+    headroom_charge_rs_per_year: Valued
 
 
 class EnergyOnlyReference(Model):

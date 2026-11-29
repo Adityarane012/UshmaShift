@@ -32,7 +32,8 @@ export function Headroom({ planner }: { planner: PlannerSection }) {
       </dl>
       <p className="mt-3 text-[13px] text-solar" data-testid="headroom-condition">
         This room is free only if the plant holds that contract demand with or without a heat pump. If it takes the contract
-        for the heat pump, the minimum demand charge is a cost of the heat pump and the answer above is too favourable.
+        for the heat pump, the demand charge on this room, <Valued v={d.headroom_charge_rs_per_year} />, is a cost of the heat
+        pump and the answer above is too favourable.
       </p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] text-muted" data-testid="energy-only">
         <span>Energy-only reference per GJ of heat, without wheeling or demand charge (not what the plant pays):</span>

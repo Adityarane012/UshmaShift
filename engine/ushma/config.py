@@ -233,6 +233,9 @@ def load_tariff(tariff_id: str) -> Tariff:
         inputs["wheeling_rs_per_kvah"] = _valued(d["wheeling_rs_per_kvah"], "₹/kVAh", f"{path.name}: wheeling_rs_per_kvah")
         if not 0 <= inputs["wheeling_rs_per_kvah"].value < float("inf"):
             raise ValueError(f"{path.name}: wheeling_rs_per_kvah must be zero or more")
+    for key, unit in (("lt_max_kva", "kVA"), ("lt_max_kw", "kW")):
+        if key in d.get("supply_limits", {}):
+            inputs[key] = _valued(d["supply_limits"][key], unit, f"{path.name}: supply_limits.{key}")
     billing: dict[str, Any] = {}
     if demand is not None:
         rule = d.get("billing_demand")
@@ -479,6 +482,16 @@ def load_evaluation_report() -> dict | None:
     if not path.is_file():
         return None
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_evaluation_sensitivity() -> dict[str, dict | None]:
+    """The D47 evaluation reports by case: "250" (the main report), "150", "350", "nofloor"; None where a file is missing."""
+    reports = Path(__file__).resolve().parents[2] / "eval" / "reports"
+    out: dict[str, dict | None] = {"250": load_evaluation_report()}
+    for key, name in (("150", "cd150"), ("350", "cd350"), ("nofloor", "nofloor")):
+        path = reports / f"final_evaluation_d47_{name}.json"
+        out[key] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return out
 
 
 def load_eval_protocol() -> dict[str, Valued]:

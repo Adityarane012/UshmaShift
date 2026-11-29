@@ -11376,6 +11376,12 @@
     "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.kva_tight.overrides.contract_kva, tariffs/msedcl_ht1.billing_demand",
     "unit": "kVA",
     "value": 97.3684211
+   },
+   "headroom_charge_rs_per_year": {
+    "provenance": "estimated",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.kva_tight.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "unit": "₹/yr",
+    "value": 759473.684
    }
   },
   "energy_only_reference": {
