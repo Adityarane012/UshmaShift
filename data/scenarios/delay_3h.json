@@ -10806,7 +10806,7 @@
    {
     "hp_kw_th": {
      "provenance": "estimated",
-     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "kW_th",
      "value": 448.4375
     },
@@ -10892,7 +10892,7 @@
    },
    "s3_recommended": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "MJ/kg",
     "value": 10.0342047
    }
@@ -11294,13 +11294,13 @@
     "provenance": "estimated",
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
-    "value": -2608794.87
+    "value": -1127240.32
    },
    "peak": {
     "provenance": "estimated",
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
-    "value": -6403768.08
+    "value": -3043408.19
    },
    "pv": {
     "provenance": "estimated",
@@ -11383,7 +11383,7 @@
    },
    "s3_grid_recommended": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "kg CO₂/kg",
     "value": 1.00746092
    },
@@ -11415,7 +11415,7 @@
    },
    "s3_grid_recommended": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "t CO₂/yr",
     "value": 2659.69683
    },
@@ -11435,7 +11435,7 @@
   "demand": {
    "base_md_kva": {
     "provenance": "estimated",
-    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, tariffs/msedcl_ht1.billing_demand",
     "unit": "kVA",
     "value": 52.6315789
    },
@@ -11612,13 +11612,13 @@
     "provenance": "estimated",
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
-    "value": -652198.718
+    "value": -281810.081
    },
    "peak": {
     "provenance": "estimated",
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
-    "value": -1600942.02
+    "value": -760852.048
    },
    "pv": {
     "provenance": "estimated",
@@ -11675,7 +11675,7 @@
    },
    "s3_recommended": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.contract_demand_kva, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "MJ/kg",
     "value": 10.0342047
    }
