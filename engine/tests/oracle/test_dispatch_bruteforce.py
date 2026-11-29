@@ -86,9 +86,11 @@ def _slot_cost_rs(inp, t, need, q_kwh_th, soc_now, soc_next):
     return inp.price_rs_per_kwh[t] / inp.cop * q_kwh_th + inp.boiler_rs_per_kwh_th * max(boiler, 0.0)
 
 
-def brute_force_cost_rs(inp: DispatchInput, q_fractions=Q_FRACTIONS_COARSE, soc_steps: int = SOC_STEPS_COARSE) -> float | None:
-    """Cheapest feasible plan on the grid, in rupees per day; None if no plan is feasible (a slot's heat-pump limit is negative)."""
-    limits = hp_limits_kwh_th(inp)
+def brute_force_cost_rs(inp: DispatchInput, q_fractions=Q_FRACTIONS_COARSE, soc_steps: int = SOC_STEPS_COARSE,
+                        limits: list[float] | None = None) -> float | None:
+    """Cheapest feasible plan on the grid, in rupees per day; None if no plan is feasible (a slot's heat-pump limit is negative).
+    `limits` overrides the per-slot heat-pump limits (used to hold demand under a billed level)."""
+    limits = hp_limits_kwh_th(inp) if limits is None else limits
     if any(limit < 0 for limit in limits):
         return None
     need = need_kwh_th(inp)
@@ -447,3 +449,59 @@ def test_one_slot_just_inside_the_contract_is_feasible():
     assert plan.status == "optimal"
     assert plan.slots[3].hp_kw_th <= 0.2 + 1e-6                                 # 1.2 kWh_th over 6 h
     assert validate(day, plan) == []
+
+
+# ====================================================================================================================
+# with the demand charge (SPEC section 1 and 8, D47)
+# cost = energy + rate x billed ;  billed = max(floor, maximum plant kVA over the counted slots)
+# Enumerate the billed level B: with B fixed, every counted slot's heat pump is limited to (B - base) x pf x COP x slot_h and the
+# rest is the same dynamic programme. B runs over the floor, the plant's own peak and every level the grid can reach.
+# ====================================================================================================================
+def _demand_variant(i: int) -> DispatchInput:
+    rng = random.Random(SEED + 1000 + i)
+    inp = CASES[i]
+    counted = tuple(rng.random() < 0.7 for _ in range(SLOTS))
+    if not any(counted):
+        counted = (True,) + counted[1:]
+    floor = round(max(0.0, max(inp.base_kva) + rng.uniform(-5.0, 20.0)), 2)
+    return dataclasses.replace(inp, demand_rs_per_kva_day=round(rng.uniform(0.05, 20.0), 2),
+                               billing_floor_kva=floor, md_slots=counted)
+
+
+def _md_floor_kva(inp: DispatchInput) -> float:
+    return max([inp.billing_floor_kva] + [b for b, on in zip(inp.base_kva, inp.md_slots) if on])
+
+
+def demand_brute_force_cost_rs(inp: DispatchInput) -> float | None:
+    limits = hp_limits_kwh_th(inp)
+    if any(limit < 0 for limit in limits):
+        return None
+    kva_per_kwh_th = 1.0 / (inp.cop * inp.slot_h * inp.pf)
+    lowest = _md_floor_kva(inp)
+    levels = {lowest} | {max(lowest, inp.base_kva[t] + f * limits[t] * kva_per_kwh_th)
+                         for t in range(inp.n_slots) if inp.md_slots[t] for f in Q_FRACTIONS_FINE}
+    best = math.inf
+    for billed in levels:
+        capped = [min(limits[t], (billed - inp.base_kva[t]) / kva_per_kwh_th) if inp.md_slots[t] else limits[t]
+                  for t in range(inp.n_slots)]
+        energy = brute_force_cost_rs(inp, Q_FRACTIONS_COARSE, SOC_STEPS_COARSE, limits=capped)
+        if energy is not None:
+            best = min(best, energy + inp.demand_rs_per_kva_day * billed)
+    return best if best < math.inf else None
+
+
+@indices
+def test_lp_with_a_demand_charge_is_not_beaten_by_brute_force(i):
+    inp = _demand_variant(i)
+    plan = dispatch.solve(inp)
+    brute = demand_brute_force_cost_rs(inp)
+    if brute is None:
+        pytest.skip("no feasible grid plan for this case")
+    cost = plan.totals.cost_rs
+    bound = lower_bound_rs(inp) + inp.demand_rs_per_kva_day * _md_floor_kva(inp)
+    assert cost <= brute * (1 + TOLERANCE_REL) + 0.5, (i, cost, brute, inp)
+    assert cost >= bound - 0.5, (i, cost, bound, inp)
+    counted = max(s.plant_kva for s, on in zip(plan.slots, inp.md_slots) if on)
+    assert plan.totals.billed_kva == pytest.approx(max(counted, inp.billing_floor_kva))
+    assert cost == pytest.approx(plan.totals.fuel_cost_rs + plan.totals.electricity_cost_rs
+                                 + inp.demand_rs_per_kva_day * plan.totals.billed_kva)

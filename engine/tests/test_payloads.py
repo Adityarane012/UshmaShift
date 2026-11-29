@@ -617,3 +617,27 @@ def test_offline_planner_view_matches_live_for_every_window(built, ref, plant, t
                 assert _values(ref["planner"]["sizing"]) == _values(live["sizing"]), w
             else:
                 assert _values(ref["planner"]["sizing"]) != _values(live["sizing"]), w     # why it cannot be shown offline
+
+
+# ---------------------------------------------------------------- review of D47
+def test_sec_and_co2_at_the_recommended_size(ref):
+    """448 of 645 kW_th: between the Stages 1-2 figure and the full design (docs/NUMBERS.md section 5)."""
+    p = ref["planner"]
+    assert p["sec_mj_per_kg"]["s3_recommended"]["value"] == pytest.approx(10.03, abs=0.01)
+    assert p["co2_t_per_year"]["s3_grid_recommended"]["value"] == pytest.approx(2660, abs=1)
+    assert p["co2_kg_per_kg_fabric"]["s3_grid_recommended"]["value"] == pytest.approx(1.007, abs=0.002)
+
+
+def test_a_contract_with_no_room_is_not_blamed_on_the_coal_price(built):
+    action = next(a for a in built["contract_too_small"]["overview"]["actions"] if a["id"] == "heat_pump_and_tank")
+    assert action["verdict"] == "not_yet" and action["size_limit"] == "contract_demand"
+
+
+def test_the_size_and_the_demand_lists_name_what_decides_them(ref, plant, tariff):
+    """The paid price, wheeling included, decides whether the part or the whole is recommended; the billing rule decides which
+    slots count for the plant's own demand."""
+    d = _plan(plant, tariff)["decision"]
+    for field in ("hp_kw_th", "fuel_saved_gj_per_day", "electricity_added_kwh_per_day"):
+        assert "tariffs/msedcl_ht1.wheeling_rs_per_kvah" in d[field]["source"], field
+    for field in ("base_md_kva", "contract_allows_hp_kw_th"):
+        assert "tariffs/msedcl_ht1.billing_demand" in ref["planner"]["demand"][field]["source"], field

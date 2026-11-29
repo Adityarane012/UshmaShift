@@ -307,3 +307,55 @@ def test_what_the_headroom_costs_if_the_contract_is_only_for_the_heat_pump(plant
     assert h.headroom_charge_rs_per_year == pytest.approx(12 * 650 * (187.5 - 52.63), rel=1e-3)
     assert h.headroom_charge_rs_per_year > planner.stage3_decision(plant, tariff, "solar").recommended.net_rs_per_year
     assert planner.demand_headroom(plant, tariff_mod.energy_only(tariff)).headroom_charge_rs_per_year == 0
+
+
+# ------------------------------------------------------------------ review of D47
+def test_when_electricity_itself_loses_the_smaller_loss_is_the_size_that_fits(plant, tariff):
+    """SPEC §8a: recommended = fit when net(fit) >= net(top). Evening running loses on energy, so the part that adds no demand
+    charge loses less than the whole."""
+    d = planner.stage3_decision(plant, tariff, "peak")
+    h = planner.demand_headroom(plant, tariff)
+    assert d.recommended.hp_kw_th == pytest.approx(h.fit_kw_th) and d.size_limit == "demand_charge"
+    assert 0 > d.recommended.net_rs_per_year > d.planned.net_rs_per_year
+    assert d.recommended.demand_charge_rs_per_year == pytest.approx(0, abs=1e-6)
+
+
+@pytest.mark.parametrize("window", ["solar", "normal", "peak"])
+def test_the_recommended_net_passes_through_zero_at_the_flip_price(plant, tariff, window):
+    """D36: the flip is the price at which a window saves exactly nothing. No jump on either side."""
+    flip = planner.flip_coal_rs_per_kg(plant, tariff, window)
+    net = lambda coal: planner.stage3_decision(dataclasses.replace(plant, coal_rs_per_kg=coal), tariff,
+                                               window).recommended.net_rs_per_year
+    assert net(flip - 0.001) < 0 < net(flip + 0.001)
+    assert net(flip) == pytest.approx(0, abs=1.0)
+    assert abs(net(flip + 0.001) - net(flip - 0.001)) < 0.01 * LAKH
+
+
+def test_the_contract_demand_caps_every_window_own_solar_too(plant, tariff):
+    """SPEC §8a: top = min(size, cap), whatever the window. 200 kVA: (200 - 52.63) x 3.325 = 490 kW_th."""
+    small = dataclasses.replace(plant, contract_kva=200.0)
+    for window in ("solar", "pv"):
+        assert planner.stage3_decision(small, tariff, window).planned.hp_kw_th == pytest.approx(490.0, abs=0.1), window
+
+
+def test_the_cap_uses_the_plants_highest_load_at_any_hour_and_headroom_the_counted_hours(plant, tariff):
+    """A load that peaks at night: billed demand ignores it, the contract does not."""
+    weights = [3.0 if hour < 6 else 1.0 for hour in range(24)]
+    shaped = dataclasses.replace(plant, base_load_shape=tuple(w / sum(weights) for w in weights))
+    h = planner.demand_headroom(shaped, tariff)
+    daily_kva_h = 0.15 * 8000 / 0.95
+    night, day = daily_kva_h * 3 / 36, daily_kva_h / 36
+    assert h.base_md_kva == pytest.approx(day)
+    assert h.headroom_kva == pytest.approx(187.5 - day)
+    assert h.cap_kw_th == pytest.approx((250 - night) * 0.95 * 3.5)
+
+
+def test_a_run_window_outside_the_counted_hours_carries_no_demand_charge(plant, tariff):
+    counted_later = dataclasses.replace(tariff, md_start_min=10 * 60, md_end_min=22 * 60)
+    d = planner.stage3_decision(plant, counted_later, "normal")          # normal is 00:00-09:00
+    assert d.size_limit is None and d.recommended.demand_charge_rs_per_year == 0
+
+
+def test_a_contract_that_leaves_no_room_is_named(plant, tariff):
+    d = planner.stage3_decision(dataclasses.replace(plant, contract_kva=10.0), tariff, "solar")
+    assert d.recommended.hp_kw_th == 0 and d.size_limit == "contract_demand"

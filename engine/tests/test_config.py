@@ -185,3 +185,28 @@ def test_valued_rejects_unknown_provenance():
     Valued(1.0, "GJ/day", "estimated")
     with pytest.raises(ValueError):
         Valued(1.0, "GJ/day", "sourced")
+
+
+_TARIFF = ("id: t\nbilling_basis: kvah\nenergy_rs_per_kvah: 8\ndemand_rs_per_kva_month: {rate}\n"
+           "wheeling_rs_per_kvah: {{value: {wheeling}, provenance: assumption}}\n"
+           "billing_demand:\n  md_window: {{from: '{start}', to: '{end}', provenance: assumption}}\n"
+           "  floor_frac_of_contract: {{value: {frac}, provenance: assumption}}\n"
+           "  days_per_month: {{value: {days}, provenance: assumption}}\n"
+           "windows: [{{name: a, start: '00:00', end: '24:00'}}]\nmultipliers: {{annual_average: {{a: 1.0}}}}\n"
+           "provenance: assumption\nverified: false\n")
+_GOOD = dict(rate=600, wheeling=0.8, start="06:00", end="22:00", frac=0.75, days=30)
+
+
+@pytest.mark.parametrize("change, message", [
+    ({}, None), (dict(rate=-1), "demand_rs_per_kva_month"), (dict(wheeling=-0.1), "wheeling"), (dict(frac=1.5), "floor_frac"),
+    (dict(days=20), "days_per_month"), (dict(start="22:00", end="06:00"), "md_window"),
+])
+def test_tariff_demand_and_wheeling_values_are_checked(tmp_path, monkeypatch, change, message):
+    (tmp_path / "tariffs").mkdir()
+    (tmp_path / "tariffs" / "t.yaml").write_text(_TARIFF.format(**{**_GOOD, **change}), encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+    if message is None:
+        assert config.load_tariff("t").billing_floor_frac == 0.75
+    else:
+        with pytest.raises(ValueError, match=message):
+            config.load_tariff("t")

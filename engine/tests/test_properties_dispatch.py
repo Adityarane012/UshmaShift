@@ -186,7 +186,7 @@ def _check_totals(day: DispatchInput, p: DispatchPlan) -> None:
     # rupees: electricity = sum price x kWh_e ; fuel = coal rs per useful kWh_th x boiler kWh_th ; total = the two
     assert t.electricity_cost_rs == pytest.approx(sum(s.price_rs_per_kwh * s.hp_kw_e for s in p.slots) * h, abs=tol * 15)
     assert t.fuel_cost_rs == pytest.approx(day.boiler_rs_per_kwh_th * boiler_heat, abs=tol * 8)
-    assert t.cost_rs == pytest.approx(t.fuel_cost_rs + t.electricity_cost_rs, abs=tol * 23)
+    assert t.cost_rs == pytest.approx(t.fuel_cost_rs + t.electricity_cost_rs + t.demand_charge_rs, abs=tol * 23)
     # fuel GJ = useful boiler kWh_th / (boiler x distribution eff) / 277.78 (SPEC 2); CO2 at the two factors (types.py)
     assert t.fuel_gj == pytest.approx(boiler_heat / day.boiler_eff / KWH_PER_GJ_SPEC, abs=tol)
     assert t.co2_t == pytest.approx(t.fuel_gj * day.fuel_ef_t_per_gj + t.hp_elec_kwh * day.grid_ef_t_per_mwh / 1000, abs=tol)
@@ -622,3 +622,36 @@ def test_helpers_pass_on_one_hand_worked_day():
     _check_totals(day, p)
     assert p.totals.cost_rs == pytest.approx(1200.0, abs=0.1)                  # SPEC 8 by hand, as test_tiny_day_by_hand
     assert sum(s.hp_to_tank_kw_th for s in p.slots) > 0
+
+
+# ================================================================================ the demand charge (SPEC 1 and 8, D47)
+@settings(deadline=20_000, max_examples=40, derandomize=True, print_blob=True, database=None,
+          suppress_health_check=list(HealthCheck))
+@given(day=days(), rate=_f(0.01, 30), floor_over_base=_f(0, 300), first_counted=st.integers(0, 1))
+def test_property_demand_charge_billing_and_optimality(day, rate, floor_over_base, first_counted):
+    """Any day with a demand charge: billed = max(counted maximum, floor), the charge is rate x billed, no slot passes the
+    contract, and the plan is never dearer than either baseline costed by the same rule."""
+    counted = tuple((t >= first_counted) for t in range(day.n_slots))
+    inp = dataclasses.replace(day, demand_rs_per_kva_day=rate, billing_floor_kva=max(day.base_kva) + floor_over_base,
+                              md_slots=counted)
+    plans = [dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp)]
+    for p in plans:
+        t = p.totals
+        counted_max = max(s.plant_kva for s, on in zip(p.slots, counted) if on)
+        assert t.md_kva == pytest.approx(counted_max)
+        assert t.billed_kva == pytest.approx(max(counted_max, inp.billing_floor_kva))
+        assert t.demand_charge_rs == pytest.approx(rate * t.billed_kva)
+        assert max(s.plant_kva for s in p.slots) <= inp.contract_kva * (1 + 1e-6)
+    slack = 1e-3 + 1e-6 * plans[1].totals.cost_rs
+    assert plans[0].totals.cost_rs <= min(plans[1].totals.cost_rs, plans[2].totals.cost_rs) + slack
+
+
+@settings(deadline=20_000, max_examples=25, derandomize=True, print_blob=True, database=None,
+          suppress_health_check=list(HealthCheck))
+@given(day=days(), rate=_f(0.01, 10), more=_f(0.1, 20))
+def test_property_a_dearer_demand_charge_never_raises_the_maximum_demand(day, rate, more):
+    low = dispatch.solve(dataclasses.replace(day, demand_rs_per_kva_day=rate))
+    high = dispatch.solve(dataclasses.replace(day, demand_rs_per_kva_day=rate + more))
+    scale = 1e-3 + 1e-5 * max(1.0, low.totals.md_kva)
+    assert high.totals.md_kva <= low.totals.md_kva + scale
+    assert high.totals.cost_rs >= low.totals.cost_rs - 1e-3 - 1e-6 * low.totals.cost_rs

@@ -1600,3 +1600,35 @@ def test_reference_day_stays_under_the_floor_where_the_heat_pump_would_not_pay_f
     assert solved.totals.demand_charge_rs == pytest.approx(none.totals.demand_charge_rs)
     assert dispatch.baseline_run_on_demand(inp).totals.demand_charge_rs > none.totals.demand_charge_rs
     _validate(inp, solved)
+
+
+# ------------------------------------------------------------------ review of D47: the sentences give the right reason
+def _billed(plan):
+    return [b for b in plan.binding if b.startswith("Billed demand")]
+
+
+def test_the_billed_demand_is_not_named_when_it_limits_nothing():
+    """Rate 50: the plan buys all 60 kVA and serves every counted slot in full, so no slot could use more."""
+    p = dispatch.solve(_demand_day(billing_floor_kva=35.0, demand_rs_per_kva_day=50.0))
+    assert [s.boiler_eligible_kw_th for s in p.slots[:3]] == pytest.approx([0, 0, 0], abs=1e-6)
+    assert _billed(p) == []
+
+
+@pytest.mark.parametrize("inp", [tiny(contract_kva=10.0), _demand_day(contract_kva=10.0)])
+def test_an_idle_heat_pump_with_no_room_under_the_contract_says_so(inp):
+    p = dispatch.solve(inp)
+    assert p.totals.hp_elec_kwh == pytest.approx(0, abs=1e-6)
+    assert "does not run" in p.message and "contract demand leaves no room" in p.message
+
+
+def test_a_cheap_slot_with_no_demand_does_not_blame_the_demand_charge():
+    """Slot 0 is cheap but wants no heat; every slot that wants heat costs more than the boiler. No tank to carry it over."""
+    p = dispatch.solve(_demand_day(eligible_kwh_th=(0.0, 600.0, 600.0, 600.0), price_rs_per_kwh=(1.0, 9.0, 9.0, 9.0),
+                                   demand_rs_per_kva_day=1.0))
+    assert p.totals.hp_elec_kwh == pytest.approx(0, abs=1e-6)
+    assert "boiler heat is cheaper" in p.message and "demand charge" not in p.message
+
+
+def test_diff_of_a_billed_plan_with_itself_moves_no_demand_charge():
+    p = dispatch.solve(_demand_day(billing_floor_kva=35.0))
+    assert dispatch.diff_plans(p, p).demand_charge_rs == 0

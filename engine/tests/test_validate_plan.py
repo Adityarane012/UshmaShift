@@ -794,3 +794,26 @@ def test_planner_grid_is_not_a_dispatch_scenario():
     if not path.exists():
         pytest.skip("planner_grid.json not present")
     assert "dispatch" not in _utf8_json(str(path))
+
+
+# ------------------------------------------------------------------ review of D47: the demand totals are really checked
+# HAND_PLAN draws 87.5, 87.5, 60, 60 kVA. Counting slots 2 and 3 only: maximum demand 60; with a 50 kVA floor the billed demand is
+# 60, and at 2 rs per kVA a day the charge is 120 rs on top of the 4767.13 of coal and electricity.
+_DEMAND_INPUTS = dataclasses.replace(HAND_INPUTS, demand_rs_per_kva_day=2.0, billing_floor_kva=50.0,
+                                     md_slots=(False, False, True, True))
+_DEMAND_TOTALS = dataclasses.replace(HAND_TOTALS, md_kva=60.0, billed_kva=60.0, demand_charge_rs=120.0,
+                                     cost_rs=HAND_TOTALS.cost_rs + 120.0)
+
+
+def test_a_plan_billed_by_hand_is_valid_and_the_counted_slots_matter():
+    plan = dataclasses.replace(HAND_PLAN, totals=_DEMAND_TOTALS)
+    assert vp.validate_plan(plan, _DEMAND_INPUTS) == []
+    every_slot = dataclasses.replace(_DEMAND_INPUTS, md_slots=())          # then the maximum is 87.5, not 60
+    assert vp.TOTAL_PREFIX + "md_kva" in vp.constraint_names(vp.validate_plan(plan, every_slot))
+
+
+@pytest.mark.parametrize("field", ["md_kva", "billed_kva", "demand_charge_rs"])
+def test_a_wrong_demand_total_is_caught(field):
+    totals = dataclasses.replace(_DEMAND_TOTALS, **{field: getattr(_DEMAND_TOTALS, field) * 1.01})
+    violations = vp.validate_plan(dataclasses.replace(HAND_PLAN, totals=totals), _DEMAND_INPUTS)
+    assert vp.constraint_names(violations) == {vp.TOTAL_PREFIX + field}
