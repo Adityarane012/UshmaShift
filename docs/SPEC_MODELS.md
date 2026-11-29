@@ -1,7 +1,8 @@
 # SPEC_MODELS.md — formulas, units and golden test values
 
-Every number in the pitch deck comes from `reference/golden.py`. The engine must reproduce §9 exactly
-(tolerance stated per row). If you change a model, update golden.py **and** this file **and** the deck.
+The engine must reproduce §9 exactly (tolerance stated per row) from `reference/golden.py`, which is the **energy-only
+reference**: no wheeling, no demand charge (D47). Numbers quoted in the deck and write-up come from `docs/NUMBERS.md`, which
+the engine generates. If you change a model, update this file and regenerate that one.
 
 Notation: `_th` thermal, `_e` electric. GJ = 277.78 kWh. Water c_p = 4.186 MJ/(t·K). 1 m³ water over
 1 K = 1.163 kWh_th. 1 kcal = 4.1868 kJ.
@@ -18,6 +19,20 @@ windows (MSEDCL HT-I):  normal 00:00–09:00 ×1.00 | solar 09:00–17:00 ×0.80
   solar rebate grows to 20% / 30%. One open doubt: Q18 (the table's `#` mark on the peak figure).
 - The engine must support a **seasonal** multiplier table; golden tests use the annual average.
 - kVAh billing: `kvah = kwh / pf`. Power-factor improvements are a separate lever (out of scope).
+
+**What the plant pays (D47).** The formula above is the energy charge only. Every live price adds wheeling:
+```
+price_rs_per_kwh(window) = (energy_rs_per_kvah × multiplier(window) + wheeling_rs_per_kvah) / pf
+```
+Wheeling 0.81 ₹/kVAh (order p.100) is flat: Table 8 (pp.76–77) states ToD as a percentage of the energy charge. The §9 rows
+are computed with `wheeling_rs_per_kvah = 0` and no demand charge (`tariff.energy_only`).
+
+**Demand charge (D47; the billing rule is an `assumption`):**
+```
+md_kva            = max plant kVA over the 15-min slots starting in [06:00, 22:00)
+billed_kva        = max(md_kva, billing_floor_frac × contract_demand_kva)             billing_floor_frac = 0.75
+demand_rs_per_day = demand_rs_per_kva_month × billed_kva / billing_days_per_month     billing_days_per_month = 365/12
+```
 
 ## 2. Coal heat cost and carbon
 ```
@@ -193,6 +208,9 @@ minimise   Σ_t [ price_t / COP × q_t + boiler_rs_per_kwh_th × b_t ]          
              1e-5 × ch_t  + 1e-5 × |q_t − q_{t−1}|  + 1e-6 × soc_t           the last: an idle tank reads empty
 eligible_t − recovered_t = (q_t − ch_t) + dis_t + b_t        equality: demand is never unmet or moved
 boiler-only_t            = served by the boiler, a constant
+demand charge (§1, D47): billed_kva ≥ billing_floor_frac × contract_demand_kva
+                         billed_kva ≥ base_kva_t + q_t / COP / Δt / pf        for slots starting 06:00–21:45
+                         minimise … + demand_rs_per_kva_month / billing_days_per_month × billed_kva
 ch_t ≤ q_t ;  soc_{t+1} = soc_t (1 − loss) + ch_t − dis_t ;  soc_96 = soc_0 ;  soc_t ≤ capacity(tank_m3)
 q_t ≤ min( hp_kw_th_max × Δt , (contract_kva − base_kva_t) × pf × COP × Δt )
 warnings, not constraints (D28): boiler output = useful ÷ η_distribution, 15-min average,
@@ -206,6 +224,9 @@ Heat outside the recipes (D30): `non_recipe_kwh_th = non_recipe_heat_gj_per_day 
 by the boiler in every strategy; it adds equal rupees to all three and changes no decision.
 Outputs are published through `ushma/payloads.py` with provenance from `types.derive_provenance` (D31, D32).
 Totals report ₹, fuel GJ and heat-pump kWh separately, plus tank loss. As built: D29.
+All three strategies are costed by one rule (D47): `cost = coal + heat-pump electricity (with wheeling) + demand charge`,
+the demand charge being the plant's whole one, with or without a heat pump. Totals also report `md_kva`, `billed_kva` and
+the demand charge on its own. The contract-demand limit applies to every slot, night included; only billing ignores night.
 The full MILP stays as the P1/stretch target.
 
 Slots t = 0…95 (15 min). Δt = 0.25 h. Decision variables (≥ 0 unless stated):
@@ -234,7 +255,27 @@ subject to, for every slot t:
   exists, no tank strategy. E5 must beat both on ₹ for the reference day.
 - Infeasible → return the first violated constraint family in plain words (never crash the UI).
 
-## 9. Golden values (reference plant, `python reference/golden.py`)
+## 8a. Planner Stage 3 with the demand charge (E4, D47)
+```
+size_kw_th    planner heat-pump size for the run window (§9 sizing)
+base_md_kva   the plant's own MD (§1), without a heat pump
+floor_kva     billing_floor_frac × contract_demand_kva
+headroom_kva  = max(floor_kva − base_md_kva, 0)                  "free demand headroom"
+fit_kw_th     = headroom_kva × pf × COP                          the size that adds no demand charge
+cap_kw_th     = (contract_demand_kva − base_md_kva) × pf × COP   MD never exceeds the contract demand
+added_kva(x)  = max(base_md_kva + x / COP / pf, floor_kva) − max(base_md_kva, floor_kva)
+demand_rs_yr(x) = 12 × demand_rs_per_kva_month × added_kva(x)
+net(x)        = x / size_kw_th × (fuel saved ₹ − electricity ₹ with wheeling) per year − demand_rs_yr(x)
+top           = min(size_kw_th, cap_kw_th)
+recommended   = fit_kw_th when 0 < fit_kw_th < top and net(fit_kw_th) ≥ net(top); else top
+```
+The verdict (D36) is taken on `net(recommended)`; it carries a size limit when `recommended < size_kw_th`. A run window with
+no time inside 06:00–22:00, and the plant's own solar, carry no demand charge. The heat pump is assumed to coincide with the
+plant's own peak (conservative).
+
+## 9. Golden values: the energy-only reference (`python reference/golden.py`)
+
+**These exclude wheeling and the demand charge (D47). They check the engine; they are not what the plant would pay.**
 | Quantity | Value | Tolerance |
 |---|---:|---|
 | Coal heat today (η = 0.5525) | **₹865 /GJ useful** | ±1 |

@@ -626,6 +626,38 @@ Decided by the user.
 
 ---
 
+## D47. Wheeling and the demand charge are modelled — Accepted (29 Nov, user instruction)
+Resolves Q19 and Q20 and replaces the "not modelled" notes of D46. The detectors are untouched.
+- **Wheeling:** 0.81 ₹/kVAh at HT (MERC Case 75 of 2025, PDF p.100, "Summary of HT Tariff for FY 2026-27"), `benchmark`.
+  `price_rs_per_kwh = (energy_rs_per_kvah × ToD multiplier + wheeling_rs_per_kvah) / pf`. It is flat across the day: Table 8
+  (pp.76-77) states the ToD charge or rebate as a "Percentage of EC", the energy charge. It applies to every slot, strategy
+  and baseline. The plant's own solar (`pv_rs_per_kwh`) carries no wheeling and no demand charge (behind the meter, an
+  assumption).
+- **Demand charge:** 650 ₹/kVA/month (p.100, `benchmark`). `billed_kva = max(MD over the 15-min slots from 06:00 to 22:00,
+  0.75 × contract_demand_kva)`. The dispatcher charges `650 × billed_kva / (365/12)` a day (the model has no calendar date)
+  and puts it in the LP objective; the planner charges `12 × 650 × added billed kVA` a year.
+- **The billing-demand rule is an `assumption`.** The user took it from MSEDCL Commercial Circular 347. The agent searched for
+  that circular and did not find it. The MYT order (Case 217 of 2024) that Case 75 defers to (p.87 para 25) is not in hand.
+- **Not modelled:** the ratchet on the previous eleven months' billing demand; that a month is billed on its single highest
+  demand (the daily LP charges each day on its own; the evaluation reports the month-maximum figure beside it); the 15- or
+  30-minute demand interval (Q3); duties, taxes and other bill adjustments.
+- **Contract demand:** `plant.electricity.contract_demand_kva` = 250 kVA (`assumption`), replacing `contract_kva` = 600. It is
+  the smallest round value at or above the 246.6 kVA reference-day peak with the full heat pump. MD never exceeds it.
+- **HT eligibility:** MERC Supply Code and SoP Regulations, 2021, Reg. 3.2(b): LT three-phase supply up to 160 kW / 200 kVA;
+  3.2(c): 11 kV above that (read from the copy at mercombudsman.org.in/files/zi9h264le7zqgidrca0y.pdf; later amendments not
+  checked). 250 kVA is HT. At 150 or 200 kVA the plant would be LT, so those cases are what-ifs priced at HT rates.
+- **"Free headroom" has a condition.** Headroom = floor − the plant's own MD (187.5 − 52.6 = 134.9 kVA). It costs nothing
+  only if the contract demand exists whether or not the heat pump is bought. The plant's own 52.6 kVA is LT scale: if it takes
+  a 250 kVA HT contract only to host the heat pump, the floor charge is a cost of the heat pump, and the LT tariff it pays
+  today is not modelled. `docs/NUMBERS.md` gives that figure beside the headroom.
+- **Planner:** Stage 3 net subtracts the demand charge. The size is capped by the contract demand, and the verdict names the
+  size that pays ("yes up to X kW_th; beyond that, not yet") when a larger one would add more demand charge than it saves.
+- **Golden values (SPEC §9) are the energy-only reference:** no wheeling, no demand charge. `reference/golden.py` and every
+  value in `test_golden.py` are unchanged; the golden and parity tests run on an explicit energy-only copy of the tariff
+  (`tariff.energy_only`). Pitch figures come from `docs/NUMBERS.md`, which the engine generates.
+
+---
+
 ## Open questions (resolve and convert to D-entries)
 | # | Question | Owner | By |
 |---|---|---|---|
@@ -643,10 +675,10 @@ Decided by the user.
 | Q12 | ~~Accept the dispatcher's larger electrification, or cap it?~~ Resolved: D26 | A | done |
 | Q13 | ~~Model the heat outside the recipes?~~ Resolved: D30 | A | done |
 | Q14 | ~~Switch the test client to httpx2?~~ Not yet: filtered narrowly and pinned (D33). Revisit only if an upgrade is needed | A | done |
-| Q15 | ~~LT/HT threshold~~ answered, one check left: LT is up to 160 kW / 200 kVA (D39); is a plant at exactly 200 kVA allowed to choose HT? | A | Dec 4 |
+| Q15 | ~~LT/HT threshold~~ confirmed from the Supply Code 2021, Reg. 3.2(b)-(c) (D47). One check left: may a plant at or under 200 kVA choose HT? | A | Dec 4 |
 | Q16 | ~~Upgrade Next.js?~~ Done: 16.4.6, all tests pass (D37) | A | done |
 | Q17 | BEE Guide Book 2, Chapter 2 PDF in `docs/` (gitignored): needed for the 6d worked example (±0.5 pp). Must be transcribed from the book, not from memory | user | before Session B |
 | Q18 | MERC Table 8 prints peak as "+20%#" with no footnote; does industry carry a different peak %? Check Case 217 of 2024. Effect if +25%: peak ~4% dearer (D39) | A | Dec 4 |
-| Q19 | How is billed demand set (hours counted, any floor)? Not in Case 75 of 2025; check Case 217 of 2024 or a real HT bill (D46) | user | Dec 4 |
-| Q20 | Model wheeling (0.81 Rs/kVAh, order p.100)? Does ToD apply to it? Changes dispatch results (D46) | user | Dec 4 |
+| Q19 | Modelled as an assumption from Circular 347 (D47). Still to confirm against Case 217 of 2024 or a real HT bill, with the eleven-month ratchet | user | Dec 4 |
+| Q20 | ~~Model wheeling, and does ToD apply?~~ Modelled, flat: ToD is a percentage of the energy charge (D47) | user | done |
 | Q21 | Say 'we bank one-sixth' (D12, demo) or the engine's 21 % on the reference day? | user | Dec 4 |
