@@ -27,6 +27,8 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 | Not built | Carbon sheet (P2), operator mobile view (P2), demo mode (`?demo=1`), write-up, deck update, video |
 | Evaluation | Re-run 29 Nov with the same seed: `eval/reports/final.md` (28 Nov section superseded). Simulated, not blind. Seed in `%USERPROFILE%\.ushmashift\eval_seed.txt` |
 | Headline | Median ₹1,355 a day against no heat pump, 0 of 600 days worse. Heat pump: "yes up to 448 kW_th; beyond that, not yet", ≤ ₹14.7 lakh |
+| Tests | Last full run (29 Nov): pytest 2319 passed, 35 skipped; Vitest 87; Playwright 228 passed, 16 skipped; 0 failed. One earlier Playwright run lost the web server partway (connection refused); the cause is unknown and the rerun was clean |
+| Review status | D47 dispatcher and planner changes reviewed read-only on 29 Nov, findings fixed except those in section 7. D47 tests and code were written by one session (not role-separated). Still unreviewed: `evidence.py`, `health_screen.py`, `numbers.py`, the pinch payload section, the screens |
 
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values (now the
 **energy-only reference**), `engine/ushma/boiler.py`, `engine/ushma/health.py`, `config/detectors.yaml`.
@@ -79,6 +81,8 @@ the seed. There is no `evalseed.py`: the seed was created at the evaluation step
 | Q17 | BEE Guide Book 2 Ch. 2 PDF in `docs/` (gitignored) before indirect efficiency can be built |
 | Q4-Q7 | Coal quote, a real bill, teammates' exam dates, Gujarat ToD |
 | Small, open | Evaluation details to disclose are in `eval/reports/final.md`; M&V has a few LOW test gaps (D45); kva_tight (200 kVA) is at the LT limit, priced at HT as a what-if |
+| From the D47 review, **user decision** | If CBC finds no optimum the plan falls back to run-on-demand (D29), which under D47 costs more than having no heat pump. Changing it needs a new D-entry; the solve takes well under a second today |
+| From the D47 review, small | No tank size or electric rating is published for the recommended (smaller) heat pump: the sizing card is the full design, and the 14.7 lakh is for 448 kW_th with its share of tank. The 30-day evaluation was run before the review fixes: they changed sentences and loss-making planner windows, not dispatch costs |
 | Licences | `THIRD_PARTY.md` rows marked "check" need a human to confirm each licence |
 | `verified` flag | Tariff `verified: false` is shown on screen; flipping it waits on Q18-Q19 |
 

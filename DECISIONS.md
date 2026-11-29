@@ -667,6 +667,10 @@ Resolves Q19 and Q20 and replaces the "not modelled" notes of D46. The detectors
   B01-B03 changes 48 slots and costs ₹11 less; the 600 kVA contract is 250. D36: flip prices are ₹7.94 solar, ₹9.72 normal,
   ₹11.49 peak (own PV unchanged at ₹3.99). D30 and D18 are unaffected: no heat or fuel quantity of the staged plan moved.
 - **Evaluation re-run** with the same seed and frozen detectors; the 28 Nov report is kept as superseded.
+- **Review (29 Nov, read-only).** Fixed: the planner's recommended size now follows SPEC §8a when electricity itself loses; the
+  contract demand caps every window using the plant's highest load at any hour; wrong-reason sentences in the dispatcher.
+  **Left open:** the solver fallback (D29, run on demand) now costs more than having no heat pump, a decision to take before
+  changing it.
 
 ---
 
