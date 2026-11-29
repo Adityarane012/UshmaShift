@@ -10,7 +10,11 @@ WHAT IT MEASURES (K independent sub-runs, each over `--days` days; K = 20 by def
       into ONE DispatchInput (dispatch.build_input) that all three strategies solve: dispatch.solve, baseline_no_heat_pump,
       baseline_run_on_demand. So the demand is identical per day by construction (checked, and counted if it ever differs).
       Reported as paired daily differences, "baseline minus dispatcher", in three SEPARATE columns (invariant 2):
-      rupees saved, fuel GJ saved, heat-pump electricity kWh added (+ peak kVA added). Nothing is netted into one energy
+      rupees saved, fuel GJ saved, heat-pump electricity kWh added (+ peak kVA added). Rupees are coal, heat-pump
+      electricity with wheeling and the demand charge (D47); the demand-charge part, the demand in the counted hours (MD)
+      and the billed demand are also given on their own. Because a real bill takes the month's highest demand, each run's
+      saving is also recomputed billed on the highest day of the run ("month billed"). --contract-demand-kva and
+      --no-billing-floor set the sensitivity cases. Nothing is netted into one energy
       number, and no kWh or location-based CO2 saving is claimed: against run-on-demand the dispatcher saves rupees by
       choosing WHEN to run, not by using less electricity. A day where the dispatcher loses is kept and counted; an
       infeasible day is listed, not skipped silently.
@@ -91,6 +95,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import datetime
 import hashlib
 import io
@@ -329,6 +334,13 @@ class Context:
         self.plant = config.load_plant("plant_reference")
         self.recipes = config.load_recipes()
         self.tariff = config.load_tariff(self.plant.tariff_id)
+        # sensitivity cases (D47): another contract demand, or billing the recorded peak with no floor
+        if args.contract_demand_kva is not None:
+            if not args.contract_demand_kva > 0:
+                raise HarnessError("--contract-demand-kva must be positive")
+            self.plant = dataclasses.replace(self.plant, contract_kva=float(args.contract_demand_kva))
+        if args.no_billing_floor:
+            self.tariff = dataclasses.replace(self.tariff, billing_floor_frac=0.0)
         self.season = tariff_mod.ANNUAL_AVERAGE
         self.recovered_gj = planner.staged(self.plant, self.tariff, self.season).recovered_gj_per_day
         self.delay = config.load_scenario_config()["request_limits"]["delay_min"]
@@ -346,6 +358,13 @@ class Context:
 
     def parameters(self) -> dict:
         return {"season": self.season, "tariff_id": self.tariff.id, "plant_id": self.plant.id,
+                "wheeling_rs_per_kvah": self.tariff.wheeling_rs_per_kvah,
+                "demand_rs_per_kva_month": self.tariff.demand_rs_per_kva_month,
+                "billing_days_per_month": self.tariff.billing_days_per_month,
+                "md_window_min": [self.tariff.md_start_min, self.tariff.md_end_min],
+                "billing_floor_frac": self.tariff.billing_floor_frac,
+                "contract_demand_kva": self.plant.contract_kva,
+                "billing_floor_kva": tariff_mod.billing_floor_kva(self.tariff, self.plant.contract_kva),
                 "stage2_recovered_gj_per_day": self.recovered_gj,
                 "slip_probability_per_day": self.slip_prob, "max_slipped_batches": self.max_slipped,
                 "slip_delay_min_range_from_config": dict(self.delay),
@@ -402,6 +421,7 @@ def evaluate_day(ctx: Context, plan_seed: int, slip_seed: int) -> dict:
     demands = [sum(s.demand_total_kw_th for s in p.slots) for p in plans.values()]
     rec["demand_mismatch"] = int(max(demands) - min(demands) > 1e-6 * max(1.0, max(demands)))
     rec["totals"] = {k: p.totals for k, p in plans.items()}
+    rec["demand_rs_per_kva_day"] = inp.demand_rs_per_kva_day
     return rec
 
 
@@ -425,8 +445,12 @@ def dispatch_metrics(days: list[dict], metrics: dict, daily: dict) -> list[dict]
             f"vs_{base}.fuel_saved_gj": [d["totals"][base].fuel_gj - d["totals"]["dispatch"].fuel_gj for d in ok],
             f"vs_{base}.hp_elec_added_kwh": [d["totals"]["dispatch"].hp_elec_kwh - d["totals"][base].hp_elec_kwh for d in ok],
             f"vs_{base}.peak_kva_added": [d["totals"]["dispatch"].peak_kva - d["totals"][base].peak_kva for d in ok],
+            f"vs_{base}.demand_charge_saved_rs": [d["totals"][base].demand_charge_rs
+                                                  - d["totals"]["dispatch"].demand_charge_rs for d in ok],
+            f"vs_{base}.md_kva_added": [d["totals"]["dispatch"].md_kva - d["totals"][base].md_kva for d in ok],
         }
-        units = {"cost_saved_rs": "rs/day", "fuel_saved_gj": "gj/day", "hp_elec_added_kwh": "kwh/day", "peak_kva_added": "kva"}
+        units = {"cost_saved_rs": "rs/day", "fuel_saved_gj": "gj/day", "hp_elec_added_kwh": "kwh/day", "peak_kva_added": "kva",
+                 "demand_charge_saved_rs": "rs/day", "md_kva_added": "kva"}
         for name, values in series.items():
             daily[name] = values
             unit = units[name.split(".")[1]]
@@ -438,7 +462,29 @@ def dispatch_metrics(days: list[dict], metrics: dict, daily: dict) -> list[dict]
         cost = series[f"vs_{base}.cost_saved_rs"]
         put(metrics, f"vs_{base}.days_dispatcher_costlier", sum(1 for v in cost if v < -TIE_RS), "days")
         put(metrics, f"vs_{base}.worst_day_cost_saved_rs", min(cost) if cost else None, "rs/day")
+        put(metrics, f"vs_{base}.cost_saved_month_billed_rs_per_day", month_billed_saving(ok, base), "rs/day")
+    for strategy in ("dispatch",) + BASELINES:
+        for field, unit in (("cost_rs", "rs/day"), ("fuel_cost_rs", "rs/day"), ("electricity_cost_rs", "rs/day"),
+                            ("demand_charge_rs", "rs/day"), ("fuel_gj", "gj/day"), ("hp_elec_kwh", "kwh/day"),
+                            ("md_kva", "kva"), ("billed_kva", "kva")):
+            values = [getattr(d["totals"][strategy], field) for d in ok]
+            put(metrics, f"strategy.{strategy}.{field}.daily_median", summarise(values)["median"], unit)
+        put(metrics, f"strategy.{strategy}.month_billed_kva",
+            max((d["totals"][strategy].billed_kva for d in ok), default=None), "kva")
     return ok
+
+
+def month_billed_saving(ok: list[dict], base: str) -> float | None:
+    """The run's saving per day if the demand charge is billed on its highest day, as a month's bill is (D47):
+        [ Σ_days (coal + electricity)_base − (coal + electricity)_dispatch
+          + n × rate_per_day × (max_days billed_base − max_days billed_dispatch) ] / n        [Rs/day]
+    The dispatcher still plans each day on its own; this only re-prices what it did."""
+    if not ok:
+        return None
+    energy = lambda t: t.fuel_cost_rs + t.electricity_cost_rs                                     # noqa: E731
+    peak = lambda strategy: max(d["totals"][strategy].billed_kva for d in ok)                     # noqa: E731
+    saved = sum(energy(d["totals"][base]) - energy(d["totals"]["dispatch"]) for d in ok)
+    return saved / len(ok) + ok[0]["demand_rs_per_kva_day"] * (peak(base) - peak("dispatch"))
 
 
 # ------------------------------------------------------------------ (b) detectors
@@ -627,6 +673,11 @@ LIMITATIONS = [
     "Cleaning cost is a placeholder assumption; cleaning-day error compares a payback day with the simulator's drawn cleaning day.",
     "Dispatcher comparison: one plant, one tariff, annual-average season, no price or demand forecast error; batch-slip "
     "probability, count and size are harness assumptions.",
+    "Demand charge (D47): billed demand = max(demand 06:00-22:00, a share of contract demand), an assumption taken from "
+    "MSEDCL Circular 347, which was not read. The eleven-month ratchet is not modelled. Each day is planned and charged on "
+    "its own; a bill takes the month's highest demand, given separately as 'month billed'. Duties, taxes and other bill items "
+    "are not modelled. The no-heat-pump plant is billed under the same HT contract; if it holds that contract only because of "
+    "the heat pump, the savings against it are overstated.",
     "Time-shifting saves rupees, not kWh: rupees, fuel GJ and electricity kWh are separate fields; no kWh or location-based CO2 "
     "saving is claimed from moving load in time.",
     "M&V: the meter carries relative Gaussian noise of meter_noise_pct (config/eval_protocol.yaml; 1 % unless overridden; "
@@ -656,6 +707,9 @@ def print_summary(report: dict) -> None:
     for base in BASELINES:
         emit(f"vs {COMPARE[base]}:")
         emit(f"  rupees saved per day        {band(m[f'vs_{base}.cost_saved_rs.daily_median'], 0)}")
+        emit(f"    of which demand charge    {band(m[f'vs_{base}.demand_charge_saved_rs.daily_median'], 0)}")
+        emit(f"    month-billed, per day     {band(m[f'vs_{base}.cost_saved_month_billed_rs_per_day'], 0)}")
+        emit(f"  MD (counted hours) kVA added {band(m[f'vs_{base}.md_kva_added.daily_median'], 0)}")
         emit(f"  fuel saved, GJ per day      {band(m[f'vs_{base}.fuel_saved_gj.daily_median'], 2)}")
         emit(f"  heat-pump kWh added per day {band(m[f'vs_{base}.hp_elec_added_kwh.daily_median'], 0)}")
         emit(f"  peak kVA added              {band(m[f'vs_{base}.peak_kva_added.daily_median'], 0)}")
@@ -790,7 +844,8 @@ def selfcheck() -> int:
 
     ns = lambda **kw: argparse.Namespace(**{**dict(  # noqa: E731
         dev=False, seed_file=None, runs=1, days=22, out=None, slip_prob=0.5, max_slipped_batches=3,
-        detector_plan="reference", meter_noise_pct=None, mv_fit_days=0, mv_heldout_days=6, selfcheck=False), **kw})
+        detector_plan="reference", meter_noise_pct=None, mv_fit_days=0, mv_heldout_days=6, selfcheck=False,
+        contract_demand_kva=None, no_billing_floor=False), **kw})
 
     with tempfile.TemporaryDirectory(prefix="ushma_selfcheck_") as tmp:
         tmpdir = Path(tmp)
@@ -928,6 +983,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="relative sd of metered daily fuel in the M&V part (default: meter_noise_pct of config/eval_protocol.yaml)")
     ap.add_argument("--mv-fit-days", type=int, default=0, help="baseline-period days (default: config minimum)")
     ap.add_argument("--mv-heldout-days", type=int, default=6, help="held-out baseline days (default 6)")
+    ap.add_argument("--contract-demand-kva", type=float, default=None,
+                    help="sensitivity: another contract demand than the plant config's (D47)")
+    ap.add_argument("--no-billing-floor", action="store_true",
+                    help="sensitivity: bill the recorded demand only, with no share-of-contract floor (D47)")
     return ap
 
 
