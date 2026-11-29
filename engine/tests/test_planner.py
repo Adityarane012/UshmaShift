@@ -190,7 +190,7 @@ def test_verdict_dataclass_is_frozen():
 #   own demand 0.15 kWh/kg x 8000 kg / 24 h / 0.95 = 52.63 kVA;  floor 0.75 x 250 = 187.5;  headroom 134.87 kVA
 #   fits 134.87 x 0.95 x 3.5 = 448.4 kW_th;  contract allows (250 - 52.63) x 0.95 x 3.5 = 656.3 kW_th
 #   planned size 644.6 kW_th = 193.86 kVA, so it takes demand to 246.49: 58.99 kVA over the floor x 650 x 12 = 4.60 lakh/yr
-#   energy net with wheeling, solar: fuel saved 45.26 lakh - electricity 39.88 lakh = 5.38 lakh/yr
+#   energy net with wheeling, solar: fuel saved 45.16 lakh - electricity 39.86 lakh = 5.30 lakh/yr
 # =====================================================================================================================
 LAKH = 1e5
 
@@ -217,7 +217,7 @@ def test_above_the_floor_each_kva_is_charged_twelve_months(plant, tariff):
     assert whole.demand_charge_rs_per_year == pytest.approx(58.99 * 650 * 12, rel=1e-3)
     assert whole.net_rs_per_year == pytest.approx(
         whole.fuel_saved_rs_per_year - whole.electricity_cost_rs_per_year - whole.demand_charge_rs_per_year)
-    assert whole.electricity_cost_rs_per_year == pytest.approx(39.88 * LAKH, rel=1e-3)
+    assert whole.electricity_cost_rs_per_year == pytest.approx(39.86 * LAKH, rel=1e-3)
 
 
 def test_the_verdict_size_stops_at_the_free_headroom(plant, tariff):
@@ -226,15 +226,15 @@ def test_the_verdict_size_stops_at_the_free_headroom(plant, tariff):
     assert d.planned.hp_kw_th == pytest.approx(644.6, abs=0.1)
     assert d.recommended.hp_kw_th == pytest.approx(448.4, abs=0.1)
     assert d.recommended.demand_charge_rs_per_year == pytest.approx(0, abs=1e-6)
-    assert d.recommended.net_rs_per_year == pytest.approx(3.75 * LAKH, abs=0.02 * LAKH)
-    assert d.planned.net_rs_per_year == pytest.approx(0.78 * LAKH, abs=0.03 * LAKH)
+    assert d.recommended.net_rs_per_year == pytest.approx(3.69 * LAKH, abs=0.01 * LAKH)
+    assert d.planned.net_rs_per_year == pytest.approx(0.70 * LAKH, abs=0.01 * LAKH)
     assert d.recommended.fuel_saved_gj_per_day == pytest.approx(d.planned.fuel_saved_gj_per_day * 448.4 / 644.6, rel=1e-3)
 
 
 def test_dear_enough_coal_buys_the_whole_planned_size(plant, tariff):
-    """Hand: the extra 30 % saves 13.77 lakh x c/9 and costs 12.14 lakh of electricity plus 4.60 of demand: c = 10.94."""
+    """Hand: the extra 30.4 % saves 13.74 lakh x c/9 and costs 12.13 lakh of electricity plus 4.60 of demand: c = 10.96."""
     c = planner.full_size_coal_rs_per_kg(plant, tariff, "solar")
-    assert c == pytest.approx(10.94, abs=0.02)
+    assert c == pytest.approx(10.96, abs=0.01)
     below = planner.stage3_decision(dataclasses.replace(plant, coal_rs_per_kg=c - 0.05), tariff, "solar")
     above = planner.stage3_decision(dataclasses.replace(plant, coal_rs_per_kg=c + 0.05), tariff, "solar")
     assert below.size_limit == "demand_charge" and above.size_limit is None
@@ -261,13 +261,13 @@ def test_the_contract_demand_caps_the_size(plant, tariff):
 
 
 def test_without_a_floor_every_kva_of_heat_pump_is_charged(plant, tariff):
-    """Billing the recorded peak only: no headroom. 193.86 kVA x 7800 = 15.12 lakh against 5.38 of energy net: not yet."""
+    """Billing the recorded peak only: no headroom. 193.86 kVA x 7800 = 15.12 lakh against 5.30 of energy net: not yet."""
     peak_only = dataclasses.replace(tariff, billing_floor_frac=0.0)
     assert planner.demand_headroom(plant, peak_only).headroom_kva == 0
     d = planner.stage3_decision(plant, peak_only, "solar")
     assert d.size_limit is None
-    assert d.recommended.net_rs_per_year == pytest.approx((5.38 - 15.12) * LAKH, abs=0.05 * LAKH)
-    assert planner.flip_coal_rs_per_kg(plant, peak_only, "solar") == pytest.approx(10.94, abs=0.02)
+    assert d.recommended.net_rs_per_year == pytest.approx((5.30 - 15.12) * LAKH, abs=0.01 * LAKH)
+    assert planner.flip_coal_rs_per_kg(plant, peak_only, "solar") == pytest.approx(10.96, abs=0.01)
 
 
 def test_own_solar_carries_no_wheeling_and_no_demand_charge(plant, tariff, reference):
