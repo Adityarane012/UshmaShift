@@ -119,15 +119,23 @@ Valued(value, unit, provenance, source?)     ← every number the API returns is
 | M&V | CV(RMSE), bias on held-out days | simulated counterfactual | — |
 
 ## 9. Demo script (6 min) — build toward this from day 1
-1. **Hook:** "This dye house burns 6.4 t of coal a day. Half that heat only needs to be under 90 °C." Recipe Compiler band chart.
-2. **Clock flip:** ₹581 noon vs ₹872 at 8 PM vs coal ₹737 — chart animates across the 24 h dial.
-3. **Dispatcher:** heat pump always on in solar hours, never in the evening peak; the tank carries 17:00–24:00;
-   boiler only for heat above 80 °C. "Night is marginal" — drop coal to ₹8 and the night running stops (D26).
-4. **Disruption:** drag 3 batches 3 h later → re-plan in < 20 s.
-5. **Auto-Pinch:** composite curves; "40 GJ/day theoretical, we bank 1/6."
-6. **Health:** fouling trend → "cleaning pays from day X" [simulated].
-7. **Planner:** coal slider ₹7 → ₹12 → breakeven and verdict flip ("not yet" ↔ "go").
-8. **Close:** SEC 15.5 → 12.1 → 9.2 MJ/kg; 30-day evaluation table; "every number tagged."
+Every figure is in `docs/NUMBERS.md` (engine-generated, D47). All are simulated or estimated for an assumed plant.
+
+1. **Hook:** "This dye house burns 6.4 t of coal a day. Half that heat only needs to be under 90 °C" (the half is an
+   assumption). Recipe Compiler band chart.
+2. **Clock flip:** heat-pump heat ₹651/GJ in solar hours, ₹941 in the evening peak, against coal at ₹737, wheeling
+   included. Normal hours, ₹796, lose to coal.
+3. **Dispatcher:** the heat pump runs in solar hours only, held at 448 kW_th, the size that adds no demand charge; never in
+   the evening peak. The tank covers the start of the evening, the boiler the rest. Against no heat pump the day is ₹1,335
+   cheaper; running "whenever needed" would be dearer than having no heat pump at all.
+4. **Disruption:** start 3 batches 3 h later → re-plan in seconds; 48 slots change, no batch is lost.
+5. **Auto-Pinch:** composite curves; "32 GJ/day recoverable on this day; we bank about one-fifth."
+6. **Health:** fouling trend → "cleaning pays from day X" [simulated; X from the screen, cleaning cost is a placeholder].
+7. **Planner:** "Yes up to 448 kW_th; beyond that, not yet," at a price of up to ₹14.7 lakh. Coal slider: ₹7 → "not yet";
+   ₹12 → the whole 645 kW_th pays. **Say the condition aloud:** this room under the demand charge is free only if the plant
+   already holds the contract demand; if it takes it for the heat pump, the answer changes.
+8. **Close:** SEC 15.5 → 12.1 → 10.0 MJ/kg with the recommended heat pump; 30-day evaluation: median ₹1,355 a day against
+   today's plant, 0 of 600 days worse; "every number tagged."
 
 ## 10. Build plan — **exam-aware** (Nov 11 → Dec 7)
 Aditya's end-sem exams: **19, 23, 25, 27 Nov; 2, 3 Dec**. Teammates: add yours to this table.

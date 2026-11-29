@@ -67,6 +67,10 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
 ## D12. Practical pinch recovery = ~1/6 of theoretical — Accepted
 - Time-average pinch on the reference recipes gives ~40 GJ/day (74% of bath heat). Batch timing,
   fouling, ETP limits and space cut this sharply. We bank 6.6 GJ/day (20% of low-temperature demand).
+- **Update (29 Nov, closes Q21).** The "one-sixth" is against the 40 GJ/day of the four-bath golden case. On the compiled
+  reference day the engine finds 32.1 GJ/day recoverable, so the 6.6 GJ banked is **21 %, about one-fifth**. The demo, the deck
+  and the screens quote the compiled day (docs/NUMBERS.md section 6); the golden pinch stays a test of the method. Neither
+  wheeling nor the demand charge touches this.
 
 ## D13. Reference plant numbers are simulated — Accepted
 - 8 t fabric/day, 15 MJ/kg fuel, 55% → 65% boiler×distribution, coal ₹9/kg @ 4,500 kcal/kg,
@@ -604,6 +608,8 @@ Decided by the user.
 - These changes and their tests were written by one session, so they are not role-separated (D41).
 
 ## D46. Final evaluation run, screens built, and two tariff charges the model leaves out — recorded 28 Nov
+- **Superseded in part by D47 (29 Nov):** both charges are now modelled and the evaluation was re-run. The rupee estimates
+  below were hand arithmetic and are not the results; use `eval/reports/final.md`.
 - **Evaluation.** Run once after `detectors-frozen-v2`, seed outside the repo, parameters fixed beforehand (20 runs of 30 days,
   reference plan, 1 % meter noise). Results and limits: `eval/reports/final.md`. Changing `boiler.py`, `health.py` or
   `config/detectors.yaml` now voids it.
@@ -655,6 +661,12 @@ Resolves Q19 and Q20 and replaces the "not modelled" notes of D46. The detectors
 - **Golden values (SPEC §9) are the energy-only reference:** no wheeling, no demand charge. `reference/golden.py` and every
   value in `test_golden.py` are unchanged; the golden and parity tests run on an explicit energy-only copy of the tariff
   (`tariff.energy_only`). Pitch figures come from `docs/NUMBERS.md`, which the engine generates.
+- **What this changes in earlier decisions (their figures are the energy-only model's):**
+  D26: at ₹9 coal the heat pump no longer runs at night; the dispatcher starts night running near ₹9.43/kg.
+  D29 and D33: the reference day now costs ₹46,666 against ₹48,001 with no heat pump and ₹50,336 on demand; a 3 h delay of
+  B01-B03 changes 48 slots and costs ₹11 less; the 600 kVA contract is 250. D36: flip prices are ₹7.94 solar, ₹9.72 normal,
+  ₹11.49 peak (own PV unchanged at ₹3.99). D30 and D18 are unaffected: no heat or fuel quantity of the staged plan moved.
+- **Evaluation re-run** with the same seed and frozen detectors; the 28 Nov report is kept as superseded.
 
 ---
 
@@ -681,4 +693,4 @@ Resolves Q19 and Q20 and replaces the "not modelled" notes of D46. The detectors
 | Q18 | MERC Table 8 prints peak as "+20%#" with no footnote; does industry carry a different peak %? Check Case 217 of 2024. Effect if +25%: peak ~4% dearer (D39) | A | Dec 4 |
 | Q19 | Modelled as an assumption from Circular 347 (D47). Still to confirm against Case 217 of 2024 or a real HT bill, with the eleven-month ratchet | user | Dec 4 |
 | Q20 | ~~Model wheeling, and does ToD apply?~~ Modelled, flat: ToD is a percentage of the energy charge (D47) | user | done |
-| Q21 | Say 'we bank one-sixth' (D12, demo) or the engine's 21 % on the reference day? | user | Dec 4 |
+| Q21 | ~~'One-sixth' or the engine's 21 %?~~ The compiled day's 21 %, "about one-fifth" (D12 update) | user | done |

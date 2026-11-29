@@ -3,6 +3,153 @@
 All result figures in this report are **simulated**. There is no plant data. This is **not a blind evaluation**: one developer wrote both
 the fault injector and the detectors (D23).
 
+**Two result sets are below. Quote only the first.** The 28 Nov results charged the electricity energy rate alone and are
+**superseded** (D47). They are kept further down for the record.
+
+# CURRENT: results of 29 Nov 2026, with wheeling and the demand charge (D47)
+
+## 0. What changed, and the header
+
+| Item | Value |
+|---|---|
+| Command, default case | `.venv/Scripts/python.exe eval/run.py --out <file>` (then copied to `eval/reports/final_evaluation_d47.json`) |
+| Sensitivity cases | the same command with `--contract-demand-kva 150`, `--contract-demand-kva 350`, `--no-billing-floor` |
+| Seed | **the same evaluation seed as 28 Nov** (not shown), read by the harness from its default file |
+| HEAD commit | `a6fbbed`, working tree clean (0 dirty files) |
+| Freeze tag `detectors-frozen-v2` | `boiler.py`, `health.py`, `config/detectors.yaml` unchanged (harness check: match) |
+| Date | 2026-11-29 |
+| Tariff | energy 8.44 Rs/kVAh with time-of-day, wheeling 0.81 Rs/kVAh flat, demand 650 Rs/kVA/month |
+| Billed demand | max(demand 06:00-22:00, 75% of contract demand), over 30.4167 days a month. **Assumption** (Circular 347, not read) |
+| Contract demand | 250 kVA (assumption; was 600) |
+| Plant, season, recovery | `plant-t`, annual average, Stage 2 recovery 6.63 GJ/day |
+| Other parameters | unchanged from 28 Nov: 20 runs of 30 days, slip probability 0.5 a day, 1 to 3 slipped batches, meter noise 1 % |
+| Check on the rerun | all 40 detector and fouling metrics are **identical, run for run**, to the 28 Nov report in all four cases |
+
+## 1. Dispatcher against the two baselines [simulated, 250 kVA]
+
+Sign convention: rupees and fuel are **baseline minus dispatcher** (positive means the dispatcher is cheaper or burns less coal).
+Electricity and demand are **dispatcher minus baseline** (positive means the dispatcher adds them). The columns are never netted.
+Rupees are coal, heat-pump electricity with wheeling, and the demand charge. Moving load in time saves rupees, not kWh.
+
+### Against (a): no heat pump (boiler only)
+
+| Statistic | Rupees saved | of which demand charge | Coal fuel saved, GJ | Heat-pump electricity added, kWh | Demand 06-22 added, kVA |
+|---|---|---|---|---|---|
+| Per day: median over runs of each run's daily median (P10 to P90) | **1,355 (1,352 to 1,357)** | 0 (0 to 0) | 19.92 (19.91 to 19.92) | 1,025 (1,025 to 1,025) | 135 (135 to 135) |
+| Per day: all 600 days pooled, median (P10 to P90) | 1,355 (1,337 to 1,360) | 0 (0 to 0) | 19.92 (19.88 to 19.93) | 1,025 (1,025 to 1,025) | 135 (135 to 135) |
+| Per day: lowest and highest of all 600 days | 1,301 and 1,361 | 0 and 0 | 19.80 and 19.93 | 1,025 and 1,025 | 135 and 135 |
+| 30-day sum per run, median (P10 to P90) | 40,546 (40,472 to 40,616) | 0 (0 to 0) | 597.28 (597.13 to 597.43) | 30,750 (30,750 to 30,750) | not meaningful |
+
+### Against (b): heat pump whenever needed (run on demand)
+
+| Statistic | Rupees saved | of which demand charge | Coal fuel saved, GJ | Heat-pump electricity added, kWh | Demand 06-22 added, kVA |
+|---|---|---|---|---|---|
+| Per day: median over runs of each run's daily median (P10 to P90) | **3,124 (2,973 to 3,199)** | 1,263 (1,263 to 1,263) | -23.53 (-24.06 to -23.04) | -1,209 (-1,237 to -1,183) | -59 (-59 to -59) |
+| Per day: all 600 days pooled, median (P10 to P90) | 3,105 (2,476 to 3,699) | 1,263 (1,263 to 1,263) | -23.49 (-26.50 to -20.25) | -1,208 (-1,362 to -1,040) | -59 (-59 to -59) |
+| Per day: lowest and highest of all 600 days | 1,766 and 4,540 | 1,263 and 1,263 | -30.11 and -13.45 | -1,548 and -692 | -59 and -59 |
+| 30-day sum per run, median (P10 to P90) | 92,290 (89,408 to 96,652) | 37,899 (37,899 to 37,899) | -703.97 (-717.78 to -695.96) | -36,177 (-36,879 to -35,766) | not meaningful |
+
+**Read these two together.** Against (b) the dispatcher now **burns more coal** and uses less electricity: running whenever there is
+demand buys electricity that costs more than the coal it saves, and raises billed demand. (b) is also dearer than having no heat pump
+at all, so a saving against (b) is not a saving over today's plant. The comparison with today's plant is (a).
+Location-based CO2 is not computed by the harness.
+
+### What each strategy costs
+
+| Median day (median over runs) | This plan | No heat pump | Run on demand |
+|---|---|---|---|
+| Day cost, Rs | 48,932 | 50,280 | 52,048 |
+| of which coal, Rs | 36,766 | 46,273 | 25,486 |
+| of which heat-pump electricity, Rs | 8,159 | 0 | 21,222 |
+| of which demand charge, Rs | 4,007 | 4,007 | 5,270 |
+| Coal fuel, GJ | 76.97 | 96.87 | 53.35 |
+| Heat-pump electricity, kWh | 1,025 | 0 | 2,234 |
+| Maximum demand 06-22, kVA | 187.5 | 52.6 | 246.6 |
+| Billed demand, kVA | 187.5 | 187.5 | 246.6 |
+
+### Billing on the month's highest day
+
+The dispatcher plans each day on its own and charges that day's share of its own demand. A real bill takes the month's highest demand.
+Re-priced on the highest day of each run, the median saving per day is **1,352 (1,349 to 1,354)**
+against (a) and **3,076 (2,980 to 3,222)** against (b), close to the day-by-day figures,
+because every simulated day reaches the same peak. A plant whose days differ more would see a larger gap.
+
+## 2. Sensitivity to the contract demand and the floor [simulated, same seed]
+
+| | 250 kVA (default) | 150 kVA | 350 kVA | 250 kVA, no floor |
+|---|---|---|---|---|
+| Contract demand, kVA | 250 | 150 | 350 | 250 |
+| Billing floor, kVA | 187.5 | 112.5 | 262.5 | 0.0 |
+| Plan's maximum demand 06-22, kVA | 187.5 | 112.5 | 246.6 | 52.6 |
+| **vs no heat pump:** rupees saved a day | **1,355 (1,352 to 1,357)** | **604 (604 to 604)** | **1,930 (1,925 to 1,938)** | **0 (0 to 0)** |
+| of which demand charge | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) | 0 (0 to 0) |
+| billed on each run's highest day | 1,352 (1,349 to 1,354) | 603 (603 to 604) | 1,924 (1,917 to 1,933) | 0 (0 to 0) |
+| coal fuel saved, GJ a day | 19.92 (19.91 to 19.92) | 8.85 (8.85 to 8.85) | 28.61 (28.60 to 28.62) | 0.00 (0.00 to 0.00) |
+| heat-pump electricity added, kWh a day | 1,025 (1,025 to 1,025) | 455 (455 to 455) | 1,474 (1,474 to 1,474) | 0 (0 to 0) |
+| **vs run on demand:** rupees saved a day | **3,124 (2,973 to 3,199)** | **1,750 (1,679 to 1,802)** | **2,439 (2,279 to 2,506)** | **4,649 (4,501 to 4,727)** |
+| of which demand charge | 1,263 (1,263 to 1,263) | 801 (801 to 801) | 0 (0 to 0) | 4,145 (4,145 to 4,145) |
+| billed on each run's highest day | 3,076 (2,980 to 3,222) | 1,718 (1,680 to 1,789) | 2,385 (2,296 to 2,529) | 4,608 (4,509 to 4,754) |
+| coal fuel saved, GJ a day (negative: burns more) | -23.53 (-24.06 to -23.04) | -18.42 (-18.88 to -18.00) | -14.87 (-15.36 to -14.39) | -43.44 (-43.98 to -42.93) |
+| heat-pump electricity added, kWh a day (negative: uses less) | -1,209 (-1,237 to -1,183) | -947 (-971 to -926) | -762 (-788 to -734) | -2,234 (-2,262 to -2,208) |
+| Days costlier than no heat pump, of 600 | 0 | 0 | 0 | 0 |
+| Days costlier than run on demand, of 600 | 0 | 0 | 0 | 0 |
+| Infeasible days | 0 | 0 | 0 | 0 |
+| M&V true fuel saved over the reporting days, GJ | 199.1 (199.0 to 199.2) | 88.4 (88.4 to 88.5) | 286.0 (284.3 to 286.1) | 0.0 (0.0 to 0.0) |
+| M&V estimate minus true, GJ | 1.26 (-4.86 to 4.64) | 1.18 (-5.38 to 4.55) | 1.54 (-4.45 to 4.45) | 1.13 (-5.79 to 4.48) |
+
+- The result depends mainly on the contract demand, which is an assumption. The floor is demand the plant pays for anyway; the
+  heat pump is free to use it, and at these prices it does not pay to go above it.
+- **No floor:** billing the recorded demand only, the heat pump never runs. Against today's plant the saving is zero.
+- **150 kVA** is under the LT limit (Supply Code 2021, Reg. 3.2(b)); it is a what-if priced at HT rates.
+
+## 3. Detectors [simulated]
+
+Unchanged: same seed, same frozen files, identical results. See section 2 of the superseded report below; those tables still hold.
+
+## 4. Measurement and verification [simulated, 250 kVA]
+
+The metered fuel of the reporting period is the new dispatcher plan, so the saving to be measured is smaller than on 28 Nov.
+
+| Measure | Median (P10 to P90), n = 20 |
+|---|---|
+| CV(RMSE) on held-out days, % | 0.956 (0.597 to 1.564) |
+| Estimated fuel saved, GJ | 200.41 (194.29 to 203.62) |
+| True fuel saved, GJ | 199.11 (198.97 to 199.15) |
+| Error (estimate minus true), GJ | 1.256 (-4.856 to 4.636) |
+| Error, % of true | 0.63 (-2.44 to 2.33) |
+| 90 % interval width, GJ | 15.195 (11.385 to 18.078) |
+| Fits accepted / 90 % interval holds the truth | 20 of 20 / 20 of 20 |
+| "Interval may be narrow" warnings | 1 of 20 |
+
+The M&V limitations of 28 Nov still apply: fabric weight did not vary, and the CV sits near the injected meter noise.
+
+## 5. Limitations that are new or changed
+
+- **The billed-demand rule is an assumption.** It was taken from Circular 347, which was not read. The order it should be checked
+  against (MYT order, Case 217 of 2024) or a real HT bill is still needed (Q19).
+- **The eleven-month ratchet is not modelled.** It could only raise billed demand.
+- **Both sides are billed under the same 250 kVA HT contract.** The plant's own peak is 52.6 kVA, which is LT scale. If the plant
+  takes this contract only to host the heat pump, the charge on the 187.5 kVA floor is a cost of the heat pump. At HT rates that
+  charge (Rs 10.5 lakh a year, docs/NUMBERS.md section 3) is larger than the saving. What the plant pays on LT today is not
+  modelled, so the true comparison for that case is unknown.
+- Duties, taxes, adjustments, capital and maintenance are not in any rupee figure. **No figure here is a net bill saving.**
+- One contract demand, one plant, one tariff, annual-average season, no forecast error. All limitations of 28 Nov about the
+  detectors, the seed and the harness still apply.
+
+## 6. Could not verify
+
+- Circular 347 itself, and the MYT order. Later amendments to Supply Code Reg. 3.2.
+- That the harness's new demand figures are right beyond the engine's own tests: the harness was edited in this session, and its
+  scoring was not independently audited. These runs were made by the main session, not the separate evaluator agent (D41).
+
+---
+---
+
+# SUPERSEDED: results of 28 Nov 2026 (energy charge only; do not quote the rupee, fuel, electricity or M&V figures)
+
+Superseded by the section above (D47): no wheeling, no demand charge, contract demand 600 kVA. The detector tables (its section 2)
+are unchanged by D47 and still current.
+
 ## Header
 
 | Item | Value |

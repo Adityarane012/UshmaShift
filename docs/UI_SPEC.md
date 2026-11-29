@@ -380,3 +380,15 @@ notification centre, any control that writes to equipment.
 - **Planner:** staged plan as descending bars, not a waterfall; own-PV flip price listed in text when off the axis;
   a "View as table" toggle on the sensitivity chart; sliders step by the precomputed grid's steps; the "not yet" sentence
   names the selected window and its hours.
+
+**D47 (29 Nov): wheeling and the demand charge.** The figures drawn in the wireframes above (₹581, ₹872, ₹38.3 L, 9.15 MJ/kg)
+are the energy-only reference; the screens show the figures of docs/NUMBERS.md. Added to the screens:
+- Planner: "Yes up to X kW_th; beyond that, not yet" above the verdict, a "Demand charge added" row, what the whole design
+  would net, and a card for the free demand headroom with its condition and the energy-only reference prices. The sizing card
+  is titled "The full design".
+- Dispatcher: billed demand and demand charge in the decision column and table, the billed floor on the kVA chart, the demand
+  charge in the re-plan summary.
+- Overview: the third SEC step is the recommended heat pump, with the full design beside it; the heat-pump action names the size.
+- Landing: the three story sentences were rewritten (the heat pump no longer runs flat out, and the tank covers only the start
+  of the evening).
+\r\n
