@@ -16,7 +16,7 @@ const STAGES = [
 const W = 600;
 const H = 90;
 
-export function SecHero({ sec }: { sec: Record<string, V> }) {
+export function SecHero({ sec, recommended }: { sec: Record<string, V>; recommended: boolean }) {
   const values = STAGES.map((s) => sec[s.id]?.value ?? 0);
   const top = Math.max(...values, Number.MIN_VALUE);
   const xs = [40, W / 2, W - 40];
@@ -37,9 +37,11 @@ export function SecHero({ sec }: { sec: Record<string, V> }) {
       </svg>
       <ol className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {STAGES.map((s) => (
-          <li key={s.id} className="min-w-0">
+          <li key={s.id} className="min-w-0" data-testid={s.id === "s3_recommended" ? "sec-third-step" : undefined}>
             <Valued v={sec[s.id]} size="L" count fromZero />
-            <div className="mt-1 text-[12px] leading-4 text-muted">{s.label}</div>
+            <div className="mt-1 text-[12px] leading-4 text-muted">
+              {s.id === "s3_recommended" && !recommended ? "Unchanged: no heat pump is recommended at these inputs" : s.label}
+            </div>
           </li>
         ))}
       </ol>

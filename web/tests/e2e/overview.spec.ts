@@ -46,6 +46,8 @@ test("with no plan the plan tile and the heat clock say so", async ({ page }) =>
   await expect(page.getByTestId("no-plan")).toContainText("No plan yet");
   await expect(page.getByTestId("no-plan").getByRole("link")).toHaveAttribute("href", "/dispatch");
   await expect(page.getByTestId("heat-clock-empty")).toBeVisible();
+  await expect(page.locator('[data-action="heat_pump_and_tank"]')).toContainText("contract demand leaves no room");
+  await expect(page.getByTestId("sec-third-step")).toContainText("no heat pump is recommended");
   await expect(page.locator("[data-kpi]")).toHaveCount(4);
   await expect(page.locator('[data-kpi="plan_cost_per_day"]')).not.toContainText("₹");   // no plan, so no plan cost
 });

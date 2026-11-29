@@ -43,7 +43,9 @@ export function VerdictCard({ v, window, tariff, offline }: { v: PlanView; windo
         )}
         {v.state === "not_yet" && (
           <p className="mt-2 text-[13px]" data-testid="verdict-why">
-            {v.reasons.includes("no_saving")
+            {v.sizeLimit === "contract_demand"
+              ? "The contract demand leaves no room for a heat pump."
+              : v.reasons.includes("no_saving")
               ? `Running ${windowPhrase(window, tariff)} saves nothing at this coal price.`
               : `Running the heat pump ${windowPhrase(window, tariff)} costs more than the coal it saves.`}
           </p>
@@ -75,10 +77,10 @@ export function VerdictCard({ v, window, tariff, offline }: { v: PlanView; windo
 
         {v.sizeLimit === "demand_charge" && v.state !== "not_yet" && (
           <p className="mt-4 text-[13px]" data-testid="verdict-beyond">
-            <span className="text-muted">The whole design, </span><Valued v={v.plannedHp} />
+            <span className="text-muted">A larger heat pump, </span><Valued v={v.plannedHp} />
             <span className="text-muted">, would net </span><Valued v={v.plannedNet} />
             <span className="text-muted"> after its demand charge.</span>
-            {v.fullSizeCoal && <> Above <Valued v={v.fullSizeCoal} /> coal the whole design pays more than the part.</>}
+            {v.fullSizeCoal && <> Above <Valued v={v.fullSizeCoal} /> coal that larger size pays more.</>}
           </p>
         )}
 

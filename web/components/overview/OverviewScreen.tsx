@@ -52,7 +52,8 @@ export function OverviewScreen({ scenarioId }: { scenarioId: string }) {
     <div className="h-full overflow-y-auto p-4 sm:p-6">
       <h1 className="mb-4 font-display text-[28px] font-semibold leading-[34px]">What is the heat costing us?</h1>
       <div className="grid gap-4 lg:grid-cols-12">
-        <SecHero sec={s.overview.sec_mj_per_kg} />
+        <SecHero sec={s.overview.sec_mj_per_kg}
+          recommended={s.overview.actions.some((a) => a.id === "heat_pump_and_tank" && a.verdict !== "not_yet")} />
         <ClockFlipBars items={s.planner.clock_flip} />
         <KpiTiles kpis={s.overview.kpis} />
         <HeatClock tariff={s.tariff} slots={s.dispatch.plan.slots} slotMinutes={s.demand.slot_minutes} />

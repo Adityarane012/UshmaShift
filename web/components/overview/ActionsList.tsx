@@ -27,9 +27,13 @@ export function ActionsList({ actions, heatPumpBreakeven }: { actions: Action[];
               <div className="text-[14px]">{LABEL[a.id] ?? a.id}</div>
               <div className="text-[12px] text-muted">
                 {a.needs}
-                {a.size_limit && a.verdict !== "not_yet" && a.hp_kw_th && <> · yes up to <Valued v={a.hp_kw_th} />, beyond that not yet</>}
+                {a.size_limit && a.verdict !== "not_yet" && a.hp_kw_th && (
+                  <> · yes up to <Valued v={a.hp_kw_th} />, {a.size_limit === "demand_charge" ? "beyond that not yet" : "all the contract allows"}</>
+                )}
                 {a.verdict === "go_if_at_most" && heatPumpBreakeven && <> · go if the installed price is at most <Valued v={heatPumpBreakeven} /></>}
-                {a.verdict === "not_yet" && <> · not yet at this coal price</>}
+                {a.verdict === "not_yet" && (a.size_limit === "contract_demand"
+                  ? <> · the contract demand leaves no room for it</>
+                  : <> · not yet at this coal price</>)}
                 {a.verdict === "go" && <> · go</>}
               </div>
             </div>
