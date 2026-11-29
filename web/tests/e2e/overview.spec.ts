@@ -16,6 +16,7 @@ test("the Overview shows the SEC steps, four tiles, five prices and ranked actio
   await expect(page.locator('[data-kpi="fuel_cost_per_year"]')).toContainText("₹1.89 Cr");
   await expect(page.locator('[data-kpi="coal_per_day"]')).toContainText("6.37");
   await expect(page.locator('[data-kpi="plan_cost_per_day"]')).toContainText("run on demand");
+  await expect(page.locator('[data-kpi="plan_cost_per_day"]')).toContainText("demand charge included");
 
   const bars = page.locator("[data-bar]");
   await expect(bars).toHaveCount(5);

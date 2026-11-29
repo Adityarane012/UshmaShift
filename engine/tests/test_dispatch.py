@@ -1632,3 +1632,9 @@ def test_a_cheap_slot_with_no_demand_does_not_blame_the_demand_charge():
 def test_diff_of_a_billed_plan_with_itself_moves_no_demand_charge():
     p = dispatch.solve(_demand_day(billing_floor_kva=35.0))
     assert dispatch.diff_plans(p, p).demand_charge_rs == 0
+
+
+def test_demand_figures_carry_no_solver_noise(solved, inp):
+    """The solver returns 187.499994 for a 187.5 kVA floor; printed whole, that reads 187 beside a billed 188."""
+    assert solved.totals.md_kva == solved.totals.peak_kva == solved.totals.billed_kva == inp.billing_floor_kva == 187.5
+    assert max(s.plant_kva for s in solved.slots) == 187.5

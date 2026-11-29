@@ -113,6 +113,12 @@ test("reduced motion turns animation and transitions off", async ({ page }) => {
   expect(await probe()).toEqual({ animation: "0s", transition: "0s" });
 });
 
+test("the demand chart draws the contract line even when no slot comes near it", async ({ page }) => {
+  await openDispatcher(page);
+  const chart = page.getByRole("img", { name: "Plant demand stays under the contract demand in every slot." });
+  await expect(chart.locator(".recharts-reference-line")).toHaveCount(5);        // 2 tariff edges, contract, floor, cursor
+});
+
 test("keyboard: cursor, hour jump, table view, visible focus", async ({ page }) => {
   await openDispatcher(page);
   const time = () => page.getByTestId("readout").locator(".font-mono").first();

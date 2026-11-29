@@ -22,6 +22,6 @@ export { expect };
 /** Open the Dispatcher and wait until the plan is drawn. */
 export async function openDispatcher(page: Page, scenario = "reference_day") {
   await page.goto(`/dispatch?scenario=${scenario}`);
-  await expect(page.getByRole("heading", { name: "Make heat at noon. Use it at night." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Make heat at noon. Use it into the evening." })).toBeVisible();
   await expect(page.getByTestId("readout").or(page.getByTestId("infeasible-plan"))).toBeVisible();
 }
