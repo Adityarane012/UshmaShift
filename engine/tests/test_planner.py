@@ -299,3 +299,11 @@ def test_footprint_at_a_smaller_heat_pump(plant, tariff):
     half = planner.stage3_footprint(plant, full, 0.5)
     assert half.fuel_gj_per_day == pytest.approx((full.fuel_s12_gj_per_day + full.fuel_s3_gj_per_day) / 2)
     assert half.hp_elec_kwh_per_day == pytest.approx(full.hp_elec_kwh_per_day / 2)
+
+
+def test_what_the_headroom_costs_if_the_contract_is_only_for_the_heat_pump(plant, tariff):
+    """SPEC §8a: 12 x 650 x (187.5 - 52.63) = 10.52 lakh a year, more than Stage 3's net at the recommended size."""
+    h = planner.demand_headroom(plant, tariff)
+    assert h.headroom_charge_rs_per_year == pytest.approx(12 * 650 * (187.5 - 52.63), rel=1e-3)
+    assert h.headroom_charge_rs_per_year > planner.stage3_decision(plant, tariff, "solar").recommended.net_rs_per_year
+    assert planner.demand_headroom(plant, tariff_mod.energy_only(tariff)).headroom_charge_rs_per_year == 0

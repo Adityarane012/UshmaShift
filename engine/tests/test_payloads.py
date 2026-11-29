@@ -310,6 +310,7 @@ def test_free_demand_headroom_is_published(ref):
     assert d["fits_hp_kw_th"]["value"] == pytest.approx(448.4, abs=0.1)
     assert d["billing_floor_kva"]["provenance"] == "estimated"
     assert "tariffs/msedcl_ht1.billing_demand" in d["fits_hp_kw_th"]["source"]
+    assert d["headroom_charge_rs_per_year"]["value"] / 1e5 == pytest.approx(10.52, abs=0.01)
 
 
 def test_comparison_keeps_three_separate_figures(ref):
