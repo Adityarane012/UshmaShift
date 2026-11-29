@@ -78,7 +78,8 @@ def test_day_based_outputs_are_simulated(ref):
 
 def test_planner_and_prices_are_estimated(ref):
     p = ref["planner"]
-    tagged = dict(walk_tagged({k: v for k, v in p.items() if k != "payback_target_years"}))
+    shown_as_is = {"$.payback_target_years", "$.demand.contract_demand_kva"}          # raw config values keep their tag
+    tagged = {path: t for path, t in walk_tagged(p) if path not in shown_as_is}
     assert tagged and {t["provenance"] for t in tagged.values()} == {"estimated"}   # run hours too (D33)
     assert ref["dispatch"]["plan"]["slots"]["price_rs_per_kwh"]["provenance"] == "estimated"
     assert ref["tariff"]["windows"][0]["price_rs_per_kwh"]["provenance"] == "estimated"
@@ -116,7 +117,10 @@ def _resolves(key: str, recipe_book, ref_plan) -> bool:
         if parts[0] in node["scenarios"]:
             node = node["scenarios"]
     elif key.startswith("tariffs/"):
-        return (CONFIG / f"{key}.yaml").exists()
+        name, *parts = key.split(".")
+        if not (CONFIG / f"{name}.yaml").exists():
+            return False
+        node = yaml.safe_load((CONFIG / f"{name}.yaml").read_text(encoding="utf-8"))
     elif key == "health.cleaning_cost_rs":
         return "cleaning_cost_rs" in yaml.safe_load((CONFIG / "health.yaml").read_text(encoding="utf-8"))
     elif key == "detectors.fouling.min_history_days":
@@ -164,6 +168,13 @@ def outputs(built, plant, tariff):
     raw = {id(i["value"]) for p in built.values() for i in p.get("plant", {}).get("inputs", [])}
     raw |= {id(g[k]) for g in built["planner_grid"]["points"] for k in ("coal_rs_per_kg", "payback_target_years")}
     raw |= {id(p["planner"]["payback_target_years"]) for p in everything.values() if "planner" in p}
+    raw |= {id(p["planner"]["demand"]["contract_demand_kva"]) for p in everything.values() if "planner" in p}
+    # the tariff's wheeling and demand values are shown as config states them (D47)
+    for p in built.values():
+        if "tariff" in p:
+            raw.add(id(p["tariff"]["wheeling_rs_per_kvah"]))
+            raw |= {id(p["tariff"]["demand"][k])
+                    for k in ("rs_per_kva_month", "billing_floor_frac", "billing_days_per_month")}
     # Health: two config values shown as they are
     raw |= {id(p[k]) for p in built.values() if "forecasts" in p for k in ("cleaning_cost", "min_history_days")}
     # Recipe & Pinch: config values shown as they are (config/pinch.yaml and two plant inputs)
@@ -189,6 +200,8 @@ def key_tags(plant, tariff, ref_plan):
     tags["plant.machines"] = plant.machines_provenance
     tags["plant.electricity.base_load_shape"] = plant.base_load_shape_provenance
     tags[f"tariffs/{tariff.id}"] = tariff.provenance
+    tags[f"tariffs/{tariff.id}.wheeling_rs_per_kvah"] = tariff.inputs["wheeling_rs_per_kvah"].provenance
+    tags[f"tariffs/{tariff.id}.billing_demand"] = tariff.inputs["billing_floor_frac"].provenance
     tags["recipes"] = config.recipes_provenance()
     tags[ref_plan.id] = ref_plan.provenance
     scenario_tag = yaml.safe_load((CONFIG / "scenarios.yaml").read_text(encoding="utf-8"))["provenance"]
@@ -268,26 +281,50 @@ def test_tagger_refuses_unknown_inputs(plant, tariff):
 # ---------------------------------------------------------------- content
 def test_reference_numbers_flow_through(ref, plan):
     totals = ref["dispatch"]["plan"]["totals"]
-    assert totals["cost_rs_per_day"]["value"] == pytest.approx(40334, abs=1)
-    assert ref["dispatch"]["baselines"]["no_heat_pump"]["totals"]["cost_rs_per_day"]["value"] == pytest.approx(43994, abs=1)
+    assert totals["cost_rs_per_day"]["value"] == pytest.approx(46666, abs=1)
+    assert totals["demand_charge_rs_per_day"]["value"] == pytest.approx(4007, abs=1)
+    assert totals["billed_kva"]["value"] == pytest.approx(187.5)
+    none = ref["dispatch"]["baselines"]["no_heat_pump"]["totals"]
+    assert none["cost_rs_per_day"]["value"] == pytest.approx(48001, abs=1)
     flip = {c["id"]: c["rs_per_gj_useful"]["value"] for c in ref["planner"]["clock_flip"]}
-    assert flip == pytest.approx({"coal_today": 865, "coal_after_fixes": 737, "heat_pump_normal": 726,
-                                  "heat_pump_solar": 581, "heat_pump_peak": 872}, abs=1)       # SPEC §9
-    assert ref["planner"]["breakeven_capex_rs"]["solar"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)
+    assert flip == pytest.approx({"coal_today": 865, "coal_after_fixes": 737, "heat_pump_normal": 796,
+                                  "heat_pump_solar": 651, "heat_pump_peak": 941}, abs=1)       # with wheeling (D47)
+    assert ref["planner"]["breakeven_capex_rs"]["solar"]["value"] / 1e5 == pytest.approx(14.75, abs=0.05)
     assert ref["planner"]["fuel_gj_per_day"]["s3"]["value"] == pytest.approx(plan.fuel_s3_gj_per_day)
+
+
+def test_the_energy_only_reference_is_published_beside_it(ref):
+    """The SPEC §9 golden view, labelled: no wheeling, no demand charge."""
+    r = ref["planner"]["energy_only_reference"]
+    costs = {w: v["value"] for w, v in r["window_cost_rs_per_gj"].items()}
+    assert costs == pytest.approx({"normal": 726, "solar": 581, "peak": 872}, abs=1)
+    assert r["breakeven_capex_rs"]["solar"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)
+    assert r["s3_net_rs_per_year"]["solar"]["value"] / 1e5 == pytest.approx(9.6, abs=0.1)
+    assert "wheeling" not in r["window_cost_rs_per_gj"]["solar"]["source"]
+
+
+def test_free_demand_headroom_is_published(ref):
+    d = ref["planner"]["demand"]
+    assert d["contract_demand_kva"]["value"] == 250 and d["billing_floor_kva"]["value"] == pytest.approx(187.5)
+    assert d["free_headroom_kva"]["value"] == pytest.approx(134.87, abs=0.01)
+    assert d["fits_hp_kw_th"]["value"] == pytest.approx(448.4, abs=0.1)
+    assert d["billing_floor_kva"]["provenance"] == "estimated"
+    assert "tariffs/msedcl_ht1.billing_demand" in d["fits_hp_kw_th"]["source"]
 
 
 def test_comparison_keeps_three_separate_figures(ref):
     """Invariant 2: rupees saved, fuel saved, electricity added. Never 'energy saved'."""
     c = ref["dispatch"]["comparison"]["vs_run_on_demand"]
-    assert set(c) == {"saving_rs_per_day", "fuel_saved_gj_per_day", "electricity_added_kwh_per_day"}
-    assert c["saving_rs_per_day"]["value"] > 0 and c["electricity_added_kwh_per_day"]["value"] > 0
-    assert c["saving_rs_per_day"]["value"] == pytest.approx(2853, abs=1)
+    assert set(c) == {"saving_rs_per_day", "fuel_saved_gj_per_day", "electricity_added_kwh_per_day",
+                      "demand_charge_saved_rs_per_day"}
+    assert c["saving_rs_per_day"]["value"] == pytest.approx(3670, abs=1)
+    assert c["demand_charge_saved_rs_per_day"]["value"] == pytest.approx(1263, abs=1)   # part of the rupees, not extra
+    assert c["electricity_added_kwh_per_day"]["value"] < 0          # the plan buys less electricity than running on demand
 
 
 def test_heat_pump_heat_by_window(ref):
     w = {k: v["value"] for k, v in ref["dispatch"]["hp_heat_gj_by_window"].items()}
-    assert w["peak"] == 0 and w["solar"] == pytest.approx(18.6, abs=0.1)
+    assert w["peak"] == 0 and w["normal"] == 0 and w["solar"] == pytest.approx(12.9, abs=0.1)   # 448 kW_th x 8 h
     assert sum(w.values()) == pytest.approx(ref["dispatch"]["plan"]["totals"]["hp_heat_gj_per_day"]["value"], rel=1e-6)
 
 
@@ -311,7 +348,7 @@ def test_scenarios_differ_where_they_should(built, ref):
     assert (group["delay_min"]["value"], group["delay_min"]["unit"], group["delay_min"]["provenance"]) == (180, "min", "simulated")
     assert len(built["delay_3h"]["disruption"]["diff"]["changed_slots"]) > 0
     assert ref["disruption"] is None
-    assert any("Contract demand (200 kVA) limits the heat pump" in b
+    assert any("Billed demand (150 kVA) limits the heat pump" in b          # 0.75 x 200
                for b in built["kva_tight"]["dispatch"]["plan"]["binding"])
     assert built["kva_tight"]["dispatch"]["plan"]["totals"]["peak_kva"]["value"] <= 200 + 1e-6
 
@@ -385,17 +422,23 @@ def test_demand_total_is_the_same_for_every_strategy(ref):
 
 def test_checks_cover_the_invariants(ref, built):
     checks = {c["id"]: c for c in ref["dispatch"]["plan"]["checks"]}
-    assert {"demand_met", "throughput", "hp_temperature", "contract_headroom"} <= set(checks)
-    assert all(checks[k]["status"] == "ok" for k in ("demand_met", "throughput", "hp_temperature", "contract_headroom"))
+    ids = ("demand_met", "throughput", "hp_temperature", "within_contract", "contract_headroom")
+    assert set(ids) <= set(checks)
+    assert all(checks[k]["status"] == "ok" for k in ids)
+    for payload in built.values():
+        for plan in (_plans(payload) if "dispatch" in payload else []):
+            if plan["slots"] is not None:                                  # maximum demand never exceeds the contract
+                contract = {i["field"]: i for i in payload["plant"]["inputs"]}["contract_kva"]["value"]["value"]
+                assert max(plan["slots"]["plant_kva"]["values"]) <= contract * (1 + 1e-9)
     assert checks["throughput"]["margin"]["value"] == 8000 and checks["throughput"]["margin"]["provenance"] == "simulated"
     assert checks["contract_headroom"]["margin"]["unit"] == "%"
     assert checks["contract_headroom"]["margin"]["value"] == pytest.approx(
-        (600 - ref["dispatch"]["plan"]["totals"]["peak_kva"]["value"]) / 6, abs=1e-6)
+        (250 - ref["dispatch"]["plan"]["totals"]["peak_kva"]["value"]) / 2.5, abs=1e-6)
     plan = ref["dispatch"]["plan"]
     assert [c["message"] for c in plan["checks"] if c["id"].startswith("binding_")] == plan["binding"]
     assert [c["message"] for c in plan["checks"] if c["id"].startswith("warning_")] == plan["warnings"]
     tight = {c["id"]: c for c in built["kva_tight"]["dispatch"]["plan"]["checks"]}
-    assert tight["contract_headroom"]["status"] == "warning"
+    assert tight["within_contract"]["status"] == "ok" and tight["within_contract"]["margin"]["value"] <= 200
 
 
 def test_infeasible_scenario_has_one_failing_check(built):
@@ -439,25 +482,32 @@ def _values(obj):
 def test_decision_carries_verdict_parts_and_flip(plant, tariff):
     d = _plan(plant, tariff)["decision"]
     assert d["verdict"] == {"state": "go_if_at_most", "gap_rs": None, "reasons": []}
-    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)           # SPEC §9
-    assert d["fuel_saved_gj_per_day"]["value"] == pytest.approx(28.65, abs=0.01)
-    assert d["electricity_added_kwh_per_day"]["value"] == pytest.approx(1517.5, abs=0.1)
-    assert d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"] == pytest.approx(
-        d["net_rs_per_year"]["value"], rel=1e-9)                                           # invariant 2
-    assert d["flip_coal_rs_per_kg"]["value"] == pytest.approx(7.09, abs=0.01)
-    assert d["flip_direction"] == "below"                                                  # coal below ₹7.09 flips it
+    assert d["size_limit"] == "demand_charge"                              # yes up to 448 kW_th; beyond that, not yet
+    assert d["hp_kw_th"]["value"] == pytest.approx(448.4, abs=0.1)
+    assert d["planned_hp_kw_th"]["value"] == pytest.approx(644.6, abs=0.1)
+    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(14.75, abs=0.05)
+    assert d["fuel_saved_gj_per_day"]["value"] == pytest.approx(19.93, abs=0.01)
+    assert d["electricity_added_kwh_per_day"]["value"] == pytest.approx(1055.8, abs=0.2)
+    assert d["demand_charge_rs_per_year"]["value"] == pytest.approx(0, abs=1e-6)
+    assert d["planned_demand_charge_rs_per_year"]["value"] == pytest.approx(58.99 * 650 * 12, rel=1e-3)
+    assert d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"] - d[
+        "demand_charge_rs_per_year"]["value"] == pytest.approx(d["net_rs_per_year"]["value"], abs=1)       # invariant 2
+    assert d["flip_coal_rs_per_kg"]["value"] == pytest.approx(7.94, abs=0.01)
+    assert d["flip_direction"] == "below"                                                  # coal below ₹7.94 flips it
+    assert d["full_size_coal_rs_per_kg"]["value"] == pytest.approx(10.96, abs=0.01)
 
 
 def test_decision_states_over_coal_and_windows(plant, tariff):
-    assert _plan(plant, tariff, coal_rs_per_kg=7)["decision"]["verdict"]["state"] == "not_yet"
+    assert _plan(plant, tariff, coal_rs_per_kg=7.5)["decision"]["verdict"]["state"] == "not_yet"
     d12 = _plan(plant, tariff, coal_rs_per_kg=12)["decision"]
-    assert d12["verdict"]["state"] == "go_if_at_most"
+    assert d12["verdict"]["state"] == "go_if_at_most" and d12["size_limit"] is None          # the whole size pays
+    assert d12["hp_kw_th"]["value"] == pytest.approx(644.6, abs=0.1) and d12["demand_charge_rs_per_year"]["value"] > 0
     assert d12["breakeven_capex_rs"]["value"] > _plan(plant, tariff)["decision"]["breakeven_capex_rs"]["value"]
     peak = _plan(plant, tariff, run_window="peak", quote_rs=3e6)["decision"]
     assert peak["verdict"]["state"] == "not_yet" and peak["verdict"]["reasons"] == ["window_dearer_than_coal"]
-    assert peak["payback_years"] is None and "Never pays back" in peak["payback_note"]
-    assert peak["flip_direction"] == "above" and peak["flip_coal_rs_per_kg"]["value"] == pytest.approx(10.64, abs=0.01)
-    go = _plan(plant, tariff, quote_rs=3e6)["decision"]
+    assert peak["payback_years"] is None and "Never pays back" in peak["payback_note"] and peak["size_limit"] is None
+    assert peak["flip_direction"] == "above" and peak["flip_coal_rs_per_kg"]["value"] == pytest.approx(11.49, abs=0.01)
+    go = _plan(plant, tariff, quote_rs=1e6)["decision"]
     assert go["verdict"]["state"] == "go" and go["verdict"]["gap_rs"] is None and go["payback_years"]["value"] < 4
 
 
@@ -511,22 +561,31 @@ def test_grid_equals_the_request_for_every_point_and_window(built, plant, tariff
             d = _plan(plant, tariff, coal_rs_per_kg=coal, payback_target_years=years, run_window=w)["decision"]
             assert pt["s3_net_rs_per_year"][w]["value"] == pytest.approx(d["net_rs_per_year"]["value"], rel=1e-9)
             assert pt["breakeven_capex_rs"][w]["value"] == pytest.approx(d["breakeven_capex_rs"]["value"], rel=1e-9)
-            assert pt["electricity_cost_rs_per_year"][w]["value"] == pytest.approx(d["electricity_cost_rs_per_year"]["value"], rel=1e-9)
-            assert pt["fuel_saved_rs_per_year"]["value"] == pytest.approx(d["fuel_saved_rs_per_year"]["value"], rel=1e-9)
+            for key in ("hp_kw_th", "fuel_saved_gj_per_day", "fuel_saved_rs_per_year", "electricity_added_kwh_per_day",
+                        "electricity_cost_rs_per_year", "demand_charge_rs_per_year", "planned_net_rs_per_year"):
+                assert pt[key][w]["value"] == pytest.approx(d[key]["value"], rel=1e-9, abs=1e-6), (key, coal, w)
+            assert pt["size_limit"][w] == d["size_limit"]
             assert pt["verdict_state"][w] == d["verdict"]["state"]
             assert pt["flip_direction"][w] == d["flip_direction"]
             assert grid["flip_coal_rs_per_kg"][w]["value"] == pytest.approx(d["flip_coal_rs_per_kg"]["value"], rel=1e-12)
-    assert grid["fuel_saved_gj_per_day"]["value"] == pytest.approx(d["fuel_saved_gj_per_day"]["value"])
-    assert grid["electricity_added_kwh_per_day"]["value"] == pytest.approx(d["electricity_added_kwh_per_day"]["value"])
+            assert grid["planned_hp_kw_th"][w]["value"] == pytest.approx(d["planned_hp_kw_th"]["value"], rel=1e-9)
+            full = grid["full_size_coal_rs_per_kg"].get(w)
+            assert (full is None) == (d["full_size_coal_rs_per_kg"] is None)
+            assert full is None or full["value"] == pytest.approx(d["full_size_coal_rs_per_kg"]["value"], rel=1e-9)
 
 
 def test_coal_independent_fields_are_identical_at_any_coal_price(plant, tariff):
     """Offline composes the grid (₹ items) with reference_day (everything else): that is only sound if
     nothing else moves with the coal price."""
     lo, hi = _plan(plant, tariff, coal_rs_per_kg=7)["planner"], _plan(plant, tariff, coal_rs_per_kg=12)["planner"]
-    for key in ("fuel_gj_per_day", "sizing", "sec_mj_per_kg", "window_cost_rs_per_gj", "co2_kg_per_kg_fabric",
-                "recovered_gj_per_day", "hp_heat_gj_per_day", "useful_gj_per_day"):
+    for key in ("fuel_gj_per_day", "sizing", "window_cost_rs_per_gj", "demand", "recovered_gj_per_day",
+                "hp_heat_gj_per_day", "useful_gj_per_day"):
         assert _values(lo[key]) == _values(hi[key]), key
+    # SEC and CO2 at the recommended size do move with the coal price (D47); the staged ones do not
+    for key in ("sec_mj_per_kg", "co2_kg_per_kg_fabric"):
+        moving = "s3_recommended" if key == "sec_mj_per_kg" else "s3_grid_recommended"
+        assert _values({k: v for k, v in lo[key].items() if k != moving}) == _values(
+            {k: v for k, v in hi[key].items() if k != moving}), key
     assert lo["saving_rs_per_year"]["s1"]["value"] != hi["saving_rs_per_year"]["s1"]["value"]     # ₹ items do move
 
 

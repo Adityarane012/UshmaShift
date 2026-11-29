@@ -329,12 +329,12 @@ def test_module_has_no_time_of_day_input_or_shift_function():
 
 
 def test_same_electricity_at_another_time_of_day_changes_rupees_not_kwh_or_co2(tariff, plant):
-    # invariant 2: 1000 kWh at solar vs at peak. Rupees move (peak / solar = 1.20 / 0.80 = 1.5, SPEC §1);
+    # invariant 2: 1000 kWh at solar vs at peak. Rupees move (peak / solar = (8.44 x 1.2 + 0.81) / (8.44 x 0.8 + 0.81), SPEC §1);
     # kWh and location-based CO2 (1000 x 0.675 / 1000 = 0.675 t) do not.
     kwh = 1000.0
     solar_rs = kwh * tariff_mod.price_rs_per_kwh(tariff, "solar", plant.pf)
     peak_rs = kwh * tariff_mod.price_rs_per_kwh(tariff, "peak", plant.pf)
-    assert peak_rs / solar_rs == pytest.approx(1.5)
+    assert peak_rs / solar_rs == pytest.approx((8.44 * 1.2 + 0.81) / (8.44 * 0.8 + 0.81))
     co2_solar_t = carbon.co2_t_per_day(0.0, plant.fuel_ef_t_per_gj, kwh, plant.grid_ef_t_per_mwh)
     co2_peak_t = carbon.co2_t_per_day(0.0, plant.fuel_ef_t_per_gj, kwh, plant.grid_ef_t_per_mwh)
     assert co2_solar_t == co2_peak_t == pytest.approx(0.675)

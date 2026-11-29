@@ -38,6 +38,8 @@ ALLOW: dict[str, str] = {
     "$.batches[*].steps[*].heat_start_min": "minute-of-day marker, a clock position (D32)",
     "$.tariff.windows[*].start_min": "minute-of-day marker of a tariff window edge (D32)",
     "$.tariff.windows[*].end_min": "minute-of-day marker of a tariff window edge (D32)",
+    "$.tariff.demand.md_start_min": "minute-of-day marker: demand is counted from here (D47)",
+    "$.tariff.demand.md_end_min": "minute-of-day marker: demand is counted until here (D47)",
 }
 
 _INDEX = re.compile(r"\[\d+\]")

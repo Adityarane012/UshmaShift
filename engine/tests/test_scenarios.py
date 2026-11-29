@@ -20,17 +20,19 @@ def test_dispatch_command_reference_day(capsys):
     rows = {line.split()[0]: line for line in out.splitlines() if line.split() and line.split()[0] in
             ("dispatch", "no_heat_pump", "run_on_demand")}
     assert set(rows) == {"dispatch", "no_heat_pump", "run_on_demand"}
-    assert "40,334" in rows["dispatch"] and "43,994" in rows["no_heat_pump"] and "43,187" in rows["run_on_demand"]
-    assert "+3,660 Rs/day saved" in out and "+2,853 Rs/day saved" in out
+    # coal + electricity with wheeling + demand charge (D47); running on demand now costs more than no heat pump
+    assert "46,666" in rows["dispatch"] and "48,001" in rows["no_heat_pump"] and "50,336" in rows["run_on_demand"]
+    assert "4,007" in rows["dispatch"] and "5,270" in rows["run_on_demand"]            # the demand charge, its own column
+    assert "+1,335 Rs/day saved" in out and "+3,670 Rs/day saved" in out
     assert "peak 0.0 GJ" in out                                 # never in the evening peak (D26)
-    assert "Heat pump at full capacity (645 kW_th) in 59 slots" in out
+    assert "Billed demand (188 kVA) limits the heat pump in 32 slots" in out
     assert "saved" in out and "kWh saved" not in out            # invariant 2: rupees, never kWh from shifting
 
 
 def test_dispatch_command_with_a_delay(capsys):
     code, out = run(capsys, "dispatch", "--delay", "B01,B02,B03", "--by", "180")
     assert code == 0 and "After delaying B01, B02, B03 by 180 min:" in out
-    assert "changed slots:" in out and "cost +" in out
+    assert "changed slots: 48" in out and "cost -11 Rs" in out      # the later day is slightly cheaper under D47
 
 
 def test_dispatch_command_refuses_an_impossible_delay(capsys):
@@ -45,7 +47,7 @@ def test_dispatch_command_unknown_batch(capsys):
 
 def test_dispatch_command_coal_and_month(capsys):
     _, cheap = run(capsys, "dispatch", "--coal", "8")
-    assert "coal Rs 8/kg" in cheap and "normal 0.0 GJ, solar 18.6 GJ, peak 0.0 GJ" in cheap
+    assert "coal Rs 8/kg" in cheap and "normal 0.0 GJ, solar 12.9 GJ, peak 0.0 GJ" in cheap
     _, winter = run(capsys, "dispatch", "--month", "11")
     assert "(oct_mar)" in winter
 

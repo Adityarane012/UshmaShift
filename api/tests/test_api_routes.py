@@ -48,7 +48,7 @@ def test_unknown_scenario_is_404(client, path):
 
 def test_kva_tight_shows_the_contract_demand_binding(client):
     plan = client.get("/dispatch?scenario=kva_tight").json()["dispatch"]["plan"]
-    assert any("Contract demand (200 kVA) limits the heat pump" in b for b in plan["binding"])
+    assert any("Billed demand (150 kVA) limits the heat pump" in b for b in plan["binding"])      # 0.75 x 200
     assert plan["totals"]["peak_kva"]["value"] <= 200 + 1e-6
 
 
@@ -63,8 +63,8 @@ def test_replan_matches_demo_step_4(client):
     body = r.json()
     assert body["dispatch"]["plan"]["status"] == "optimal"
     assert body["demand"]["totals"]["kg_fabric"]["value"] == 8000                 # invariant 3: throughput kept
-    assert len(body["disruption"]["diff"]["changed_slots"]) == 46
-    assert body["disruption"]["diff"]["cost_rs_per_day"]["value"] == pytest.approx(21.5, abs=0.5)
+    assert len(body["disruption"]["diff"]["changed_slots"]) == 48
+    assert body["disruption"]["diff"]["cost_rs_per_day"]["value"] == pytest.approx(-11.4, abs=0.5)
 
 
 @pytest.mark.parametrize("delays, message", [
@@ -156,9 +156,13 @@ def test_plan_request_shape_is_enforced(client):
     assert plan(client, colour="red").status_code == 422
 
 
-def test_plan_matches_the_golden_breakeven(client):
-    d = plan(client).json()["decision"]
-    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(38.3, abs=0.2)      # SPEC §9
+def test_plan_breakeven_includes_wheeling_and_demand_beside_the_golden_reference(client):
+    body = plan(client).json()
+    d = body["decision"]
+    assert d["breakeven_capex_rs"]["value"] / 1e5 == pytest.approx(14.75, abs=0.05)    # for the 448 kW_th that pays (D47)
+    assert d["size_limit"] == "demand_charge" and d["hp_kw_th"]["value"] == pytest.approx(448.4, abs=0.1)
+    reference = body["planner"]["energy_only_reference"]["breakeven_capex_rs"]["solar"]["value"]
+    assert reference / 1e5 == pytest.approx(38.3, abs=0.2)                             # SPEC §9, energy only
     assert d["quote_rs"] is None and d["payback_years"] is None
 
 
@@ -262,18 +266,18 @@ def test_plan_peak_with_a_quote_never_pays_back(client):
 
 
 def test_plan_quote_inside_and_above_breakeven(client):
-    inside = plan(client, quote_rs=3_000_000).json()["decision"]
+    inside = plan(client, quote_rs=1_000_000).json()["decision"]
     assert inside["verdict"]["state"] == "go" and inside["payback_years"]["value"] < 4
     above = plan(client, quote_rs=9_000_000).json()["decision"]
     assert above["verdict"]["state"] == "go_if_at_most" and above["verdict"]["gap_rs"]["value"] > 0
 
 
 def test_plan_parts_stay_separate(client):
-    """Invariant 2 over the API: fuel saved and electricity added are their own fields; net is their difference."""
+    """Invariant 2 over the API: fuel saved, electricity added and demand charge are their own fields; net is what is left."""
     d = plan(client).json()["decision"]
     assert d["fuel_saved_gj_per_day"]["unit"] == "GJ/day" and d["electricity_added_kwh_per_day"]["unit"] == "kWh/day"
-    assert d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"] == pytest.approx(
-        d["net_rs_per_year"]["value"], rel=1e-9)
+    assert (d["fuel_saved_rs_per_year"]["value"] - d["electricity_cost_rs_per_year"]["value"]
+            - d["demand_charge_rs_per_year"]["value"]) == pytest.approx(d["net_rs_per_year"]["value"], abs=1)
 
 
 def test_plan_pv_window_is_offered(client):

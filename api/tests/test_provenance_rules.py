@@ -28,6 +28,11 @@ STRONG = ("measured", "benchmark")
 RAW_PATHS: dict[str, str] = {
     "$.plant.inputs[*].value": "the assumption register: every plant input with its own tag and citation",
     "$.demand_charge": "the tariff's demand charge from config, read verbatim (Evidence caveat)",
+    "$.tariff.wheeling_rs_per_kvah": "config/tariffs, read verbatim (D47)",
+    "$.tariff.demand.rs_per_kva_month": "config/tariffs, read verbatim",
+    "$.tariff.demand.billing_floor_frac": "config/tariffs billing rule, read verbatim (D47)",
+    "$.tariff.demand.billing_days_per_month": "config/tariffs billing rule, read verbatim (D47)",
+    "$.planner.demand.contract_demand_kva": "plant input (or a scenario what-if) read verbatim",
     "$.cleaning_cost": "config/health.yaml, read verbatim",
     "$.min_history_days": "config/detectors.yaml, read verbatim",
     "$.pinch.dt_min_k": "plant input read verbatim",
@@ -153,6 +158,8 @@ def resolve() -> Resolver:
     tags["plant.machines"] = plant.machines_provenance
     tags["plant.electricity.base_load_shape"] = plant.base_load_shape_provenance
     tags[f"tariffs/{tariff.id}"] = tariff.provenance
+    tags[f"tariffs/{tariff.id}.wheeling_rs_per_kvah"] = tariff.inputs["wheeling_rs_per_kvah"].provenance
+    tags[f"tariffs/{tariff.id}.billing_demand"] = tariff.inputs["billing_floor_frac"].provenance
     tags[batch_plan.id] = batch_plan.provenance
     tags["recipes"] = config.recipes_provenance()
     # the committed final evaluation report (UI_SPEC §4.6): every figure in it comes from the simulator

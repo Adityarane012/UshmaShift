@@ -55,7 +55,7 @@ HAND_SLOTS = (
 HAND_TOTALS = DispatchTotals(
     cost_rs=4767.130175254, fuel_cost_rs=2967.130175254, electricity_cost_rs=1800.0, fuel_gj=6.2113903088775, hp_elec_kwh=360.0,
     hp_heat_kwh_th=1440.0, boiler_heat_kwh_th=1035.24, recovered_kwh_th=240.0, tank_loss_kwh_th=75.24, co2_t=0.80575196198,
-    peak_kva=87.5, peak_boiler_output_kw_th=109.425)
+    peak_kva=87.5, peak_boiler_output_kw_th=109.425, md_kva=87.5, billed_kva=87.5)
 HAND_PLAN = DispatchPlan(strategy="dispatch", status="optimal", message="", slots=HAND_SLOTS, totals=HAND_TOTALS)
 HAND_INPUTS = vp.PlanInputs(
     slot_h=6.0, eligible_kw_th=(100.0,) * 4, boiler_only_kw_th=(10.0, 0.0, 0.0, 10.0), non_recipe_kw_th=(5.0,) * 4,
@@ -357,7 +357,7 @@ _ROD_SLOTS = tuple(
 _ROD_TOTALS = DispatchTotals(
     cost_rs=4737.870679322, fuel_cost_rs=687.870679322, electricity_cost_rs=4050.0, fuel_gj=1.43998848009, hp_elec_kwh=540.0,
     hp_heat_kwh_th=2160.0, boiler_heat_kwh_th=240.0, recovered_kwh_th=240.0, tank_loss_kwh_th=0.0, co2_t=0.494962956296,
-    peak_kva=88.125, peak_boiler_output_kw_th=18.75)
+    peak_kva=88.125, peak_boiler_output_kw_th=18.75, md_kva=88.125, billed_kva=88.125)
 RUN_ON_DEMAND_PLAN = DispatchPlan(strategy="run_on_demand", status="optimal", message="", slots=_ROD_SLOTS, totals=_ROD_TOTALS)
 
 
@@ -464,7 +464,8 @@ def _with_totals(slots, inputs: vp.PlanInputs) -> DispatchPlan:
         hp_heat_kwh_th=sum(s.hp_kw_th for s in slots) * h, boiler_heat_kwh_th=boiler_heat,
         recovered_kwh_th=sum(s.recovered_kw_th for s in slots) * h, tank_loss_kwh_th=sum(s.tank_soc_kwh_th for s in slots) * loss,
         co2_t=fuel_gj * inputs.fuel_ef_t_per_gj + elec / 1000.0 * inputs.grid_ef_t_per_mwh,
-        peak_kva=max(s.plant_kva for s in slots), peak_boiler_output_kw_th=max(s.boiler_output_kw_th for s in slots))
+        peak_kva=max(s.plant_kva for s in slots), peak_boiler_output_kw_th=max(s.boiler_output_kw_th for s in slots),
+        md_kva=max(s.plant_kva for s in slots), billed_kva=max(s.plant_kva for s in slots))
     return DispatchPlan(strategy="dispatch", status="optimal", message="", slots=tuple(slots), totals=totals)
 
 
