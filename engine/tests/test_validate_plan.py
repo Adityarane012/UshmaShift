@@ -567,7 +567,8 @@ def _plan_from_json(block: dict) -> DispatchPlan:
         fuel_gj=t["fuel_gj_per_day"], hp_elec_kwh=t["hp_elec_kwh_per_day"], hp_heat_kwh_th=t["hp_heat_gj_per_day"] * vp.KWH_PER_GJ,
         boiler_heat_kwh_th=t["boiler_heat_gj_per_day"] * vp.KWH_PER_GJ, recovered_kwh_th=t["recovered_gj_per_day"] * vp.KWH_PER_GJ,
         tank_loss_kwh_th=t["tank_loss_kwh_th_per_day"], co2_t=t["co2_t_per_day"], peak_kva=t["peak_kva"],
-        peak_boiler_output_kw_th=t["peak_boiler_output_kw_th"])
+        peak_boiler_output_kw_th=t["peak_boiler_output_kw_th"], md_kva=t["md_kva"], billed_kva=t["billed_kva"],
+        demand_charge_rs=t["demand_charge_rs_per_day"])
     return DispatchPlan(strategy=block["strategy"], status=block["status"], message=block["message"], slots=slots, totals=totals)
 
 
@@ -605,7 +606,10 @@ def _inputs_from_scenario(scenario: dict, base_kva: tuple[float, ...] = ()) -> v
         boiler_eff=plant.boiler_eff_after_fixes * plant.distribution_eff_after_fixes, distribution_eff=plant.distribution_eff_after_fixes,
         coal_rs_per_kg=plant.coal_rs_per_kg, coal_gcv_kcal_per_kg=plant.coal_gcv_kcal_per_kg, fuel_ef_t_per_gj=plant.fuel_ef_t_per_gj,
         grid_ef_t_per_mwh=plant.grid_ef_t_per_mwh, max_preheat_temp_c=plant.max_preheat_temp_c,
-        hp_max_delivery_temp_c=plant.hp_max_delivery_temp_c, base_kva=base_kva)
+        hp_max_delivery_temp_c=plant.hp_max_delivery_temp_c, base_kva=base_kva,
+        demand_rs_per_kva_day=tariff.demand_rs_per_kva_month / tariff.billing_days_per_month,
+        billing_floor_kva=tariff.billing_floor_frac * contract_kva,
+        md_slots=tuple(tariff.md_start_min <= t * slot_minutes < tariff.md_end_min for t in range(n)))
 
 
 def _base_kva_of(scenario: dict) -> tuple[float, ...]:
@@ -692,7 +696,7 @@ def _plant_over_contract_plan() -> tuple[DispatchPlan, vp.PlanInputs]:
     totals = DispatchTotals(
         cost_rs=fuel_gj * coal_rs_per_gj, fuel_cost_rs=fuel_gj * coal_rs_per_gj, electricity_cost_rs=0.0, fuel_gj=fuel_gj, hp_elec_kwh=0.0,
         hp_heat_kwh_th=0.0, boiler_heat_kwh_th=boiler_kwh_th, recovered_kwh_th=240.0, tank_loss_kwh_th=0.0, co2_t=fuel_gj * 0.0906,
-        peak_kva=52.6, peak_boiler_output_kw_th=105.0 / 0.8)
+        peak_kva=52.6, peak_boiler_output_kw_th=105.0 / 0.8, md_kva=52.6, billed_kva=52.6)
     plan = DispatchPlan(strategy="no_heat_pump", status="optimal", message="", slots=tuple(slots), totals=totals)
     return plan, dataclasses.replace(HAND_INPUTS, contract_kva=10.0)
 

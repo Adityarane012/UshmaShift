@@ -91,3 +91,13 @@ def test_flat_tariff_has_no_time_signal(flat_tariff):
     assert len(set(tariff_mod.slot_prices_rs_per_kwh(flat_tariff, 0.95))) == 1
     assert tariff_mod.season_for_month(flat_tariff, 11) == "annual_average"
     assert flat_tariff.wheeling_rs_per_kvah == 0.0      # the test tariff states none, so none is charged
+
+
+def test_demand_window_floor_and_daily_rate(tariff, flat_tariff):
+    """D47: demand is counted in the slots starting 06:00-21:45; the day carries 650 / (365/12) per billed kVA."""
+    counted = tariff_mod.md_slots(tariff)
+    assert [i for i, on in enumerate(counted) if on] == list(range(24, 88))
+    assert tariff_mod.demand_rs_per_kva_day(tariff) == pytest.approx(650 * 12 / 365, rel=1e-6)
+    assert tariff_mod.billing_floor_kva(tariff, 250.0) == pytest.approx(187.5)
+    for none in (flat_tariff, tariff_mod.energy_only(tariff)):
+        assert tariff_mod.demand_rs_per_kva_day(none) == 0 and tariff_mod.billing_floor_kva(none, 250.0) == 0

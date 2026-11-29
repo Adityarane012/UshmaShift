@@ -28,6 +28,21 @@ def test_tariff_loads(tariff, flat_tariff):
     assert tariff.wheeling_rs_per_kvah == 0.81       # MERC order p.100 (D47)
     wheeling = tariff.inputs["wheeling_rs_per_kvah"]
     assert wheeling.provenance == "benchmark" and "p.100" in wheeling.source
+    # the billing-demand rule (D47) is an assumption, from Circular 347
+    assert (tariff.md_start_min, tariff.md_end_min, tariff.billing_floor_frac) == (360, 1320, 0.75)
+    assert tariff.billing_days_per_month == pytest.approx(365 / 12, rel=1e-6)
+    for name in ("billing_floor_frac", "billing_days_per_month", "md_window"):
+        assert tariff.inputs[name].provenance == "assumption", name
+    assert "347" in tariff.inputs["billing_floor_frac"].source
+    assert flat_tariff.demand_rs_per_kva_month is None and flat_tariff.billing_floor_frac == 0
+
+
+def test_contract_demand_is_the_smallest_round_value_over_the_heat_pump_peak(plant):
+    """250 kVA (D47): at or above the 246.6 kVA peak with the full heat pump, and above the 200 kVA LT limit
+    (Supply Code 2021, Reg. 3.2(b)), so HT supply."""
+    assert plant.contract_kva == 250
+    assert plant.inputs["contract_kva"].provenance == "assumption"
+    assert config.config_key("contract_kva") == "plant.electricity.contract_demand_kva"
     assert set(tariff.multipliers) == {"annual_average", "apr_sep", "oct_mar"}
     assert [w.name for w in flat_tariff.windows] == ["flat"]
 
@@ -141,6 +156,17 @@ def test_old_provenance_word_rejected(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="unknown provenance"):
         _plant_with(tmp_path, monkeypatch, "pf: {value: 0.95, provenance: assumption}",
                     "pf: {value: 0.95, provenance: sourced}")
+
+
+def test_demand_rate_without_a_billing_rule_is_refused(tmp_path, monkeypatch):
+    (tmp_path / "tariffs").mkdir()
+    (tmp_path / "tariffs" / "bare.yaml").write_text(
+        "id: bare\nbilling_basis: kvah\nenergy_rs_per_kvah: 8\ndemand_rs_per_kva_month: 600\n"
+        "windows: [{name: a, start: '00:00', end: '24:00'}]\nmultipliers: {annual_average: {a: 1.0}}\n"
+        "provenance: assumption\nverified: false\n", encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+    with pytest.raises(ValueError, match="billing_demand"):
+        config.load_tariff("bare")
 
 
 def test_tariff_with_gap_rejected(tmp_path, monkeypatch):

@@ -59,7 +59,7 @@ def assert_physical(inp, p):
         assert nxt.tank_soc_kwh_th == pytest.approx(
             keep * s.tank_soc_kwh_th + (s.hp_to_tank_kw_th - s.tank_to_process_kw_th) * h, abs=1e-4)
     t = p.totals
-    assert t.cost_rs == pytest.approx(t.fuel_cost_rs + t.electricity_cost_rs)
+    assert t.cost_rs == pytest.approx(t.fuel_cost_rs + t.electricity_cost_rs + t.demand_charge_rs)
     # heat made = heat used + tank loss. Storage never creates or saves energy (invariant 2).
     served = (sum(inp.eligible_kwh_th) - sum(inp.recovered_kwh_th) + sum(inp.boiler_only_kwh_th)
               + sum(inp.non_recipe_kwh_th))
@@ -1148,11 +1148,12 @@ def test_build_input_prices_follow_the_spec_windows(plant, tariff, plan, ref_day
     for s in range(96):
         minute = 15 * s
         multiplier = 1.00 if minute < 540 else 0.80 if minute < 1020 else 1.20
-        assert day_inp.price_rs_per_kwh[s] == pytest.approx(tariff.energy_rs_per_kvah / plant.pf * multiplier, rel=1e-9), s
+        want = (tariff.energy_rs_per_kvah * multiplier + tariff.wheeling_rs_per_kvah) / plant.pf      # wheeling flat (D47)
+        assert day_inp.price_rs_per_kwh[s] == pytest.approx(want, rel=1e-9), s
 
 
 def test_build_input_flat_tariff_gives_one_price(plant, flat_tariff, plan, ref_day):
-    # SPEC §1 with a single window at multiplier 1: every slot energy_rs_per_kvah / pf.
+    # SPEC §1 with a single window at multiplier 1: every slot energy_rs_per_kvah / pf. The test tariff states no wheeling.
     day_inp = dispatch.build_input(plant, flat_tariff, ref_day, plan.recovered_gj_per_day)
     assert set(round(x, 9) for x in day_inp.price_rs_per_kwh) == {round(flat_tariff.energy_rs_per_kvah / plant.pf, 9)}
 
@@ -1424,3 +1425,138 @@ def test_a_used_tank_is_run_down_to_empty_not_left_holding_a_constant(inp, solve
     for plan_ in (dispatch.solve(tiny()), solved):
         assert max(s.tank_soc_kwh_th for s in plan_.slots) > 1.0
         assert min(s.tank_soc_kwh_th for s in plan_.slots) == pytest.approx(0.0, abs=1e-3)
+
+
+# =====================================================================================================================
+# Demand charge (SPEC §1 and §8, D47).  billed_kva = max(MD over the counted slots, floor);  charged per day at a rate per kVA.
+# tiny(): 4 slots of 6 h, base 10 kVA, pf 1, COP 2, so q kWh_th in a slot adds q / 2 / 6 = q / 12 kVA. Demand 600 kWh_th a slot,
+# which is +50 kVA. Electricity 1, 1, 1, 9 per kWh, boiler 2 per kWh_th: one kWh_th from the heat pump saves 1.5 in slots 0-2
+# and loses 2.5 in slot 3. Raising MD by 1 kVA buys 12 kWh_th in each counted slot that runs.
+# =====================================================================================================================
+def _demand_day(**overrides) -> DispatchInput:
+    return tiny(**{"tank_capacity_kwh_th": 0.0, "demand_rs_per_kva_day": 100.0, **overrides})
+
+
+def test_night_heat_pump_use_adds_no_demand_cost():
+    """Slot 0 is outside the demand window. At 100 per kVA a day, raising MD saves at most 2 slots x 12 x 1.5 = 36, so the heat
+    pump runs at night only. Cost = night electricity 300 + three boiler slots 3600 + demand on the plant's own 10 kVA 1000."""
+    inp = _demand_day(md_slots=(False, True, True, True))
+    p, none = dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp)
+    assert p.slots[0].hp_kw_th == pytest.approx(100)                      # 600 kWh_th over 6 h
+    assert [s.hp_kw_th for s in p.slots[1:]] == pytest.approx([0, 0, 0], abs=1e-6)
+    assert p.slots[0].plant_kva == pytest.approx(60)                      # the night peak is real, it is just not billed
+    assert p.totals.md_kva == pytest.approx(10) and p.totals.billed_kva == pytest.approx(10)
+    assert p.totals.demand_charge_rs == pytest.approx(none.totals.demand_charge_rs) == pytest.approx(1000)
+    assert p.totals.cost_rs == pytest.approx(300 + 3600 + 1000)
+    assert p.totals.peak_kva == pytest.approx(60)
+
+
+def test_heat_pump_use_under_the_floor_adds_no_demand_cost():
+    """Floor 60 kVA: slots 0-2 can take all 600 kWh_th (60 kVA) for nothing extra. The no-heat-pump day pays the same floor."""
+    inp = _demand_day(billing_floor_kva=60.0)
+    p, none = dispatch.solve(inp), dispatch.baseline_no_heat_pump(inp)
+    assert [s.hp_kw_th for s in p.slots] == pytest.approx([100, 100, 100, 0], abs=1e-6)
+    assert p.totals.billed_kva == pytest.approx(60) and none.totals.billed_kva == pytest.approx(60)
+    assert none.totals.md_kva == pytest.approx(10)
+    assert p.totals.demand_charge_rs == pytest.approx(none.totals.demand_charge_rs) == pytest.approx(6000)
+    assert p.totals.cost_rs == pytest.approx(900 + 1200 + 6000)
+
+
+@pytest.mark.parametrize("rate, billed", [(50.0, 60.0), (60.0, 35.0), (100.0, 35.0)])
+def test_above_the_floor_the_demand_charge_is_paid_at_the_rate(rate, billed):
+    """Floor 35 kVA: 300 kWh_th a slot is free. One kVA more saves 3 slots x 12 x 1.5 = 54, so a rate of 50 buys all of it
+    (60 kVA) and a rate of 60 or 100 stops at the floor."""
+    p = dispatch.solve(_demand_day(billing_floor_kva=35.0, demand_rs_per_kva_day=rate))
+    assert p.totals.billed_kva == pytest.approx(billed)
+    assert p.totals.demand_charge_rs == pytest.approx(rate * billed)
+    assert [s.hp_kw_th for s in p.slots[:3]] == pytest.approx([(billed - 10) * 2] * 3, abs=1e-5)
+
+
+def test_baselines_are_billed_by_the_same_rule():
+    """Run on demand follows demand in all four slots: 60 kVA. No heat pump: its own 10 kVA, billed at the 35 kVA floor."""
+    inp = _demand_day(billing_floor_kva=35.0)
+    none, on_demand = dispatch.baseline_no_heat_pump(inp), dispatch.baseline_run_on_demand(inp)
+    assert (none.totals.md_kva, none.totals.billed_kva) == pytest.approx((10, 35))
+    assert none.totals.cost_rs == pytest.approx(4800 + 3500)
+    assert (on_demand.totals.md_kva, on_demand.totals.billed_kva) == pytest.approx((60, 60))
+    assert on_demand.totals.cost_rs == pytest.approx((900 + 2700) + 6000)
+    assert dispatch.solve(inp).totals.cost_rs <= min(none.totals.cost_rs, on_demand.totals.cost_rs) + 1e-3
+
+
+def test_the_night_slot_does_not_count_for_the_baselines_either():
+    inp = _demand_day(md_slots=(False, True, True, True), eligible_kwh_th=(900.0, 600.0, 600.0, 600.0))
+    p = dispatch.baseline_run_on_demand(inp)
+    assert p.totals.peak_kva == pytest.approx(85) and p.totals.md_kva == pytest.approx(60)
+
+
+def test_billed_demand_is_the_larger_of_the_recorded_peak_and_the_floor():
+    for floor in (0.0, 20.0, 75.0):
+        inp = _demand_day(billing_floor_kva=floor, demand_rs_per_kva_day=2.0, md_slots=(False, True, True, True))
+        for p in _all_three(inp):
+            md = max(s.plant_kva for s in p.slots[1:])
+            assert p.totals.md_kva == pytest.approx(md)
+            assert p.totals.billed_kva == pytest.approx(max(md, floor))
+            assert p.totals.demand_charge_rs == pytest.approx(2.0 * max(md, floor))
+            assert p.totals.cost_rs == pytest.approx(
+                p.totals.fuel_cost_rs + p.totals.electricity_cost_rs + p.totals.demand_charge_rs)
+
+
+def test_maximum_demand_never_exceeds_the_contract_demand():
+    """Contract 40 kVA leaves 30 for the heat pump in every slot, night included."""
+    inp = _demand_day(contract_kva=40.0, billing_floor_kva=30.0, demand_rs_per_kva_day=0.5, md_slots=(False, True, True, True),
+                      tank_capacity_kwh_th=1000.0)
+    for p in _all_three(inp):
+        assert max(s.plant_kva for s in p.slots) <= 40 + 1e-6
+        assert p.totals.md_kva <= 40 + 1e-6
+
+
+def test_no_demand_charge_leaves_the_plan_as_it_was():
+    assert dispatch.solve(tiny()).totals.demand_charge_rs == 0
+    assert dispatch.solve(tiny()).totals.cost_rs == pytest.approx(1200, abs=0.1)
+
+
+def test_an_idle_heat_pump_blames_the_demand_charge_when_energy_alone_would_pay():
+    p = dispatch.solve(_demand_day(demand_rs_per_kva_day=10_000.0))
+    assert p.totals.hp_elec_kwh == pytest.approx(0, abs=1e-6)
+    assert "does not run" in p.message and "demand charge" in p.message
+
+
+def test_the_billed_demand_is_named_when_it_holds_the_heat_pump_down():
+    p = dispatch.solve(_demand_day(billing_floor_kva=35.0))
+    assert "Billed demand (35 kVA) limits the heat pump in 3 slots" in p.binding
+
+
+def test_diff_keeps_the_demand_charge_separate():
+    old = dispatch.solve(_demand_day(billing_floor_kva=35.0))
+    new = dispatch.solve(_demand_day(billing_floor_kva=60.0))
+    d = dispatch.diff_plans(old, new)
+    assert d.demand_charge_rs == pytest.approx(100.0 * (60 - 35))
+    assert d.cost_rs == pytest.approx(new.totals.cost_rs - old.totals.cost_rs)
+
+
+@pytest.mark.parametrize("change, message", [
+    (dict(demand_rs_per_kva_day=-1.0), "negative"), (dict(billing_floor_kva=-1.0), "negative"),
+    (dict(demand_rs_per_kva_day=float("nan")), "finite"), (dict(md_slots=(True, True)), "md_slots"),
+])
+def test_bad_demand_inputs_are_refused(change, message):
+    with pytest.raises(ValueError, match=message):
+        dispatch.solve(tiny(**change))
+
+
+def test_build_input_takes_the_demand_rule_from_config(plant, tariff, plan, ref_day):
+    """650 per kVA a month over 365/12 days; 06:00-22:00 is slots 24-87; floor 75 % of the contract demand (D47)."""
+    day_inp = dispatch.build_input(plant, tariff, ref_day, plan.recovered_gj_per_day)
+    assert day_inp.demand_rs_per_kva_day == pytest.approx(650 / (365 / 12), rel=1e-6)
+    assert day_inp.md_slots == tuple(24 <= s < 88 for s in range(96))
+    assert day_inp.billing_floor_kva == pytest.approx(0.75 * plant.contract_kva)
+    bare = dispatch.build_input(plant, tariff_mod.energy_only(tariff), ref_day, plan.recovered_gj_per_day)
+    assert bare.demand_rs_per_kva_day == 0
+
+
+def test_reference_day_stays_under_the_floor_where_the_heat_pump_would_not_pay_for_more(inp, solved):
+    """Reference day: each extra kVA in the demand window costs 21.4 a day and saves less, so the plan stops at the floor."""
+    assert solved.totals.md_kva == pytest.approx(inp.billing_floor_kva, rel=1e-6)
+    none = dispatch.baseline_no_heat_pump(inp)
+    assert solved.totals.demand_charge_rs == pytest.approx(none.totals.demand_charge_rs)
+    assert dispatch.baseline_run_on_demand(inp).totals.demand_charge_rs > none.totals.demand_charge_rs
+    _validate(inp, solved)

@@ -114,6 +114,9 @@ class PlanInputs:
     # Optional series. Empty = not supplied, and the checks that need them are skipped.
     recovered_kw_th: Sequence[float] = ()      # Stage 2 effluent recovery per slot (D18); a DispatchInput's kWh per slot / slot_h
     base_kva: Sequence[float] = ()             # the plant's own load per slot, before the heat pump (SPEC section 8 'existing_kva_t')
+    demand_rs_per_kva_day: float = 0.0         # SPEC section 1 (D47): rate per kVA a month / billing days per month
+    billing_floor_kva: float = 0.0             # floor fraction x contract demand
+    md_slots: Sequence[bool] = ()              # slots that count for maximum demand; empty = all
 
 
 @dataclass(frozen=True)
@@ -392,7 +395,10 @@ def check_totals(slots: Sequence[DispatchSlot], totals: DispatchTotals, inputs: 
         tank_loss_kwh_th     = sum soc[t] x loss_per_slot            (loss acts on the start-of-slot state, SPEC section 4)
         fuel_cost_rs         = fuel_gj x coal_rs_per_gj_fuel                                  (SPEC section 2)
         electricity_cost_rs  = sum price x hp_kw_e x slot_h          (price is already per kWh: SPEC section 1)
-        cost_rs              = fuel_cost_rs + electricity_cost_rs
+        md_kva               = max plant_kva over the counted slots                           (SPEC section 1, D47)
+        billed_kva           = max(md_kva, billing_floor_kva)
+        demand_charge_rs     = demand_rs_per_kva_day x billed_kva
+        cost_rs              = fuel_cost_rs + electricity_cost_rs + demand_charge_rs
         co2_t                = fuel_gj x fuel_ef_t_per_gj + hp_elec_kwh / 1000 x grid_ef_t_per_mwh   (SPEC sections 2 and 3)
         peak_kva             = max plant_kva               peak_boiler_output_kw_th = max boiler_output_kw_th
     """
@@ -403,7 +409,14 @@ def check_totals(slots: Sequence[DispatchSlot], totals: DispatchTotals, inputs: 
     loss = tank_loss_per_slot(inputs.tank_loss_per_day, inputs.slot_h)
     fuel_cost = fuel_gj * coal_rs_per_gj_fuel(inputs.coal_rs_per_kg, inputs.coal_gcv_kcal_per_kg)
     elec_cost = sum(s.price_rs_per_kwh * s.hp_kw_e for s in slots) * h
+    counted = inputs.md_slots or (True,) * len(slots)
+    md_kva = max((s.plant_kva for s, on in zip(slots, counted) if on), default=0.0)
+    billed = max(md_kva, inputs.billing_floor_kva)
+    demand = inputs.demand_rs_per_kva_day * billed
     expected = {
+        "md_kva": (md_kva, totals.md_kva),
+        "billed_kva": (billed, totals.billed_kva),
+        "demand_charge_rs": (demand, totals.demand_charge_rs),
         "boiler_heat_kwh_th": (boiler_heat, totals.boiler_heat_kwh_th),
         "fuel_gj": (fuel_gj, totals.fuel_gj),
         "hp_elec_kwh": (hp_elec, totals.hp_elec_kwh),
@@ -412,7 +425,7 @@ def check_totals(slots: Sequence[DispatchSlot], totals: DispatchTotals, inputs: 
         "tank_loss_kwh_th": (sum(s.tank_soc_kwh_th for s in slots) * loss, totals.tank_loss_kwh_th),
         "fuel_cost_rs": (fuel_cost, totals.fuel_cost_rs),
         "electricity_cost_rs": (elec_cost, totals.electricity_cost_rs),
-        "cost_rs": (fuel_cost + elec_cost, totals.cost_rs),
+        "cost_rs": (fuel_cost + elec_cost + demand, totals.cost_rs),
         "co2_t": (fuel_gj * inputs.fuel_ef_t_per_gj + hp_elec / 1000.0 * inputs.grid_ef_t_per_mwh, totals.co2_t),
         "peak_kva": (max((s.plant_kva for s in slots), default=0.0), totals.peak_kva),
         "peak_boiler_output_kw_th": (max((s.boiler_output_kw_th for s in slots), default=0.0), totals.peak_boiler_output_kw_th),
