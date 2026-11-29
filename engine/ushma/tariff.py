@@ -27,6 +27,27 @@ def price_rs_per_kwh(tariff: Tariff, window: str, pf: float, season: str = ANNUA
     return (tariff.energy_rs_per_kvah * tariff.multipliers[season][window] + tariff.wheeling_rs_per_kvah) / pf
 
 
+def md_slots(tariff: Tariff, slots_per_day: int = SLOTS_PER_DAY) -> tuple[bool, ...]:
+    """True for each slot whose start counts for maximum demand: md_start_min <= start < md_end_min  (SPEC §1, D47)."""
+    slot_min = MINUTES_PER_DAY // slots_per_day
+    return tuple(tariff.md_start_min <= s * slot_min < tariff.md_end_min for s in range(slots_per_day))
+
+
+def demand_rs_per_kva_day(tariff: Tariff) -> float:
+    """demand_rs_per_kva_month / billing_days_per_month   [₹ per billed kVA per day]  (SPEC §1, D47).
+
+    0 when the tariff has no demand charge.
+    """
+    if tariff.demand_rs_per_kva_month is None or not tariff.billing_days_per_month:
+        return 0.0
+    return tariff.demand_rs_per_kva_month / tariff.billing_days_per_month
+
+
+def billing_floor_kva(tariff: Tariff, contract_kva: float) -> float:
+    """billing_floor_frac × contract demand   [kVA]  (SPEC §1, D47). 0 when there is no demand charge."""
+    return tariff.billing_floor_frac * contract_kva if demand_rs_per_kva_day(tariff) > 0 else 0.0
+
+
 def energy_only(tariff: Tariff) -> Tariff:
     """The same tariff with only the energy charge: no wheeling, no demand charge.
 

@@ -11,6 +11,13 @@ demand_rs_per_kva_month: 650      # MERC order p.100, HT I(A), FY 2026-27. Rises
 # Wheeling at HT (not EHV), same page: total variable charge 9.25 Rs/kVAh. Flat across the day: Table 8 (pp.76-77) states the
 # time-of-day charge or rebate as a "Percentage of EC", the energy charge only (D47).
 wheeling_rs_per_kvah: {value: 0.81, provenance: benchmark, source: "MERC order, Case 75 of 2025, p.100, HT I(A) FY 2026-27; no ToD on it (Table 8, pp.76-77)"}
+# How billed demand is set (D47). The rate above is from the order; this rule is NOT in the order in hand. It is the user's
+# reading of MSEDCL Commercial Circular 347, which was not found or read. The 11-month ratchet is not modelled. TODO verify
+# against the MYT order (Case 217 of 2024) or a real HT bill.
+billing_demand:
+  md_window: {from: "06:00", to: "22:00", provenance: assumption, source: "MSEDCL Commercial Circular 347, as stated by the user; not read (D47)"}
+  floor_frac_of_contract: {value: 0.75, provenance: assumption, source: "MSEDCL Commercial Circular 347, as stated by the user; not read (D47)"}
+  days_per_month: {value: 30.4166667, provenance: assumption, source: "365/12: the model has no calendar date (D47)"}
 windows:                          # local time, [start, end)
   - {name: normal, start: "00:00", end: "09:00"}
   - {name: solar,  start: "09:00", end: "17:00"}

@@ -66,7 +66,7 @@ _PLANT_NUMBERS: dict[str, tuple[str, str, str]] = {
     "pv_rs_per_kwh": ("stage3_heat_pump", "pv_rs_per_kwh", "₹/kWh"),
     "payback_target_years": ("planner", "payback_target_years", "years"),
     "plant_kwh_per_kg_fabric": ("electricity", "plant_kwh_per_kg_fabric", "kWh/kg"),
-    "contract_kva": ("electricity", "contract_kva", "kVA"),
+    "contract_kva": ("electricity", "contract_demand_kva", "kVA"),
     "pf": ("electricity", "pf", "-"),
     "md_interval_min": ("electricity", "md_interval_min", "min"),
     "grid_ef_t_per_mwh": ("emission_factors", "grid_t_per_mwh", "tCO₂/MWh"),
@@ -233,9 +233,30 @@ def load_tariff(tariff_id: str) -> Tariff:
         inputs["wheeling_rs_per_kvah"] = _valued(d["wheeling_rs_per_kvah"], "₹/kVAh", f"{path.name}: wheeling_rs_per_kvah")
         if not 0 <= inputs["wheeling_rs_per_kvah"].value < float("inf"):
             raise ValueError(f"{path.name}: wheeling_rs_per_kvah must be zero or more")
+    billing: dict[str, Any] = {}
+    if demand is not None:
+        rule = d.get("billing_demand")
+        if not isinstance(rule, dict):
+            raise ValueError(f"{path.name}: a demand charge needs a billing_demand block (how billed demand is set, D47)")
+        for key, name, unit in (("floor_frac_of_contract", "billing_floor_frac", "fraction"),
+                                ("days_per_month", "billing_days_per_month", "days")):
+            inputs[name] = _valued(rule[key], unit, f"{path.name}: billing_demand.{key}")
+            billing[name] = inputs[name].value
+        if not 0 <= billing["billing_floor_frac"] <= 1:
+            raise ValueError(f"{path.name}: billing_demand.floor_frac_of_contract must be in [0, 1]")
+        if not 28 <= billing["billing_days_per_month"] <= 31:
+            raise ValueError(f"{path.name}: billing_demand.days_per_month must be a month's length, 28 to 31")
+        window = rule["md_window"]
+        billing["md_start_min"], billing["md_end_min"] = _minutes(window["from"]), _minutes(window["to"])
+        if not billing["md_start_min"] < billing["md_end_min"]:
+            raise ValueError(f"{path.name}: billing_demand.md_window must end after it starts")
+        inputs["md_window"] = Valued((billing["md_end_min"] - billing["md_start_min"]) / 60, "h/day",
+                                     _provenance(window.get("provenance"), f"{path.name}: billing_demand.md_window.provenance"),
+                                     window.get("source"))
     return Tariff(
         wheeling_rs_per_kvah=inputs["wheeling_rs_per_kvah"].value if "wheeling_rs_per_kvah" in inputs else 0.0,
         inputs=inputs,
+        **billing,
         id=d["id"], billing_basis=d["billing_basis"],
         energy_rs_per_kvah=float(d["energy_rs_per_kvah"]),
         windows=windows, multipliers=multipliers,

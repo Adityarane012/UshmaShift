@@ -72,7 +72,9 @@ planner:
 
 electricity:
   plant_kwh_per_kg_fabric: {value: 0.15, provenance: benchmark, source: "Vasudha Foundation 2025, top of 0.04–0.15; a real audited plant used ~0.48"}
-  contract_kva: {value: 600, provenance: assumption}          # TODO verify
+  # The smallest round value at or above the 246.6 kVA reference-day peak with the full heat pump; the plant's own load peaks at
+  # 52.6 kVA. HT supply: LT ends at 160 kW / 200 kVA (MERC Supply Code and SoP Regulations 2021, Reg. 3.2(b)-(c)). TODO verify (D47)
+  contract_demand_kva: {value: 250, provenance: assumption, source: "smallest round value >= the 246.6 kVA peak with the heat pump (D47)"}
   pf: {value: 0.95, provenance: assumption}
   # how the plant's own electrical load is spread over the day: 24 hourly weights, any scale.
   # Flat until a real meter profile exists. TODO replace with a measured load curve

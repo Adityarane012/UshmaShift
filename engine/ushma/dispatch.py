@@ -7,6 +7,9 @@ What it may do: choose when the heat pump runs and when the tank charges and dis
 What it may never do: leave demand unmet, move a batch, or change a temperature (invariant 3).
 Demand is an input; every slot's heat balance is an equality.
 
+Cost (D47): coal + heat-pump electricity (energy under time-of-day, plus wheeling) + the demand charge on
+billed kVA = max(maximum demand in the counted slots, a floor). The same rule costs all three strategies.
+
 P0 scope (D19): a plain LP. No boiler on/off, no minimum load, no boiler capacity limit — slots
 below minimum load or above the rating are reported as warnings (D28).
 """
@@ -64,6 +67,8 @@ def build_input(plant: Plant, tariff: Tariff, day: CompiledDay, recovered_gj_per
         boiler_rs_per_kwh_th = coal_rs_per_gj_useful(η_boiler × η_distribution) / 277.78
     Heat outside the recipes (dryers, stenters) is added as a flat boiler-only load (D30):
         non_recipe_kwh_th per slot = non_recipe_heat_gj_per_day × 277.78 / n_slots
+    The demand charge (D47): ₹ per billed kVA per day, the billing floor on this plant's contract demand, and the slots
+    counted for maximum demand, all from the tariff.
     """
     n = len(day.slots)
     eligible = tuple(s.eligible_kwh_th for s in day.slots)
@@ -89,12 +94,20 @@ def build_input(plant: Plant, tariff: Tariff, day: CompiledDay, recovered_gj_per
         fuel_ef_t_per_gj=plant.fuel_ef_t_per_gj,
         grid_ef_t_per_mwh=plant.grid_ef_t_per_mwh,
         non_recipe_kwh_th=(plant.non_recipe_heat_gj_per_day * KWH_PER_GJ / n,) * n,
+        demand_rs_per_kva_day=tariff_mod.demand_rs_per_kva_day(tariff),
+        billing_floor_kva=tariff_mod.billing_floor_kva(tariff, plant.contract_kva),
+        md_slots=tariff_mod.md_slots(tariff, n),
     )
 
 
 def _non_recipe(inp: DispatchInput) -> tuple[float, ...]:
     """Non-recipe boiler heat per slot; an empty tuple means none."""
     return inp.non_recipe_kwh_th or (0.0,) * inp.n_slots
+
+
+def _md_slots(inp: DispatchInput) -> list[int]:
+    """The slot numbers counted for maximum demand; every slot when the input names none."""
+    return [t for t in range(inp.n_slots) if not inp.md_slots or inp.md_slots[t]]
 
 
 def _validate(inp: DispatchInput) -> None:
@@ -115,6 +128,8 @@ def _validate(inp: DispatchInput) -> None:
             raise ValueError(f"DispatchInput.{name} has {len(getattr(inp, name))} slots, expected {n}")
     if n == 0:
         raise ValueError("DispatchInput has no slots")
+    if inp.md_slots and len(inp.md_slots) != n:
+        raise ValueError(f"DispatchInput.md_slots has {len(inp.md_slots)} slots, expected {n}")
     # A NaN or an infinity is not a quantity of heat, money or power; it would otherwise reach the solver.
     for name in ("eligible_kwh_th", "boiler_only_kwh_th", "recovered_kwh_th", "price_rs_per_kwh", "base_kva",
                  "non_recipe_kwh_th"):
@@ -122,7 +137,8 @@ def _validate(inp: DispatchInput) -> None:
             raise ValueError(f"DispatchInput.{name} has a value that is not a finite number")
     for name in ("slot_h", "cop", "hp_kw_th_max", "tank_capacity_kwh_th", "tank_loss_per_slot", "contract_kva", "pf",
                  "boiler_rs_per_kwh_th", "boiler_eff", "distribution_eff", "boiler_rated_kw_th",
-                 "boiler_min_turndown_frac", "fuel_ef_t_per_gj", "grid_ef_t_per_mwh"):
+                 "boiler_min_turndown_frac", "fuel_ef_t_per_gj", "grid_ef_t_per_mwh", "demand_rs_per_kva_day",
+                 "billing_floor_kva"):
         if not math.isfinite(getattr(inp, name)):
             raise ValueError(f"DispatchInput.{name} is not a finite number")
     for name in ("eligible_kwh_th", "boiler_only_kwh_th", "recovered_kwh_th", "base_kva"):
@@ -133,6 +149,8 @@ def _validate(inp: DispatchInput) -> None:
     if inp.cop <= 0 or inp.slot_h <= 0 or not 0 < inp.pf <= 1 or not 0 < inp.boiler_eff <= 1 \
             or not 0 < inp.distribution_eff <= 1:
         raise ValueError("DispatchInput has a non-physical COP, slot length, power factor or efficiency")
+    if min(inp.demand_rs_per_kva_day, inp.billing_floor_kva) < 0:
+        raise ValueError("DispatchInput has a negative demand rate or billing floor")
     if min(inp.hp_kw_th_max, inp.tank_capacity_kwh_th) < 0 or not 0 <= inp.tank_loss_per_slot < 1:
         raise ValueError("DispatchInput has a negative capacity or an impossible tank loss")
 
@@ -150,6 +168,17 @@ def _hp_limit_kwh_th(inp: DispatchInput) -> list[float]:
     """
     by_size = inp.hp_kw_th_max * inp.slot_h
     return [min(by_size, (inp.contract_kva - base) * inp.pf * inp.cop * inp.slot_h) for base in inp.base_kva]
+
+
+def _held_by_billed_demand(inp: DispatchInput, q: Sequence[float], billed_kva: float) -> list[int]:
+    """Counted slots where the heat pump runs below its size at the billed demand: one kWh_th more would raise the charge.
+    Empty without a demand charge, or when the billed demand is the contract demand itself (the contract names it then)."""
+    if inp.demand_rs_per_kva_day <= 0 or billed_kva >= inp.contract_kva * (1 - 1e-6):
+        return []
+    size_kwh = inp.hp_kw_th_max * inp.slot_h
+    return [t for t in _md_slots(inp)
+            if q[t] > _TOL and not _at_limit(q[t], size_kwh)
+            and _at_limit(inp.base_kva[t] + q[t] / inp.cop / inp.slot_h / inp.pf, billed_kva)]
 
 
 def _clock(slot: int, slot_h: float) -> str:
@@ -226,8 +255,13 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
     fuel_gj = boiler_heat / inp.boiler_eff / KWH_PER_GJ
     fuel_cost = boiler_heat * inp.boiler_rs_per_kwh_th
     elec_cost = sum(q[t] / inp.cop * inp.price_rs_per_kwh[t] for t in range(n))
+    counted = _md_slots(inp)
+    md_kva = max((slots[t].plant_kva for t in counted), default=0.0)
+    billed_kva = max(md_kva, inp.billing_floor_kva)
+    demand_cost = inp.demand_rs_per_kva_day * billed_kva
     totals = DispatchTotals(
-        cost_rs=fuel_cost + elec_cost, fuel_cost_rs=fuel_cost, electricity_cost_rs=elec_cost,
+        cost_rs=fuel_cost + elec_cost + demand_cost, fuel_cost_rs=fuel_cost, electricity_cost_rs=elec_cost,
+        md_kva=md_kva, billed_kva=billed_kva, demand_charge_rs=demand_cost,
         fuel_gj=fuel_gj, hp_elec_kwh=hp_elec, hp_heat_kwh_th=hp_heat, boiler_heat_kwh_th=boiler_heat,
         recovered_kwh_th=sum(inp.recovered_kwh_th), tank_loss_kwh_th=sum(soc) * inp.tank_loss_per_slot,
         co2_t=fuel_gj * inp.fuel_ef_t_per_gj + hp_elec * inp.grid_ef_t_per_mwh / 1000,
@@ -259,10 +293,17 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
         binding.append(f"Heat pump at full capacity ({inp.hp_kw_th_max:.0f} kW_th) in {len(at_size)} slots")
     if at_kva:
         binding.append(f"Contract demand ({inp.contract_kva:.0f} kVA) limits the heat pump in {len(at_kva)} slots")
+    held = _held_by_billed_demand(inp, q, billed_kva)
+    if strategy == "dispatch" and held:
+        binding.append(f"Billed demand ({billed_kva:.0f} kVA) limits the heat pump in {len(held)} slots")
     if full:
         binding.append(f"Tank full in {len(full)} slots")
     if strategy == "dispatch" and hp_heat <= _TOL and sum(net) > _TOL and size_kwh > _TOL:
-        message = message or "The heat pump does not run: at these prices boiler heat is cheaper in every slot."
+        energy_would_pay = any(inp.price_rs_per_kwh[t] / inp.cop < inp.boiler_rs_per_kwh_th for t in range(n))
+        message = message or (
+            "The heat pump does not run: what it would save on energy is less than the demand charge it would add."
+            if energy_would_pay and inp.demand_rs_per_kva_day > 0 else
+            "The heat pump does not run: at these prices boiler heat is cheaper in every slot.")
 
     return DispatchPlan(strategy=strategy, status=status, message=message, slots=tuple(slots), totals=totals,
                         warnings=tuple(warnings), binding=tuple(binding))
@@ -310,7 +351,9 @@ def _solve_lp(inp: DispatchInput, time_limit_s: float):
         dis_t  tank → process
         soc_t  tank content at slot start ≤ tank capacity
         b_t    boiler serving eligible demand
-    Minimise   Σ_t [ price_t × q_t / COP  +  boiler_rs_per_kwh_th × b_t ]      (+ tie-breakers)
+    Minimise   Σ_t [ price_t × q_t / COP  +  boiler_rs_per_kwh_th × b_t ]
+               +  demand_rs_per_kva_day × billed                                  (+ tie-breakers)
+    billed ≥ billing_floor_kva ;  billed ≥ base_kva_t + q_t / COP / Δt / pf for every counted slot   (D47)
     Tie-breakers (not part of the reported cost): _EPS_TANK × ch_t, _EPS_SMOOTH × |q_t − q_{t−1}|, _EPS_SOC × soc_t.
     The last one exists because a loss-free cyclic tank could otherwise sit at any constant level with nothing flowing.
     Subject to, every slot:
@@ -331,8 +374,17 @@ def _solve_lp(inp: DispatchInput, time_limit_s: float):
     b = [pulp.LpVariable(f"b_{t}", 0) for t in range(n)]
     step = [pulp.LpVariable(f"step_{t}", 0) for t in range(n)]      # |q_t − q_{t−1}|, for the tie-breaker only
 
-    prob += pulp.lpSum(inp.price_rs_per_kwh[t] / inp.cop * q[t] + inp.boiler_rs_per_kwh_th * b[t]
-                       + _EPS_TANK * ch[t] + _EPS_SMOOTH * step[t] + _EPS_SOC * soc[t] for t in range(n))
+    objective = pulp.lpSum(inp.price_rs_per_kwh[t] / inp.cop * q[t] + inp.boiler_rs_per_kwh_th * b[t]
+                           + _EPS_TANK * ch[t] + _EPS_SMOOTH * step[t] + _EPS_SOC * soc[t] for t in range(n))
+    billed = None
+    if inp.demand_rs_per_kva_day > 0:
+        billed = pulp.LpVariable("billed_kva", inp.billing_floor_kva)
+        objective += inp.demand_rs_per_kva_day * billed
+    prob += objective
+    if billed is not None:
+        kva_per_kwh_th = 1.0 / (inp.cop * inp.slot_h * inp.pf)
+        for t in _md_slots(inp):
+            prob += billed >= inp.base_kva[t] + kva_per_kwh_th * q[t], f"billed_demand_{t}"
     keep = 1 - inp.tank_loss_per_slot
     for t in range(n):
         prob += q[t] - ch[t] + dis[t] + b[t] == net[t], f"heat_balance_{t}"
@@ -370,8 +422,8 @@ def solve(inp: DispatchInput, time_limit_s: float = TIME_LIMIT_S) -> DispatchPla
 
 # ---------------------------------------------------------------- comparing two plans
 def diff_plans(old: DispatchPlan, new: DispatchPlan, threshold_kw: float = 1.0) -> PlanDiff:
-    """Slots whose heat-pump, tank or boiler power moved by more than threshold_kw, and the three
-    separate total changes (new − old): rupees, fuel, heat-pump electricity."""
+    """Slots whose heat-pump, tank or boiler power moved by more than threshold_kw, and the separate total
+    changes (new − old): rupees, fuel, heat-pump electricity, and the demand charge inside the rupees."""
     if old.totals is None or new.totals is None:
         raise ValueError("cannot diff a plan that has no slots (infeasible)")
     if len(old.slots) != len(new.slots):
@@ -382,4 +434,5 @@ def diff_plans(old: DispatchPlan, new: DispatchPlan, threshold_kw: float = 1.0) 
     return PlanDiff(changed_slots=changed,
                     cost_rs=new.totals.cost_rs - old.totals.cost_rs,
                     fuel_gj=new.totals.fuel_gj - old.totals.fuel_gj,
-                    hp_elec_kwh=new.totals.hp_elec_kwh - old.totals.hp_elec_kwh)
+                    hp_elec_kwh=new.totals.hp_elec_kwh - old.totals.hp_elec_kwh,
+                    demand_charge_rs=new.totals.demand_charge_rs - old.totals.demand_charge_rs)

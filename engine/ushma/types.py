@@ -175,6 +175,11 @@ class Tariff:
     provenance: Provenance
     verified: bool
     wheeling_rs_per_kvah: float = 0.0                # flat network charge on every kVAh bought, no ToD (D47)
+    # demand charge (D47): billed kVA = max(MD over [md_start_min, md_end_min), billing_floor_frac x contract demand)
+    md_start_min: int = 0
+    md_end_min: int = 1440
+    billing_floor_frac: float = 0.0
+    billing_days_per_month: float | None = None      # to spread a month's charge over one day
     # field name -> the tagged value as loaded, for values whose tag differs from the file's own (D47)
     inputs: Mapping[str, Valued] = field(default_factory=dict)
 
@@ -405,6 +410,9 @@ class DispatchInput:
     fuel_ef_t_per_gj: float
     grid_ef_t_per_mwh: float
     non_recipe_kwh_th: tuple[float, ...] = ()  # flat boiler-only heat outside the recipes (D30); empty = none
+    demand_rs_per_kva_day: float = 0.0        # one day's share of the monthly demand charge, per billed kVA (D47)
+    billing_floor_kva: float = 0.0            # billed demand is never below this
+    md_slots: tuple[bool, ...] = ()           # slots counted for maximum demand; empty = every slot
 
     @property
     def n_slots(self) -> int:
@@ -454,8 +462,11 @@ class DispatchTotals:
     recovered_kwh_th: float
     tank_loss_kwh_th: float
     co2_t: float                    # fuel + heat-pump electricity at the grid factor (location-based)
-    peak_kva: float
+    peak_kva: float                 # highest of all slots
     peak_boiler_output_kw_th: float
+    md_kva: float = 0.0             # highest of the slots counted for maximum demand (D47)
+    billed_kva: float = 0.0         # max(md_kva, billing floor)
+    demand_charge_rs: float = 0.0   # the plant's whole demand charge for the day, with or without a heat pump; in cost_rs
 
 
 @dataclass(frozen=True)
@@ -478,6 +489,7 @@ class PlanDiff:
     cost_rs: float
     fuel_gj: float
     hp_elec_kwh: float
+    demand_charge_rs: float = 0.0   # part of cost_rs
 
 
 @dataclass(frozen=True)

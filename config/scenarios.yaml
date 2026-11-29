@@ -13,9 +13,9 @@ scenarios:
       - {batch_ids: [B01, B02, B03], delay_min: 180}
   kva_tight:
     title: "What-if: contract demand reduced to 200 kVA"
-    description: "Not the plant's contract (600 kVA). A what-if with the contract demand reduced to 200 kVA, so the cap limits the heat pump."
-    # 200 kVA stays above MSEDCL's LT limits found so far (100 kVA outside, 187 kVA inside municipal-corporation
-    # areas; SoP 2014-2017 documents), so HT-I still applies. TODO verify against the MERC Supply Code 2021 (D33).
+    description: "Not the plant's contract (250 kVA). A what-if with 200 kVA, so the cap limits the heat pump. 200 kVA is also the LT ceiling, so HT rates here are part of the what-if."
+    # Supply Code 2021, Reg. 3.2(b): LT up to 160 kW / 200 kVA, so a 200 kVA consumer would be LT unless allowed to take HT
+    # (not confirmed, Q15). Priced at HT-I rates as a what-if (D47).
     overrides:
       contract_kva: {value: 200, provenance: assumption, source: "what-if: contract demand low enough to bind"}
   contract_too_small:
