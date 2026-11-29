@@ -2,7 +2,7 @@
 
 Nothing is simulated or recomputed here beyond adding up per-run day counts; every figure is the report's own, tagged
 `simulated` with the report as its source. The one exception is the tariff's demand charge, read from config and shown next
-to the caveat that the evaluation's rupees do not include it. Rupees, coal fuel and electricity stay separate fields
+to the caveat about how the evaluation's rupees bill demand (D47). Rupees, coal fuel and electricity stay separate fields
 (invariant 2). Caveat sentences carry no numbers, so no untagged figure can reach the screen through prose.
 """
 from __future__ import annotations
@@ -12,13 +12,15 @@ from typing import Any, Mapping
 from ushma.payloads import num
 from ushma.types import Tariff
 
-SOURCE = "eval/reports/final_evaluation.json"
+SOURCE = "eval/reports/final_evaluation_d47.json"
 _PROVENANCE = "simulated"
 
 _COMPARISONS = (("no_heat_pump", "vs_no_hp", "Against no heat pump"),
                 ("run_on_demand", "vs_run_on_demand", "Against run on demand"))
 # report metric -> (row label, the app's unit)
 _METRICS = (("cost_saved_rs", "Rupees saved", "₹/day"),
+            ("demand_charge_saved_rs", "of which demand charge", "₹/day"),
+            ("cost_saved_month_billed_rs", "Rupees saved if billed on the month's highest day", "₹/day"),
             ("fuel_saved_gj", "Coal fuel saved", "GJ/day"),
             ("hp_elec_added_kwh", "Heat-pump electricity added", "kWh/day"),
             ("peak_kva_added", "Peak demand added", "kVA"))
@@ -42,6 +44,13 @@ def _band(metric: Mapping[str, Any], unit: str) -> dict[str, Any]:
     return {stat: _v(metric[stat], unit) for stat in ("median", "p10", "p90")}
 
 
+def _metric_name(short: str, key: str) -> str:
+    """The report's name for a row: the median day of each run, except the month-billed figure, which is one per run."""
+    if key == "cost_saved_month_billed_rs":
+        return f"{short}.cost_saved_month_billed_rs_per_day"
+    return f"{short}.{key}.daily_median"
+
+
 def _total(metrics: Mapping[str, Any], key: str, unit: str) -> dict[str, Any]:
     return _v(sum(metrics[key]["per_run"]), unit)
 
@@ -50,9 +59,11 @@ def _caveats(parameters: Mapping[str, Any]) -> list[dict[str, str]]:
     out = [
         ("not_blind", "Not blind: one developer wrote both the fault injector and the detectors."),
         ("simulated", "Everything here is simulated. There is no plant data."),
-        ("demand_charge", "Rupees are coal plus the electricity energy charge only. Demand charges, wheeling charges, capital "
-                          "and maintenance are not included, so these are not net bill savings; against no heat pump the plan "
-                          "also adds peak demand."),
+        ("demand_charge", "Rupees include wheeling and the demand charge. How billed demand is set is an assumption from a "
+                          "utility circular that has not been checked, and its eleven-month ratchet is not modelled. Duties, "
+                          "taxes, capital and maintenance are left out, so these are not net bill savings. Both sides are billed "
+                          "under the same contract demand: if the plant holds it only for the heat pump, the saving against no "
+                          "heat pump is overstated."),
         ("tuned", "Detector thresholds were tuned on the development seed, and one was changed after scoring it."),
     ]
     if parameters.get("detector_plan") == "reference":
@@ -81,7 +92,7 @@ def evidence_payload(report: Mapping[str, Any] | None, tariff: Tariff) -> dict[s
     m, pooled = report["metrics"], report["pooled_over_runs"]
 
     comparisons = [{"id": cid, "label": label,
-                    "rows": [{"id": key, "label": row, **_band(m[f"{short}.{key}.daily_median"], unit)}
+                    "rows": [{"id": key, "label": row, **_band(m[_metric_name(short, key)], unit)}
                              for key, row, unit in _METRICS]}
                    for cid, short, label in _COMPARISONS]
 

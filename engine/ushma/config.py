@@ -472,10 +472,10 @@ def load_pinch_settings() -> dict[str, Valued]:
 
 
 def load_evaluation_report() -> dict | None:
-    """The committed final evaluation report (eval/reports/final_evaluation.json, written by eval/run.py), or None if it does
-    not exist. $USHMA_EVAL_REPORT points tests elsewhere. It holds no seed (D40)."""
+    """The committed final evaluation report (eval/reports/final_evaluation_d47.json, written by eval/run.py), or None if it
+    does not exist. The 28 Nov report beside it (energy charge only) is superseded (D47) and kept for the record. $USHMA_EVAL_REPORT points tests elsewhere. It holds no seed (D40)."""
     env = os.environ.get("USHMA_EVAL_REPORT")
-    path = Path(env) if env else Path(__file__).resolve().parents[2] / "eval" / "reports" / "final_evaluation.json"
+    path = Path(env) if env else Path(__file__).resolve().parents[2] / "eval" / "reports" / "final_evaluation_d47.json"
     if not path.is_file():
         return None
     return json.loads(path.read_text(encoding="utf-8"))

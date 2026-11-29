@@ -68,7 +68,7 @@ export function EvidenceScreen() {
                   <li key={c.id} data-caveat={c.id} className={c.id === "demand_charge" || c.id === "not_blind" ? "text-solar" : ""}>
                     {c.text}
                     {c.id === "demand_charge" && data.demand_charge && (
-                      <> The tariff&apos;s demand charge is <Valued v={data.demand_charge} />.</>
+                      <> The tariff&apos;s demand charge rate is <Valued v={data.demand_charge} />.</>
                     )}
                   </li>
                 ))}
