@@ -22,7 +22,8 @@ test("the headline figures are the engine's, tagged, with rupees, fuel and elect
   await expect(page.getByTestId(apiDown ? "offline-pill" : "live-pill")).toBeVisible();
   for (const c of ev.comparisons) {
     const table = page.getByTestId(`compare-${c.id}`);
-    for (const id of ["cost_saved_rs", "fuel_saved_gj", "hp_elec_added_kwh", "peak_kva_added"]) {
+    for (const id of ["cost_saved_rs", "demand_charge_saved_rs", "cost_saved_month_billed_rs", "fuel_saved_gj",
+      "hp_elec_added_kwh", "peak_kva_added"]) {
       await expect(table.locator(`[data-row="${id}"]`)).toContainText(shown(row(c.id, id).median));
     }
   }
@@ -35,7 +36,8 @@ test("the limits are on the screen, the demand-charge one with the tariff's rate
   await expect(caveats.locator('[data-caveat="not_blind"]')).toContainText("Not blind");
   await expect(caveats.locator('[data-caveat="simulated"]')).toContainText("no plant data");
   const demand = caveats.locator('[data-caveat="demand_charge"]');
-  await expect(demand).toContainText("Demand charges");
+  await expect(demand).toContainText("include wheeling and the demand charge");
+  await expect(demand).toContainText("ratchet");
   await expect(demand).toContainText(shown(ev.demand_charge!));
   await expect(page.getByTestId("not-reported")).toContainText("CO₂");
 });

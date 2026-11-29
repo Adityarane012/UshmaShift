@@ -163,7 +163,7 @@ def resolve() -> Resolver:
     tags[batch_plan.id] = batch_plan.provenance
     tags["recipes"] = config.recipes_provenance()
     # the committed final evaluation report (UI_SPEC §4.6): every figure in it comes from the simulator
-    tags["eval/reports/final_evaluation.json"] = "simulated"
+    tags["eval/reports/final_evaluation_d47.json"] = "simulated"
     tags["health.cleaning_cost_rs"] = config.load_health_settings()["cleaning_cost_rs"].provenance
     tags["detectors.fouling.min_history_days"] = "assumption"
     tags["pinch.effluent_target_temp_c"] = config.load_pinch_settings()["effluent_target_temp_c"].provenance

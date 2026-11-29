@@ -32,12 +32,24 @@ def test_every_number_in_the_payload_is_tagged(payload):
     assert payloads.untagged_numbers(payload) == []
 
 
+def test_the_report_is_the_run_under_the_configured_tariff_and_contract(report, tariff):
+    """The committed report must be the D47 run: wheeling and demand charge on, at the plant's own contract demand."""
+    p = report["metadata"]["parameters"]
+    assert p["wheeling_rs_per_kvah"] == tariff.wheeling_rs_per_kvah == 0.81
+    assert p["demand_rs_per_kva_month"] == tariff.demand_rs_per_kva_month
+    assert p["billing_floor_frac"] == tariff.billing_floor_frac
+    assert p["contract_demand_kva"] == config.load_plant().contract_kva
+    assert report["metadata"]["detector_files_match_frozen_tag"] is True
+
+
 def test_comparison_figures_are_the_reports_own_numbers(payload, report):
     rows = {(c["id"], r["id"]): r for c in payload["comparisons"] for r in c["rows"]}
     for base, short in (("no_heat_pump", "vs_no_hp"), ("run_on_demand", "vs_run_on_demand")):
-        for metric in ("cost_saved_rs", "fuel_saved_gj", "hp_elec_added_kwh", "peak_kva_added"):
+        for metric in ("cost_saved_rs", "demand_charge_saved_rs", "cost_saved_month_billed_rs", "fuel_saved_gj",
+                       "hp_elec_added_kwh", "peak_kva_added"):
             got = rows[(base, metric)]
-            want = report["metrics"][f"{short}.{metric}.daily_median"]
+            want = report["metrics"][f"{short}.cost_saved_month_billed_rs_per_day" if metric == "cost_saved_month_billed_rs"
+                                     else f"{short}.{metric}.daily_median"]
             for stat in ("median", "p10", "p90"):
                 assert got[stat]["value"] == pytest.approx(want[stat], rel=1e-8, abs=1e-9)
                 assert got[stat]["provenance"] == "simulated"
@@ -47,8 +59,8 @@ def test_comparison_figures_are_the_reports_own_numbers(payload, report):
 def test_rupees_fuel_and_electricity_stay_separate_and_units_are_the_apps(payload):
     for c in payload["comparisons"]:
         units = {r["id"]: r["median"]["unit"] for r in c["rows"]}
-        assert units == {"cost_saved_rs": "₹/day", "fuel_saved_gj": "GJ/day", "hp_elec_added_kwh": "kWh/day",
-                         "peak_kva_added": "kVA"}
+        assert units == {"cost_saved_rs": "₹/day", "demand_charge_saved_rs": "₹/day", "cost_saved_month_billed_rs": "₹/day",
+                         "fuel_saved_gj": "GJ/day", "hp_elec_added_kwh": "kWh/day", "peak_kva_added": "kVA"}
 
 
 def test_day_counts_sum_over_all_runs(payload, report):
@@ -85,6 +97,10 @@ def test_the_demand_charge_caveat_is_there_with_the_tariffs_own_rate(payload, ta
     ids = [c["id"] for c in payload["caveats"]]
     assert ids[0] == "not_blind"
     assert {"demand_charge", "simulated", "tuned", "reference_plan", "condensate", "mv_weak", "assumptions"} <= set(ids)
+    text = {c["id"]: c["text"] for c in payload["caveats"]}["demand_charge"]
+    # wheeling and the demand charge are in the rupees now; what is still left out, and what is assumed, are named
+    assert "include wheeling" in text and "assumption" in text and "ratchet" in text and "net bill" in text
+    assert "only for the heat pump" in text
 
 
 def test_caveats_and_not_reported_lines_hold_no_numbers(payload):
