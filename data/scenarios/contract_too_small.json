@@ -4176,6 +4176,12 @@
     "warnings": []
    }
   },
+  "billing_floor_kva": {
+   "provenance": "estimated",
+   "source": "scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1.billing_demand",
+   "unit": "kVA",
+   "value": 7.5
+  },
   "comparison": {
    "vs_no_heat_pump": null,
    "vs_run_on_demand": null
@@ -5130,6 +5136,7 @@
  "overview": {
   "actions": [
    {
+    "hp_kw_th": null,
     "id": "boiler_fixes",
     "needs": "maintenance",
     "net_rs_per_year": {
@@ -5140,9 +5147,11 @@
     },
     "rank": 1,
     "screen": "health",
+    "size_limit": null,
     "verdict": null
    },
    {
+    "hp_kw_th": null,
     "id": "effluent_recovery",
     "needs": "small capex",
     "net_rs_per_year": {
@@ -5153,20 +5162,28 @@
     },
     "rank": 2,
     "screen": "recipes",
+    "size_limit": null,
     "verdict": null
    },
    {
+    "hp_kw_th": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+     "unit": "kW_th",
+     "value": 0.0
+    },
     "id": "heat_pump_and_tank",
     "needs": "investment",
     "net_rs_per_year": {
      "provenance": "estimated",
-     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/yr",
-     "value": 956746.06
+     "value": 0.0
     },
     "rank": 3,
     "screen": "planner",
-    "verdict": "go_if_at_most"
+    "size_limit": null,
+    "verdict": "not_yet"
    }
   ],
   "kpis": [
@@ -5216,6 +5233,12 @@
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.intensity_mj_per_kg_fabric, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day",
     "unit": "MJ/kg",
     "value": 9.15229361
+   },
+   "s3_recommended": {
+    "provenance": "estimated",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "unit": "MJ/kg",
+    "value": 12.0504167
    }
   }
  },
@@ -5592,6 +5615,7 @@
    "plant.boiler.distribution_eff_base",
    "plant.boiler.efficiency_after_fixes",
    "plant.boiler.efficiency_base",
+   "plant.electricity.base_load_shape",
    "plant.electricity.pf",
    "plant.fuel.gcv_kcal_per_kg",
    "plant.fuel.price_rs_per_kg",
@@ -5605,32 +5629,34 @@
    "plant.stage3_heat_pump.run_window",
    "plant.stage3_heat_pump.share_of_remaining_low",
    "plant.stage3_heat_pump.tank_delta_t_k",
-   "plant.stage3_heat_pump.tank_loss_per_day"
+   "plant.stage3_heat_pump.tank_loss_per_day",
+   "scenarios.contract_too_small.overrides.contract_kva",
+   "tariffs/msedcl_ht1.billing_demand"
   ],
   "breakeven_capex_rs": {
    "normal": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
-    "value": 267685.165
+    "value": 0.0
    },
    "peak": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
-    "value": -3291613.91
+    "value": 0.0
    },
    "pv": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
     "value": 10051540.4
    },
    "solar": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹",
-    "value": 3826984.24
+    "value": 0.0
    }
   },
   "clock_flip": [
@@ -5656,27 +5682,27 @@
     "id": "heat_pump_normal",
     "rs_per_gj_useful": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/GJ",
-     "value": 726.254766
+     "value": 795.954571
     }
    },
    {
     "id": "heat_pump_solar",
     "rs_per_gj_useful": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/GJ",
-     "value": 581.003813
+     "value": 650.703618
     }
    },
    {
     "id": "heat_pump_peak",
     "rs_per_gj_useful": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/GJ",
-     "value": 871.505719
+     "value": 941.205525
     }
    }
   ],
@@ -5698,6 +5724,12 @@
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.intensity_mj_per_kg_fabric, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day",
     "unit": "kg CO₂/kg",
     "value": 0.947696372
+   },
+   "s3_grid_recommended": {
+    "provenance": "estimated",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "unit": "kg CO₂/kg",
+    "value": 1.14409375
    },
    "s3_pv": {
     "provenance": "estimated",
@@ -5725,6 +5757,12 @@
     "unit": "t CO₂/yr",
     "value": 2501.91842
    },
+   "s3_grid_recommended": {
+    "provenance": "estimated",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "unit": "t CO₂/yr",
+    "value": 3020.4075
+   },
    "s3_pv": {
     "provenance": "estimated",
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.plant_kwh_per_kg_fabric, plant.emission_factors.coal_indian_t_per_gj, plant.emission_factors.grid_t_per_mwh, plant.fuel.intensity_mj_per_kg_fabric, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day",
@@ -5737,6 +5775,118 @@
    "source": "plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.production.fabric_t_per_day",
    "unit": "t/day",
    "value": 6.36922391
+  },
+  "demand": {
+   "base_md_kva": {
+    "provenance": "estimated",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day",
+    "unit": "kVA",
+    "value": 52.6315789
+   },
+   "billing_floor_kva": {
+    "provenance": "estimated",
+    "source": "scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1.billing_demand",
+    "unit": "kVA",
+    "value": 7.5
+   },
+   "contract_allows_hp_kw_th": {
+    "provenance": "estimated",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, plant.stage3_heat_pump.cop, scenarios.contract_too_small.overrides.contract_kva",
+    "unit": "kW_th",
+    "value": 0.0
+   },
+   "contract_demand_kva": {
+    "provenance": "assumption",
+    "source": "what-if: below the plant's own load, to show an infeasible plan",
+    "unit": "kVA",
+    "value": 10.0
+   },
+   "fits_hp_kw_th": {
+    "provenance": "estimated",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, plant.stage3_heat_pump.cop, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1.billing_demand",
+    "unit": "kW_th",
+    "value": 0.0
+   },
+   "free_headroom_kva": {
+    "provenance": "estimated",
+    "source": "plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.production.fabric_t_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1.billing_demand",
+    "unit": "kVA",
+    "value": 0.0
+   }
+  },
+  "energy_only_reference": {
+   "breakeven_capex_rs": {
+    "normal": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹",
+     "value": 267685.165
+    },
+    "peak": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹",
+     "value": -3291613.91
+    },
+    "pv": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹",
+     "value": 10051540.4
+    },
+    "solar": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.planner.payback_target_years, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹",
+     "value": 3826984.24
+    }
+   },
+   "s3_net_rs_per_year": {
+    "normal": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/yr",
+     "value": 66921.2912
+    },
+    "peak": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/yr",
+     "value": -822903.478
+    },
+    "pv": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/yr",
+     "value": 2512885.11
+    },
+    "solar": {
+     "provenance": "estimated",
+     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/yr",
+     "value": 956746.06
+    }
+   },
+   "window_cost_rs_per_gj": {
+    "normal": {
+     "provenance": "estimated",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/GJ",
+     "value": 726.254766
+    },
+    "peak": {
+     "provenance": "estimated",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/GJ",
+     "value": 871.505719
+    },
+    "solar": {
+     "provenance": "estimated",
+     "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+     "unit": "₹/GJ",
+     "value": 581.003813
+    }
+   }
   },
   "fuel_cost_rs_per_year_base": {
    "provenance": "estimated",
@@ -5798,27 +5948,27 @@
   "s3_net_rs_per_year": {
    "normal": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
-    "value": 66921.2912
+    "value": 0.0
    },
    "peak": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
-    "value": -822903.478
+    "value": 0.0
    },
    "pv": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
     "value": 2512885.11
    },
    "solar": {
     "provenance": "estimated",
-    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.pf, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.pv_rs_per_kwh, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/yr",
-    "value": 956746.06
+    "value": 0.0
    }
   },
   "saving_rs_per_year": {
@@ -5860,6 +6010,12 @@
     "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.intensity_mj_per_kg_fabric, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day",
     "unit": "MJ/kg",
     "value": 9.15229361
+   },
+   "s3_recommended": {
+    "provenance": "estimated",
+    "source": "plant.boiler.distribution_eff_after_fixes, plant.boiler.distribution_eff_base, plant.boiler.efficiency_after_fixes, plant.boiler.efficiency_base, plant.electricity.base_load_shape, plant.electricity.pf, plant.electricity.plant_kwh_per_kg_fabric, plant.fuel.gcv_kcal_per_kg, plant.fuel.intensity_mj_per_kg_fabric, plant.fuel.price_rs_per_kg, plant.heat_demand.low_temp_share, plant.production.fabric_t_per_day, plant.production.operating_days_per_year, plant.stage2_recovery.share_of_low_temp_demand, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.max_delivery_temp_c, plant.stage3_heat_pump.run_window, plant.stage3_heat_pump.share_of_remaining_low, plant.stage3_heat_pump.tank_loss_per_day, scenarios.contract_too_small.overrides.contract_kva, tariffs/msedcl_ht1, tariffs/msedcl_ht1.billing_demand",
+    "unit": "MJ/kg",
+    "value": 12.0504167
    }
   },
   "sizing": {
@@ -5903,15 +6059,15 @@
   "window_cost_rs_per_gj": {
    "normal": {
     "provenance": "estimated",
-    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/GJ",
-    "value": 726.254766
+    "value": 795.954571
    },
    "peak": {
     "provenance": "estimated",
-    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/GJ",
-    "value": 871.505719
+    "value": 941.205525
    },
    "pv": {
     "provenance": "estimated",
@@ -5921,9 +6077,9 @@
    },
    "solar": {
     "provenance": "estimated",
-    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1",
+    "source": "plant.electricity.pf, plant.stage3_heat_pump.cop, plant.stage3_heat_pump.tank_loss_per_day, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
     "unit": "₹/GJ",
-    "value": 581.003813
+    "value": 650.703618
    }
   }
  },
@@ -6362,18 +6518,46 @@
  "schema_version": 1,
  "tariff": {
   "billing_basis": "kvah",
+  "demand": {
+   "billing_days_per_month": {
+    "provenance": "assumption",
+    "source": "365/12: the model has no calendar date (D47)",
+    "unit": "days",
+    "value": 30.4166667
+   },
+   "billing_floor_frac": {
+    "provenance": "assumption",
+    "source": "MSEDCL Commercial Circular 347, as stated by the user; not read (D47)",
+    "unit": "fraction",
+    "value": 0.75
+   },
+   "md_end_min": 1320,
+   "md_start_min": 360,
+   "rs_per_kva_month": {
+    "provenance": "benchmark",
+    "source": "tariffs/msedcl_ht1",
+    "unit": "₹/kVA/month",
+    "value": 650.0
+   }
+  },
   "id": "msedcl_ht1",
   "season": "annual_average",
   "verified": false,
+  "wheeling_rs_per_kvah": {
+   "provenance": "benchmark",
+   "source": "MERC order, Case 75 of 2025, p.100, HT I(A) FY 2026-27; no ToD on it (Table 8, pp.76-77)",
+   "unit": "₹/kVAh",
+   "value": 0.81
+  },
   "windows": [
    {
     "end_min": 540,
     "name": "normal",
     "price_rs_per_kwh": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/kWh",
-     "value": 8.88421053
+     "value": 9.73684211
     },
     "start_min": 0
    },
@@ -6382,9 +6566,9 @@
     "name": "solar",
     "price_rs_per_kwh": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/kWh",
-     "value": 7.10736842
+     "value": 7.96
     },
     "start_min": 540
    },
@@ -6393,9 +6577,9 @@
     "name": "peak",
     "price_rs_per_kwh": {
      "provenance": "estimated",
-     "source": "plant.electricity.pf, tariffs/msedcl_ht1",
+     "source": "plant.electricity.pf, tariffs/msedcl_ht1, tariffs/msedcl_ht1.wheeling_rs_per_kvah",
      "unit": "₹/kWh",
-     "value": 10.6610526
+     "value": 11.5136842
     },
     "start_min": 1020
    }
