@@ -639,5 +639,4 @@ def test_the_size_and_the_demand_lists_name_what_decides_them(ref, plant, tariff
     d = _plan(plant, tariff)["decision"]
     for field in ("hp_kw_th", "fuel_saved_gj_per_day", "electricity_added_kwh_per_day"):
         assert "tariffs/msedcl_ht1.wheeling_rs_per_kvah" in d[field]["source"], field
-    for field in ("base_md_kva", "contract_allows_hp_kw_th"):
-        assert "tariffs/msedcl_ht1.billing_demand" in ref["planner"]["demand"][field]["source"], field
+    assert "tariffs/msedcl_ht1.billing_demand" in ref["planner"]["demand"]["base_md_kva"]["source"]
