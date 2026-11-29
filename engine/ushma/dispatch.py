@@ -170,15 +170,35 @@ def _hp_limit_kwh_th(inp: DispatchInput) -> list[float]:
     return [min(by_size, (inp.contract_kva - base) * inp.pf * inp.cop * inp.slot_h) for base in inp.base_kva]
 
 
-def _held_by_billed_demand(inp: DispatchInput, q: Sequence[float], billed_kva: float) -> list[int]:
-    """Counted slots where the heat pump runs below its size at the billed demand: one kWh_th more would raise the charge.
+def _held_by_billed_demand(inp: DispatchInput, q: Sequence[float], billed_kva: float,
+                           boiler_eligible_kwh_th: Sequence[float]) -> list[int]:
+    """Counted slots where the heat pump runs below its size at the billed demand while heat it could serve is still on the
+    boiler (SPEC §8): more output would raise the charge.
+
+        base_kva_t + q_t / COP / Δt / pf = billed_kva ,  q_t < hp_kw_th_max × Δt          [kVA, kWh_th per slot]
+    "Still on the boiler": in that slot, or in any slot when there is a tank to carry heat to it.
     Empty without a demand charge, or when the billed demand is the contract demand itself (the contract names it then)."""
     if inp.demand_rs_per_kva_day <= 0 or billed_kva >= inp.contract_kva * (1 - 1e-6):
         return []
     size_kwh = inp.hp_kw_th_max * inp.slot_h
+    left = 1e-3                                                  # kWh_th: below this the boiler share is solver rounding
+    anywhere = inp.tank_capacity_kwh_th > _TOL and sum(boiler_eligible_kwh_th) > left
     return [t for t in _md_slots(inp)
-            if q[t] > _TOL and not _at_limit(q[t], size_kwh)
+            if q[t] > _TOL and not _at_limit(q[t], size_kwh) and (anywhere or boiler_eligible_kwh_th[t] > left)
             and _at_limit(inp.base_kva[t] + q[t] / inp.cop / inp.slot_h / inp.pf, billed_kva)]
+
+
+def _why_idle(inp: DispatchInput, net: Sequence[float], limit: Sequence[float]) -> str:
+    """Why a plan with heat demand and a heat pump never runs it: no room under the contract, a demand charge that eats the
+    saving, or electricity that is simply dearer than the boiler (SPEC §8). Only slots that could use the heat count."""
+    if all(room <= _TOL for room in limit):
+        return "The heat pump does not run: the contract demand leaves no room for it."
+    tank = inp.tank_capacity_kwh_th > _TOL
+    energy_would_pay = any(limit[t] > _TOL and (tank or net[t] > _TOL)
+                           and inp.price_rs_per_kwh[t] / inp.cop < inp.boiler_rs_per_kwh_th for t in range(inp.n_slots))
+    if energy_would_pay and inp.demand_rs_per_kva_day > 0:
+        return "The heat pump does not run: what it would save on energy is less than the demand charge it would add."
+    return "The heat pump does not run: at these prices boiler heat is cheaper in every slot."
 
 
 def _clock(slot: int, slot_h: float) -> str:
@@ -293,17 +313,13 @@ def _assemble(inp: DispatchInput, strategy: str, status: str, message: str,
         binding.append(f"Heat pump at full capacity ({inp.hp_kw_th_max:.0f} kW_th) in {len(at_size)} slots")
     if at_kva:
         binding.append(f"Contract demand ({inp.contract_kva:.0f} kVA) limits the heat pump in {len(at_kva)} slots")
-    held = _held_by_billed_demand(inp, q, billed_kva)
+    held = _held_by_billed_demand(inp, q, billed_kva, [s.boiler_eligible_kw_th * h for s in slots])
     if strategy == "dispatch" and held:
         binding.append(f"Billed demand ({billed_kva:.0f} kVA) limits the heat pump in {len(held)} slots")
     if full:
         binding.append(f"Tank full in {len(full)} slots")
     if strategy == "dispatch" and hp_heat <= _TOL and sum(net) > _TOL and size_kwh > _TOL:
-        energy_would_pay = any(inp.price_rs_per_kwh[t] / inp.cop < inp.boiler_rs_per_kwh_th for t in range(n))
-        message = message or (
-            "The heat pump does not run: what it would save on energy is less than the demand charge it would add."
-            if energy_would_pay and inp.demand_rs_per_kva_day > 0 else
-            "The heat pump does not run: at these prices boiler heat is cheaper in every slot.")
+        message = message or _why_idle(inp, net, limit)
 
     return DispatchPlan(strategy=strategy, status=status, message=message, slots=tuple(slots), totals=totals,
                         warnings=tuple(warnings), binding=tuple(binding))

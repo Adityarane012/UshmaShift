@@ -224,6 +224,8 @@ Heat outside the recipes (D30): `non_recipe_kwh_th = non_recipe_heat_gj_per_day 
 by the boiler in every strategy; it adds equal rupees to all three and changes no decision.
 Outputs are published through `ushma/payloads.py` with provenance from `types.derive_provenance` (D31, D32).
 Totals report ₹, fuel GJ and heat-pump kWh separately, plus tank loss. As built: D29.
+The binding list says "Billed demand limits the heat pump" only for counted slots at the billed demand where heat it could
+serve is still on the boiler. An idle heat pump says why: no room under the contract, the demand charge, or dearer electricity.
 All three strategies are costed by one rule (D47): `cost = coal + heat-pump electricity (with wheeling) + demand charge`,
 the demand charge being the plant's whole one, with or without a heat pump. Totals also report `md_kva`, `billed_kva` and
 the demand charge on its own. The contract-demand limit applies to every slot, night included; only billing ignores night.
@@ -259,17 +261,25 @@ subject to, for every slot t:
 ```
 size_kw_th    planner heat-pump size for the run window (§9 sizing)
 base_md_kva   the plant's own MD (§1), without a heat pump
+base_peak_kva the plant's own highest load in any slot (the contract binds all day, night included)
 floor_kva     billing_floor_frac × contract_demand_kva
 headroom_kva  = max(floor_kva − base_md_kva, 0)                  "free demand headroom"
 fit_kw_th     = headroom_kva × pf × COP                          the size that adds no demand charge
-cap_kw_th     = (contract_demand_kva − base_md_kva) × pf × COP   MD never exceeds the contract demand
+cap_kw_th     = max(contract_demand_kva − base_peak_kva, 0) × pf × COP     MD never exceeds the contract demand
 added_kva(x)  = max(base_md_kva + x / COP / pf, floor_kva) − max(base_md_kva, floor_kva)
 demand_rs_yr(x) = 12 × demand_rs_per_kva_month × added_kva(x)
 net(x)        = x / size_kw_th × (fuel saved ₹ − electricity ₹ with wheeling) per year − demand_rs_yr(x)
-top           = min(size_kw_th, cap_kw_th)
+top           = min(size_kw_th, cap_kw_th)                      every window, own solar included
 recommended   = fit_kw_th when 0 < fit_kw_th < top and net(fit_kw_th) ≥ net(top); else top
+                (a window that carries no demand charge: top)
+flip_coal     = coal price at which net(recommended) = 0: the energy flip where 0 < fit_kw_th, else with top's demand charge
+full_size_coal= coal price at which net(top) = net(fit_kw_th); none unless 0 < fit_kw_th < top with a demand charge
+headroom_charge_rs_yr = 12 × demand_rs_per_kva_month × headroom_kva   (the headroom's cost if the contract is only for it)
+footprint(s)  fuel_gj = F2 − s × (F2 − F3) ;  hp_kwh_e = s × Stage 3's ;  SEC and CO₂ as §9
+              s = recommended / size_kw_th when net(recommended) > 0, else 0
 ```
-The verdict (D36) is taken on `net(recommended)`; it carries a size limit when `recommended < size_kw_th`. A run window with
+The verdict (D36) is taken on `net(recommended)`. A size limit is shown when `recommended < size_kw_th` and that size saves
+money ("yes up to X"), or when `top` is 0 (the contract leaves no room). A run window with
 no time inside 06:00–22:00, and the plant's own solar, carry no demand charge. The heat pump is assumed to coincide with the
 plant's own peak (conservative).
 

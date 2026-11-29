@@ -206,14 +206,14 @@ prints the comparison. Open: Q13 (heat outside the recipes).
 | Tank volume 0 | plan equals baseline (b) wherever that is cheapest; no division by zero |
 | Heat pump capacity 0 | plan equals baseline (a) exactly |
 | Coal at ₹5/kg | heat pump never runs; status says so ("not yet" at dispatch level) |
-| Coal at ₹12/kg | heat pump at capacity whenever eligible demand or tank room exists |
-| Coal at the flip price (≈ ₹8.6) | deterministic output on repeated runs |
+| Coal at ₹12/kg | heat pump runs more, evenings included; the demand charge may still hold it below capacity (D47) |
+| Coal at the night flip price (≈ ₹9.4, D47) | deterministic output on repeated runs |
 | Contract kVA below base load | infeasible → "contract demand", slots listed; the plan and both baselines (D44) |
 | Contract kVA just above base load | heat pump throttled in those slots; `binding` lists the kVA cap |
 | Boiler-only demand above boiler rating in a slot | warning "Demand above boiler rating in N slots"; never infeasible (D28) |
 | Eligible demand spike above heat pump + tank | the boiler serves the rest; no "heat supply" infeasibility exists in P0 (D29) |
 | Tank loss 0 and loss 3%/day | cyclic SoC closes; no simultaneous charge and discharge above 1e-6 |
-| Zero-demand day | all-zero plan, cost 0 |
+| Zero-demand day | nothing runs or burns; cost is the demand charge alone (D47) |
 | Batch wrapped past midnight | solved as part of the cyclic day |
 | Seasonal table, month 11 | uses `oct_mar` multipliers |
 | CBC time limit hit (forced with a 0.001 s limit) | returns best found, `status: time_limit`, no exception |

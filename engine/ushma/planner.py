@@ -43,6 +43,9 @@ def simple_payback_years(quote_rs: float, net_saving_rs_per_year: float) -> floa
 def staged(plant: Plant, tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE) -> StagedPlan:
     """Stages 1–3 for one plant under one tariff (SPEC §9).
 
+    Its Stage 3 rupees are energy only (wheeling included when the tariff has it) and carry no demand charge: the Planner's
+    verdict and published net come from `stage3_decision` (SPEC §8a).
+
         E    = F0 × η0                        useful heat, GJ/day    (F0 = fabric_t × fuel_mj_per_kg)
         low  = low_temp_share × E
         rec  = recovery_share × low            Stage 2
@@ -176,10 +179,11 @@ def stage3_breakdown(plant: Plant, tariff: Tariff, window: str,
 def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
     """Free demand headroom and the heat-pump sizes it and the contract demand allow   [kVA, kW_th]  (SPEC §8a, D47).
 
-        base_md  = the plant's own maximum demand over the counted slots
-        floor    = billing_floor_frac × contract_demand
-        headroom = max(floor − base_md, 0)
-        fit_kw_th = headroom × pf × COP          cap_kw_th = (contract_demand − base_md) × pf × COP
+        base_md   = the plant's own maximum demand over the counted slots
+        base_peak = the plant's own highest load in any slot          (the contract binds all day)
+        floor     = billing_floor_frac × contract_demand
+        headroom  = max(floor − base_md, 0)
+        fit_kw_th = headroom × pf × COP          cap_kw_th = max(contract_demand − base_peak, 0) × pf × COP
 
         headroom_charge_rs_per_year = 12 × demand rate × headroom
     The headroom is free only if the contract demand exists with or without the heat pump; the last figure is what it
@@ -188,7 +192,7 @@ def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
     """
     profile = dispatch.base_kva_profile(plant, SLOTS_PER_DAY)
     counted = tariff_mod.md_slots(tariff, SLOTS_PER_DAY)
-    base_md = max(kva for kva, on in zip(profile, counted) if on)
+    base_md = max((kva for kva, on in zip(profile, counted) if on), default=0.0)
     floor = tariff_mod.billing_floor_kva(tariff, plant.contract_kva)
     headroom = max(floor - base_md, 0.0)
     kw_th_per_kva = plant.pf * plant.hp_cop
@@ -196,7 +200,7 @@ def demand_headroom(plant: Plant, tariff: Tariff) -> DemandHeadroom:
     return DemandHeadroom(contract_kva=plant.contract_kva, floor_kva=floor, base_md_kva=base_md, headroom_kva=headroom,
                           headroom_charge_rs_per_year=charge,
                           fit_kw_th=headroom * kw_th_per_kva,
-                          cap_kw_th=max(plant.contract_kva - base_md, 0.0) * kw_th_per_kva)
+                          cap_kw_th=max(plant.contract_kva - max(profile), 0.0) * kw_th_per_kva)
 
 
 def _counts_for_demand(tariff: Tariff, window: str) -> bool:
@@ -250,26 +254,30 @@ def stage3_decision(plant: Plant, tariff: Tariff, window: str,
                     season: str = tariff_mod.ANNUAL_AVERAGE) -> Stage3Decision:
     """The heat-pump size the verdict is taken on (SPEC §8a, D47).
 
-        top         = min(planner size, cap_kw_th)
-        recommended = fit_kw_th when 0 < fit_kw_th < top, it saves money, and saves at least as much as top
-                      else top
-    Own solar has neither a demand charge nor a contract cap.
+        top         = min(planner size, cap_kw_th)                      every window, own solar included
+        recommended = fit_kw_th when 0 < fit_kw_th < top and net(fit_kw_th) ≥ net(top), else top
+    A window with no demand charge (own solar, or no time in the counted hours) recommends top. When electricity itself
+    loses, the part that adds no demand charge is the smaller loss, so the net passes through zero at the flip price.
+    size_limit says why the recommended size is below the planner's own.
     """
     size = planned_hp_kw_th(plant, tariff, window, season)
     capped = _counts_for_demand(tariff, window)
     h = demand_headroom(plant, tariff)
-    top = min(size, h.cap_kw_th) if capped else size
+    top = min(size, h.cap_kw_th)
     planned = stage3_at_size(plant, tariff, window, top, season)
     over_contract = "contract_demand" if top < size * (1 - 1e-9) else None
     if capped and 0 < h.fit_kw_th < top * (1 - 1e-9):
         fits = stage3_at_size(plant, tariff, window, h.fit_kw_th, season)
-        if fits.net_rs_per_year > 0 and fits.net_rs_per_year >= planned.net_rs_per_year:
+        if fits.net_rs_per_year >= planned.net_rs_per_year:
             return Stage3Decision(window=window, planned=planned, recommended=fits, size_limit="demand_charge")
     return Stage3Decision(window=window, planned=planned, recommended=planned, size_limit=over_contract)
 
 
 def stage3_footprint(plant: Plant, plan: StagedPlan, share: float) -> Stage3Footprint:
-    """Fuel, electricity, SEC and CO2 with `share` of Stage 3's heat pump built: linear between Stages 1–2 and Stage 3."""
+    """Fuel, electricity, SEC and CO2 with `share` of Stage 3's heat pump built (SPEC §8a): linear between Stages 1–2 and 3.
+
+        fuel_gj = F2 − share × (F2 − F3) ;  hp_kwh_e = share × Stage 3's ;  SEC and CO2 as in SPEC §9   [GJ/day, MJ/kg, t]
+    """
     fuel = plan.fuel_s12_gj_per_day - share * (plan.fuel_s12_gj_per_day - plan.fuel_s3_gj_per_day)
     hp_kwh = share * plan.hp_elec_kwh_per_day
     base_kwh = plant.plant_kwh_per_kg_fabric * plant.fabric_t_per_day * 1000

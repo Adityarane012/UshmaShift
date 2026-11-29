@@ -513,7 +513,8 @@ def sentence_parts(t: Tagger, p: DispatchPlan, inp: DispatchInput, checks: Seque
             [_text("Tank full in "), count(len(full))],
         ]
         if p.totals is not None:
-            held = dispatch._held_by_billed_demand(inp, q, p.totals.billed_kva)
+            held = dispatch._held_by_billed_demand(inp, q, p.totals.billed_kva,
+                                                   [s.boiler_eligible_kw_th * h for s in p.slots])
             candidates.append([_text("Billed demand ("), _quantity(t.derived(p.totals.billed_kva, "kVA", deps)),
                                _text(") limits the heat pump in "), count(len(held))])
     by_text = {parts_text(c): c for c in candidates}
@@ -616,7 +617,7 @@ def diff_section(t: Tagger, d: PlanDiff) -> dict[str, Any]:
 ENERGY_NET_DEPS = STAGES + RUPEES_YEAR + ("tariff", "pf") + HP_ELEC + ("pv_rs_per_kwh",)
 """Inputs of Stage 3's net rupees on the energy-only reference (SPEC §9)."""
 
-SIZE_DEPS = STAGES + HP_ELEC + DEMAND + PLANT_LOAD + ("tariff", "run_window", "hp_max_delivery_temp_c")
+SIZE_DEPS = STAGES + HP_ELEC + DEMAND + PLANT_LOAD + ("tariff", "wheeling", "run_window", "hp_max_delivery_temp_c")
 """Inputs of the heat-pump size the verdict recommends (SPEC §8a)."""
 
 NET_DEPS = STAGES + RUPEES_YEAR + PRICE + HP_ELEC + ("pv_rs_per_kwh",) + DEMAND + PLANT_LOAD
@@ -647,7 +648,7 @@ def headroom_section(t: Tagger, tariff: Tariff) -> dict[str, Any]:
     base = FLOOR + PLANT_LOAD
     return {"contract_demand_kva": t.raw("contract_kva"),
             "billing_floor_kva": t.derived(h.floor_kva, "kVA", FLOOR),
-            "base_md_kva": t.derived(h.base_md_kva, "kVA", PLANT_LOAD),
+            "base_md_kva": t.derived(h.base_md_kva, "kVA", PLANT_LOAD + ("billing_rule",)),
             "free_headroom_kva": t.derived(h.headroom_kva, "kVA", base),
             "fits_hp_kw_th": t.derived(h.fit_kw_th, "kW_th", base + ("hp_cop",)),
             "contract_allows_hp_kw_th": t.derived(h.cap_kw_th, "kW_th", PLANT_LOAD + ("contract_kva", "hp_cop")),
@@ -758,6 +759,14 @@ def planner_section(t: Tagger, tariff: Tariff, season: str, staged: StagedPlan,
     }
 
 
+def _shown_limit(choice: Stage3Decision) -> str | None:
+    """The size limit a screen may show (SPEC §8a): only where the recommended size saves money ("yes up to X"), or where
+    the contract leaves no room at all."""
+    if choice.recommended.net_rs_per_year > 0 or choice.planned.hp_kw_th == 0:
+        return choice.size_limit
+    return None
+
+
 def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tuple[Valued, str] | None,
                      tariff: Tariff, season: str = tariff_mod.ANNUAL_AVERAGE,
                      payback_field: str = "payback_target_years") -> dict[str, Any]:
@@ -785,8 +794,7 @@ def decision_section(t: Tagger, staged: StagedPlan, run_window: str, quote: tupl
         "planned_hp_kw_th": kw(whole.hp_kw_th),
         "planned_net_rs_per_year": rs_year(whole.net_rs_per_year, deps),
         "planned_demand_charge_rs_per_year": rs_year(whole.demand_charge_rs_per_year, DEMAND + PLANT_LOAD + size_deps),
-        # "yes up to X; beyond that, not yet" only where X saves money
-        "size_limit": choice.size_limit if net > 0 else None,
+        "size_limit": _shown_limit(choice),
     }
     quote_value = None if quote is None else quote[0].value
     verdict = planner.verdict(net, staged.payback_target_years, quote_value)
@@ -845,7 +853,7 @@ def overview_section(t: Tagger, planner_part: dict[str, Any], dispatch_part: dic
     ]
     actions.sort(key=lambda a: -a[1]["value"])
     size = t.derived(choice.recommended.hp_kw_th, "kW_th", SIZE_DEPS + RUPEES_YEAR + COAL)
-    limit = choice.size_limit if hp_net > 0 else None
+    limit = _shown_limit(choice)
     return {"kpis": kpis,
             "actions": [{"rank": i, "id": a, "net_rs_per_year": v, "needs": needs, "screen": screen,
                          "verdict": hp_verdict if a == "heat_pump_and_tank" else None,
@@ -969,7 +977,7 @@ def planner_grid_payload(grid: Mapping[str, Any], plant: Plant, tariff: Tariff, 
                 "demand_charge_rs_per_year": per("₹/yr", "demand_charge_rs_per_year", lambda w: size_deps),
                 "planned_net_rs_per_year": {w: t.derived(choice[w].planned.net_rs_per_year, "₹/yr", NET_DEPS)
                                             for w in windows},
-                "size_limit": {w: choice[w].size_limit if net[w] > 0 else None for w in windows},
+                "size_limit": {w: _shown_limit(choice[w]) for w in windows},
                 "verdict_state": {w: planner.verdict(net[w], years).state for w in windows},
                 "flip_direction": {w: _flip_direction(net[w]) for w in windows},
             })

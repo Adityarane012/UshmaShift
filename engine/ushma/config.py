@@ -238,6 +238,8 @@ def load_tariff(tariff_id: str) -> Tariff:
             inputs[key] = _valued(d["supply_limits"][key], unit, f"{path.name}: supply_limits.{key}")
     billing: dict[str, Any] = {}
     if demand is not None:
+        if not 0 <= float(demand) < float("inf"):
+            raise ValueError(f"{path.name}: demand_rs_per_kva_month must be zero or more")
         rule = d.get("billing_demand")
         if not isinstance(rule, dict):
             raise ValueError(f"{path.name}: a demand charge needs a billing_demand block (how billed demand is set, D47)")
