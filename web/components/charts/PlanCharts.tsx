@@ -4,6 +4,7 @@
 import {
   Area, Bar, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
+import type { ReactNode } from "react";
 import type { SlotRun } from "@/lib/diff";
 import { slotClock } from "@/lib/format";
 import type { PlanSlots, TariffSection, Valued as V, ValuedSeries } from "@/lib/types";
@@ -37,11 +38,12 @@ function guides(tariff: TariffSection, slotMinutes: number) {
   ));
 }
 
-function ChartTitle({ text, series }: { text: string; series: ValuedSeries }) {
+function ChartTitle({ text, series, children }: { text: string; series: ValuedSeries; children?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 px-1 text-[12px] text-muted">
+    <div className="flex flex-wrap items-center gap-x-2 px-1 text-[12px] text-muted">
       <span>{text}</span>
       <ProvenanceChip v={series} />
+      {children}
     </div>
   );
 }
@@ -131,11 +133,12 @@ export function PlanCharts(p: Props) {
         </ResponsiveContainer>
       </div>
 
-      <ChartTitle text="Plant demand, kVA. Dashed lines: contract demand and the least that is billed" series={s.plant_kva} />
-      <div className="flex flex-wrap items-baseline gap-x-4 px-1 text-[12px] text-muted" data-testid="demand-lines">
-        <span className="flex items-baseline gap-1">contract <Valued v={p.contractKva} dot /></span>
-        <span className="flex items-baseline gap-1">billed floor <Valued v={p.billingFloorKva} dot /></span>
-      </div>
+      <ChartTitle text="Plant demand, kVA, with dashed lines at" series={s.plant_kva}>
+        <span className="flex flex-wrap items-baseline gap-x-4" data-testid="demand-lines">
+          <span className="flex items-baseline gap-1">contract <Valued v={p.contractKva} dot /></span>
+          <span className="flex items-baseline gap-1">billed floor <Valued v={p.billingFloorKva} dot /></span>
+        </span>
+      </ChartTitle>
       <div className="h-[70px]" role="img" aria-label="Plant demand stays under the contract demand in every slot.">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart {...common}>

@@ -38,9 +38,9 @@ export function ComparisonTable({ comparison }: { comparison: EvidenceComparison
                 {r.label}
                 <RangeBar row={r} />
               </th>
-              <td className="py-1 text-right"><Valued v={r.median} dot /></td>
-              <td className="py-1 text-right"><Valued v={r.p10} dot /></td>
-              <td className="py-1 text-right"><Valued v={r.p90} dot /></td>
+              <td className="py-1 pl-3 text-right"><Valued v={r.median} dot /></td>
+              <td className="py-1 pl-3 text-right"><Valued v={r.p10} dot /></td>
+              <td className="py-1 pl-3 text-right"><Valued v={r.p90} dot /></td>
             </tr>
           ))}
         </tbody>

@@ -4,6 +4,7 @@
 // once, when its data has arrived (useDemoStep). Without the flag nothing listens and nothing renders.
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadHealth } from "@/lib/api";
 import { DEMO_STEPS, demoFlag, demoKey, withDemo, type DemoStepId } from "@/lib/demo";
 
 interface Request {
@@ -45,6 +46,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setStartedAt((t) => t || Date.now());
     setCurrent((n) => n || (DEMO_STEPS.find((s) => s.path === path)?.n ?? 0));
   }, [path]);
+
+  // The engine takes some seconds to work out the Health month the first time: ask now, so step 6 does not wait.
+  // A failure here changes nothing; the Health screen asks again and says what went wrong.
+  useEffect(() => {
+    if (on) loadHealth().catch(() => undefined);
+  }, [on]);
 
   const goto = useCallback((n: number) => {
     const step = DEMO_STEPS.find((s) => s.n === n);
@@ -90,10 +97,26 @@ export function useDemoStep(id: DemoStepId, ready: boolean, act: () => void) {
   }, [on, ready, id, request, take]);
 }
 
+const GAP_PX = 8;
+
+/** The nearest ancestor the reader can scroll. `scrollIntoView` is not used: it also moves containers that hide their
+ *  overflow, which here would slide the whole shell, top bar and all, off the screen. */
+function scroller(el: Element): Element | null {
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight) return box;
+  }
+  return null;
+}
+
 /** Bring the part of the screen a step talks about to the top, once it has been laid out. */
 export function demoScroll(anchor: string) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.querySelector(`[data-demo="${anchor}"]`)?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    const el = document.querySelector(`[data-demo="${anchor}"]`);
+    if (!el) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const box = scroller(el);
+    const from = el.getBoundingClientRect().top - GAP_PX;
+    if (box) box.scrollTo({ top: box.scrollTop + from - box.getBoundingClientRect().top, behavior });
+    else window.scrollTo({ top: window.scrollY + from, behavior });
   }));
 }

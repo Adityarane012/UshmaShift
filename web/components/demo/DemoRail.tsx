@@ -24,7 +24,7 @@ export function DemoRail() {
   const { on, current, startedAt, goto, restartClock } = useDemo();
   if (!on) return null;
   return (
-    <nav aria-label="Demo steps" data-testid="demo-rail" className="flex shrink-0 items-center gap-3 border-t border-line bg-panel px-3 py-1">
+    <nav aria-label="Demo steps" data-testid="demo-rail" className="flex shrink-0 items-center gap-3 border-t border-line bg-panel px-3">
       <ol className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
         {DEMO_STEPS.map((s) => {
           const active = s.n === current;
