@@ -77,3 +77,4 @@ Rules for the text:
 | B | How the judges get the code (the repository is private) |
 | C | Carbon sheet in or out |
 | D | Whether to quote an equipment cost range for Stages 1 and 2. The only one in hand is an unquoted team estimate (master brief, assumption A20) |
+| E | What the terms' bar on "unauthorized AI-generated content" allows, and how AI assistance is to be declared (docs/HANDOFF.md section 3) |

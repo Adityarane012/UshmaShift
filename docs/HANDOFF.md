@@ -8,7 +8,7 @@ updates "Where we are" and "Next" before the last commit. If this file and the c
   effluent recovery, decides whether/when to electrify heat (heat pump + tank) under Maharashtra's time-of-day tariff, monitors
   the boiler, verifies savings. Tagline "Heat has a clock."
 - Prototype for the Schneider Electric Yuva Yodha Energy Tech Hackathon 2026, Challenge 04.
-- **Deadline: 7 Dec 2026, 23:59** (aim to submit by noon). **Submission = a working prototype + a demo video** (D38).
+- **Deadline: 7 Dec 2026, 23:59, NOT CONFIRMED** (public pages disagree, see §3; aim to submit by noon). **Submission = a working prototype + a demo video** (D38).
 - One person (the user) covers every role (D23). Exams: 2, 3 Dec. Full build days: 4, 5, 6 Dec.
 - Rules for agents: `CLAUDE.md` (nine invariants), `web/CLAUDE.md`, `engine/CLAUDE.md`. Not repeated here.
 
@@ -47,6 +47,18 @@ five; the repo and video cover the prototype. The video is recorded from a froze
 | A | What does the submission page require (deadline and time zone, video length and format, write-up format and field limits, live URL, resubmit allowed, all team members accepted)? Never confirmed (D38); the master brief's older timeline disagrees with 7 Dec | none: check on 4 Dec |
 | B | How do judges get the code? The GitHub repo is **private**: make public, add collaborators, or zip. If public, decide whether the master brief (discusses other teams, §4.1) and the process docs belong in it. The agent does not change visibility | zip of the tagged tree |
 | C | Carbon sheet in or out (about half a day) | in only if the write-up draft is done by Sat 13:00 |
+
+### What the public pages say (read 4 Dec, about 16:00; nothing decided from it)
+| Page | Says |
+|---|---|
+| [Homepage](https://www.yuvayodhatech.com/) | "Prototype & Judging Oct 21 - Dec 7"; top teams 16 Dec; finale Jan 2027. No separate submission deadline |
+| [YouNoodle showcase](https://apply.younoodle.com/showcase/competition/yuva_yodha_tech_hackathon_2026) | Prototype phase 11 Oct - 22 Nov; judging 23 - 29 Nov; top teams 6 Dec |
+| Both | No video, format or write-up requirement for the prototype round |
+| [FAQ](https://www.yuvayodhatech.com/faq) | Un-submit, edit and resubmit allowed until the deadline; no late entries (wording is from the idea round) |
+| [Terms](https://www.yuvayodhatech.com/terms), also YouNoodle | Do not submit "code containing unauthorized AI-generated content or plagiarized material". "Unauthorized" is not defined. **This repository was written largely with AI coding agents** |
+
+Only the signed-in YouNoodle dashboard or the organisers (YuvaYodhaTechHackathon@se.com) can settle the date and the AI rule.
+**7 Dec may be the end of judging rather than the submission deadline.**
 
 ### Schedule
 | When | Task | Who | Done when |
