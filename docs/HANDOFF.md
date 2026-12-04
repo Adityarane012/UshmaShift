@@ -29,7 +29,7 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 | Not built | Carbon sheet (P2), operator mobile view (P2), video |
 | Evaluation | Re-run 29 Nov with the same seed: `eval/reports/final.md` (28 Nov section superseded). Simulated, not blind. Seed in `%USERPROFILE%\.ushmashift\eval_seed.txt` |
 | Headline | Median ₹1,355 a day against no heat pump, 0 of 600 days worse. Heat pump: "yes up to 448 kW_th; beyond that, not yet", ≤ ₹14.7 lakh |
-| Tests | Last full run (4 Dec 15:45): pytest 2347 passed, 35 skipped; Vitest 99; Playwright 262 passed, 16 skipped; 0 failed. On 29 Nov one Playwright run lost the web server partway (connection refused); cause unknown, not seen since |
+| Tests | Last full runs (4 Dec): pytest 2348 passed, 35 skipped; Vitest 99; Playwright 264 passed, 16 skipped (16:48); 0 failed. On 29 Nov one Playwright run lost the web server partway (connection refused); cause unknown, not seen since |
 | Review status | D47 dispatcher and planner changes reviewed read-only on 29 Nov, findings fixed except those in section 7. D47 tests and code were written by one session (not role-separated). Still unreviewed: `evidence.py`, `health_screen.py`, `numbers.py`, the pinch payload section, the screens, demo mode |
 
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values (now the
@@ -41,7 +41,7 @@ questions; the terms' clause on AI-generated content does not apply to this entr
 
 | Task | Who | Done when |
 |---|---|---|
-| Site ready to film: check at 1920×1080 and 1536×864; `docs/submission/recording.md` | agent | runbook written, suites green |
+| ~~Site ready to film: 1920×1080 and 1536×864; `docs/submission/recording.md`~~ **done 4 Dec** | agent | runbook written, suites green |
 | Tag `v1.0-submission` on the filmed code; push `main` and the tag; delete the other GitHub branch | agent tags, user pushes | GitHub shows one branch |
 | Rehearse, then record the video from the tag. **Any code change after filming means filming again** | user | video file |
 | Send the form's questions; answers come from `docs/NUMBERS.md` with each figure's condition, following `docs/submission/writeup-outline.md` | user asks, agent drafts | form filled |
