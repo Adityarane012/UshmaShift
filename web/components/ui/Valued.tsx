@@ -42,9 +42,22 @@ export function Unit({ unit }: { unit: string }) {
   );
 }
 
+/** Layout, in screen pixels: the tooltip's width (w-72) and the room it keeps from the window's sides. */
+const TIP_PX = 288;
+const TIP_MARGIN_PX = 24;
+
 export function ProvenanceChip({ v, dot = false }: { v: Pick<V, "provenance" | "source"> | null | undefined; dot?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [shiftPx, setShiftPx] = useState(0);
   const tipId = useId();
+  /** Open under the chip, slid sideways as far as it takes to stay inside the window. */
+  const show = (chip: HTMLElement) => {
+    const left = chip.getBoundingClientRect().left;
+    const room = document.documentElement.clientWidth;
+    const width = Math.min(TIP_PX, room - 2 * TIP_MARGIN_PX);
+    setShiftPx(Math.max(Math.min(0, room - TIP_MARGIN_PX - width - left), TIP_MARGIN_PX - left));
+    setOpen(true);
+  };
   const p = v?.provenance as Provenance | undefined;
   const known = p !== undefined && KNOWN.has(p);
   const label = known ? PROVENANCE_LABEL[p] : "UNTAGGED";
@@ -57,9 +70,9 @@ export function ProvenanceChip({ v, dot = false }: { v: Pick<V, "provenance" | "
         type="button"
         aria-describedby={open ? tipId : undefined}
         aria-label={`${label}${v?.source ? `, source: ${v.source}` : ""}`}
-        onMouseEnter={() => setOpen(true)}
+        onMouseEnter={(e) => show(e.currentTarget)}
         onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => show(e.currentTarget)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
         data-provenance={known ? p : "untagged"}
@@ -76,7 +89,9 @@ export function ProvenanceChip({ v, dot = false }: { v: Pick<V, "provenance" | "
         <span
           id={tipId}
           role="tooltip"
-          className="absolute left-0 top-full z-50 mt-1 w-72 rounded-md border border-line bg-panel-sunk p-2 text-left text-xs font-sans normal-case tracking-normal text-text shadow-none"
+          style={{ left: shiftPx }}
+          // numbers around it never wrap, and config keys have no spaces: both are undone here
+          className="absolute top-full z-50 mt-1 w-72 max-w-[calc(100vw-48px)] whitespace-normal [overflow-wrap:anywhere] rounded-md border border-line bg-panel-sunk p-2 text-left text-xs font-sans normal-case tracking-normal text-text shadow-none"
         >
           <span className="block font-semibold">{meaning}</span>
           {v?.source ? <span className="mt-1 block break-words text-muted">Source: {v.source}</span> : null}
