@@ -25,10 +25,11 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 | Engine | E1, E5 (LP with demand charge, two baselines), E4 (headroom, size limit), E3, detectors, fouling forecast, M&V, carbon, simulator. Indirect boiler efficiency **not built** (Q17) |
 | Screens | Landing, Overview, Dispatcher, Planner, Recipe & Pinch, Health, Evidence. Live or offline. **Need a human look** (browser checklist in the 29 Nov report) |
 | Demo mode | Built 4 Dec: `?demo=1` (try `/recipes?demo=1`), keys 1-8 and Space, 6:00 clock; `web/lib/demo.ts`, `web/components/demo/` |
-| Not built | Carbon sheet (P2), operator mobile view (P2), write-up, deck (only if the submission page asks), video |
+| Submission material | `docs/NUMBERS.md` section 10 (changes, yearly savings, kit cost); README quick start (not yet tried from a fresh clone); `docs/submission/writeup-outline.md` |
+| Not built | Carbon sheet (P2), operator mobile view (P2), write-up text, deck (only if the submission page asks), video |
 | Evaluation | Re-run 29 Nov with the same seed: `eval/reports/final.md` (28 Nov section superseded). Simulated, not blind. Seed in `%USERPROFILE%\.ushmashift\eval_seed.txt` |
 | Headline | Median ₹1,355 a day against no heat pump, 0 of 600 days worse. Heat pump: "yes up to 448 kW_th; beyond that, not yet", ≤ ₹14.7 lakh |
-| Tests | Last full run (4 Dec 15:20): pytest 2320 passed, 35 skipped; Vitest 98; Playwright 262 passed, 16 skipped; 0 failed. On 29 Nov one Playwright run lost the web server partway (connection refused); cause unknown, not seen since |
+| Tests | Last full run (4 Dec 15:45): pytest 2347 passed, 35 skipped; Vitest 99; Playwright 262 passed, 16 skipped; 0 failed. On 29 Nov one Playwright run lost the web server partway (connection refused); cause unknown, not seen since |
 | Review status | D47 dispatcher and planner changes reviewed read-only on 29 Nov, findings fixed except those in section 7. D47 tests and code were written by one session (not role-separated). Still unreviewed: `evidence.py`, `health_screen.py`, `numbers.py`, the pinch payload section, the screens, demo mode |
 
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values (now the
@@ -52,7 +53,7 @@ five; the repo and video cover the prototype. The video is recorded from a froze
 |---|---|---|---|
 | Fri 14:30-15:00 | Answer A and B | user | written into DECISIONS |
 | ~~Fri 15:00-19:00~~ **done Fri 15:20** | **Demo mode `?demo=1`** (UI_SPEC §5, script PROJECT §9), branch, tests first | agent | keys 1-8 and Space run the script, API up and down; 6:00 timer; nothing renders without the flag; Vitest + Playwright green |
-| Fri 19:00-20:30 | Derived figures into `NUMBERS.md` (SEC and CO₂ % change, fuel and dispatch saving per year, kit cost ₹2-5 L as an assumption from config); README quick start for a judge | agent | freshness test green |
+| ~~Fri 19:00-20:30~~ **done Fri 15:45** | Derived figures into `NUMBERS.md` (SEC and CO₂ % change, fuel and dispatch saving per year, kit cost ₹2-5 L as an assumption from config); README quick start for a judge | agent | freshness test green |
 | Fri, any time | Browser checklist (29 Nov report). **Not while the agent runs `npm run e2e`**: it would reuse your servers | user | mismatches reported |
 | Fri evening | Try for one real HT or LT bill, or a coal quote (Q4, Q5) | user | optional |
 | Sat 09:00-13:00 | **Write-up draft** (outline below) | agent drafts, user edits | every figure from NUMBERS; limits stated |
@@ -77,6 +78,8 @@ five; the repo and video cover the prototype. The video is recorded from a froze
 - No model, tariff or evaluation changes. Do not rerun the evaluation.
 
 ### Write-up outline
+Expanded in `docs/submission/writeup-outline.md`, which also lists the open questions (adds D: whether to quote a Stage 1-2 equipment cost).
+
 Problem and users → mechanism and assumptions → architecture and ERP/CSV batch-plan path → design artefacts → prototype and
 how to run it → quantified improvement (SEC, CO₂, 30-day evaluation, throughput proof) → deployment and business model →
 limits. Lead the money story with Stages 1-2 (coal saved, estimated; their capex is not modelled), then the clock and the
