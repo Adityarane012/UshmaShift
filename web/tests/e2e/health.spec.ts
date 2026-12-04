@@ -67,3 +67,16 @@ test("accessibility: no serious or critical axe violations on Health", async ({ 
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
+
+test("what the screen can show comes first; the figure that is not built is said after it", async ({ page }) => {
+  await page.goto("/health");
+  const trend = page.getByRole("heading", { name: "The stack temperature shows when to clean" });
+  const events = page.getByRole("heading", { name: "What the detectors flagged" });
+  const note = page.getByTestId("efficiency");
+  await expect(trend).toBeVisible();
+  await expect(note).toContainText("not shown yet");
+  await page.waitForTimeout(800);                                    // the entrance motion settles
+  const at = async (l: typeof note) => (await l.boundingBox())!.y;
+  expect(await at(trend)).toBeLessThan(await at(note));
+  expect(await at(events)).toBeLessThan(await at(note));
+});
