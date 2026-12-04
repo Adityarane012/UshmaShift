@@ -210,3 +210,37 @@ def test_tariff_demand_and_wheeling_values_are_checked(tmp_path, monkeypatch, ch
     else:
         with pytest.raises(ValueError, match=message):
             config.load_tariff("t")
+
+
+# ---------------------------------------------------------------- config/costs.yaml (write-up only)
+def _costs_with(tmp_path, monkeypatch, body: str):
+    (tmp_path / "costs.yaml").write_text(body, encoding="utf-8")
+    monkeypatch.setenv("USHMA_CONFIG_DIR", str(tmp_path))
+    return config.load_costs()
+
+
+def _kit(low: str, high: str) -> str:
+    return f"provenance: assumption\nsensing_kit_installed_low_rs: {low}\nsensing_kit_installed_high_rs: {high}\n"
+
+
+def test_costs_load_as_tagged_rupees():
+    costs = config.load_costs()
+    low, high = costs["sensing_kit_installed_low_rs"], costs["sensing_kit_installed_high_rs"]
+    assert (low.value, high.value, low.unit) == (200_000.0, 500_000.0, "₹")
+    assert low.provenance == high.provenance == "assumption"
+
+
+@pytest.mark.parametrize("low, high", [
+    ("200000", "{value: 500000, provenance: assumption}"),                                      # untagged
+    ("{value: 0, provenance: assumption}", "{value: 500000, provenance: assumption}"),
+    ("{value: 600000, provenance: assumption}", "{value: 500000, provenance: assumption}"),     # out of order
+    ("{value: 200000, provenance: assumption}", "{value: .inf, provenance: assumption}"),
+])
+def test_costs_that_make_no_sense_are_refused(tmp_path, monkeypatch, low, high):
+    with pytest.raises(ValueError):
+        _costs_with(tmp_path, monkeypatch, _kit(low, high))
+
+
+def test_a_missing_cost_is_refused(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="missing"):
+        _costs_with(tmp_path, monkeypatch, "provenance: assumption\n")
