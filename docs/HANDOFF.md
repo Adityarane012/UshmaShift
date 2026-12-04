@@ -1,6 +1,6 @@
 # HANDOFF.md — read this first in any new session
 
-Updated **29 Nov 2026** (wheeling and demand charge, D47). Keep it current: whoever finishes a unit
+Updated **4 Dec 2026** (finish plan in §3; code unchanged since 29 Nov). Keep it current: whoever finishes a unit
 updates "Where we are" and "Next" before the last commit. If this file and the code disagree, the code wins; fix this file.
 
 ## 1. The project in five lines
@@ -33,14 +33,56 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values (now the
 **energy-only reference**), `engine/ushma/boiler.py`, `engine/ushma/health.py`, `config/detectors.yaml`.
 
-## 3. Next (in this order)
-1. **Settle the contract-demand question before quoting the heat pump.** The free headroom assumes the plant already holds a
-   250 kVA HT contract; its own peak is 52.6 kVA, which is LT scale. If the contract exists only for the heat pump, the floor
-   charge (₹10.5 lakh a year) is larger than what the heat pump saves. A real bill or a plant visit answers it.
-2. **Check the billing rule** against the MYT order (Case 217 of 2024) or a real HT bill (Q19): the 06:00-22:00 window, the
-   75 % floor (from Circular 347, not read) and the eleven-month ratchet.
-3. **Demo mode, write-up, video** (Phases 8-9), with PROJECT §9's updated script. Then carbon sheet and operator view.
-4. Optional: reviewer pass over `evidence.py`, `health_screen.py`, `numbers.py`, the pinch payload section and the screens.
+## 3. Finish plan (written Fri 4 Dec, 14:30)
+Two things to cover: **what is submitted** (D38: working prototype + demo video) and **what is scored** (master brief §2, six
+deliverables: write-up; architecture with ERP integration; design artefacts; prototype; quantified SEC/emissions improvement
+with throughput preserved; deployment and business model with install cost, payback, scale-up). One write-up (PDF) covers
+five; the repo and video cover the prototype. The video is recorded from a frozen tag, so **all code is final before it**.
+
+### Waiting on the user (answers change the plan)
+| # | Question | Default if unanswered |
+|---|---|---|
+| A | What does the submission page require (deadline and time zone, video length and format, write-up format and field limits, live URL, resubmit allowed, all team members accepted)? Never confirmed (D38); the master brief's older timeline disagrees with 7 Dec | none: check on 4 Dec |
+| B | How do judges get the code? The GitHub repo is **private**: make public, add collaborators, or zip. If public, decide whether the master brief (discusses other teams, §4.1) and the process docs belong in it. The agent does not change visibility | zip of the tagged tree |
+| C | Carbon sheet in or out (about half a day) | in only if the write-up draft is done by Sat 13:00 |
+
+### Schedule
+| When | Task | Who | Done when |
+|---|---|---|---|
+| Fri 14:30-15:00 | Answer A and B | user | written into DECISIONS |
+| Fri 15:00-19:00 | **Demo mode `?demo=1`** (UI_SPEC §5, script PROJECT §9), branch, tests first | agent | keys 1-8 and Space run the script, API up and down; 6:00 timer; nothing renders without the flag; Vitest + Playwright green |
+| Fri 19:00-20:30 | Derived figures into `NUMBERS.md` (SEC and CO₂ % change, fuel and dispatch saving per year, kit cost ₹2-5 L as an assumption from config); README quick start for a judge | agent | freshness test green |
+| Fri, any time | Browser checklist (29 Nov report). **Not while the agent runs `npm run e2e`**: it would reuse your servers | user | mismatches reported |
+| Fri evening | Try for one real HT or LT bill, or a coal quote (Q4, Q5) | user | optional |
+| Sat 09:00-13:00 | **Write-up draft** (outline below) | agent drafts, user edits | every figure from NUMBERS; limits stated |
+| Sat 13:00-15:00 | Design artefacts: architecture, sensor deployment schematic, data model from `types.py`, screenshots of every screen | agent | in `docs/submission/` |
+| Sat, 1 h | Confirm every `THIRD_PARTY.md` licence (D15, human only) | user | no "check" rows |
+| Sat 15:00-18:00 | Carbon sheet if C is "in"; else buffer | agent | tests green |
+| Sat 18:00-21:00 | Rehearse 3 times with the timer; failure drills (PLAN Phase 8: kill API, Wi-Fi off from boot, zoom 125/150 %, 1280×720, cold start); **record a rough backup video** | user, agent fixes | a usable video exists |
+| Sun 09:00-11:00 | Fixes from rehearsal. **Code stops at 11:00** | agent | |
+| Sun 11:00-12:00 | Clean-clone drill on Windows from the README (npm 11.21.1+, D35); pytest, Vitest, Playwright; tag `v1.0-submission`; push branch and tag | agent, user pushes | all green from a fresh clone |
+| Sun 12:00-16:00 | Record the final video from the tag | user | |
+| Sun 16:00-20:00 | Final write-up PDF, upload video, check every link signed out, submit a first complete version if edits are allowed | user, agent | submitted |
+| Mon by 12:00 | Last check, submit, keep the confirmation email | user | |
+
+### Checkpoints (cut, do not slip)
+- Fri 20:30: demo mode not green → drop it; record by clicking through a printed script.
+- Sat 13:00: write-up draft not done → carbon sheet out.
+- Sun 11:00: code stop. A later code change means re-tag and re-record.
+- Sun 17:00: no good final video → polish and use Saturday's backup.
+- If the video limit is short: keep demo steps 2, 3, 7, 8; drop 4, 5, 6.
+- **Out, stated as designed and not built:** live monitoring (E0), indirect boiler efficiency, operator mobile view, LLM notes,
+  ML calibration, Gujarat tariff, heat-pump COP and pump/fan health, Modbus ingestion (D9), carbon sheet unless built.
+- No model, tariff or evaluation changes. Do not rerun the evaluation.
+
+### Write-up outline
+Problem and users → mechanism and assumptions → architecture and ERP/CSV batch-plan path → design artefacts → prototype and
+how to run it → quantified improvement (SEC, CO₂, 30-day evaluation, throughput proof) → deployment and business model →
+limits. Lead the money story with Stages 1-2 (coal saved, estimated; their capex is not modelled), then the clock and the
+dispatcher, then the heat-pump verdict **with its condition**: the 250 kVA contract must exist without the heat pump. Limits to
+state: simulated; not blind (D23); billing rule an assumption, ratchet and LT tariff not modelled; D29 fallback.
+**Do not paste from the master brief** (§17, §18, §20 are stale: ₹581/₹872, one-sixth, tank overnight, boiler above 95 °C,
+one-year payback, SEC −22 to −41 %, real-time monitoring, ML; no ML or LLM is in the engine).
 
 ## 4. Commands (user is on Windows; the agent Bash tool is Git Bash)
 ```powershell
