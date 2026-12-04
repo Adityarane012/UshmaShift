@@ -49,17 +49,17 @@ export function HealthScreen() {
         A simulated month of <Valued v={data.days} dot />, made with the development seed. No plant data, and not the evaluation.
       </p>
       <div className="grid gap-4 lg:grid-cols-12">
-        <motion.section {...enter(0)} className="card p-4 lg:col-span-12" aria-labelledby="eff-h" data-testid="efficiency">
-          <h2 id="eff-h" className="font-display text-[18px] font-semibold">Boiler efficiency is not shown yet</h2>
-          <p className="mt-1 text-[13px] text-muted">{data.efficiency_reason}</p>
-        </motion.section>
-        <motion.section {...enter(1)} className="card p-4 lg:col-span-7" aria-labelledby="trend-h" data-demo="fouling">
+        <motion.section {...enter(0)} className="card p-4 lg:col-span-7" aria-labelledby="trend-h" data-demo="fouling">
           <h2 id="trend-h" className="font-display text-[18px] font-semibold">The stack temperature shows when to clean</h2>
           <FoulingTrend data={data} />
         </motion.section>
-        <motion.section {...enter(2)} className="card p-4 lg:col-span-5" aria-labelledby="events-h">
+        <motion.section {...enter(1)} className="card p-4 lg:col-span-5" aria-labelledby="events-h">
           <h2 id="events-h" className="font-display text-[18px] font-semibold">What the detectors flagged</h2>
           <EventList events={data.events} />
+        </motion.section>
+        <motion.section {...enter(2)} className="card p-4 lg:col-span-12" aria-labelledby="eff-h" data-testid="efficiency">
+          <h2 id="eff-h" className="font-display text-[18px] font-semibold">Boiler efficiency is not shown yet</h2>
+          <p className="mt-1 text-[13px] text-muted">{data.efficiency_reason}</p>
         </motion.section>
       </div>
     </div>
