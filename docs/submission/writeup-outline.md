@@ -45,6 +45,9 @@ Rules for the text:
 - Energy per kg and CO₂, absolute (NUMBERS section 5) and as changes (section 10).
 - Money, in this order: coal saved by Stages 1 and 2 (sections 4 and 10; equipment cost not modelled), then daily
   dispatch (sections 6, 7 and 10), then the heat pump with its condition (sections 3 and 4).
+- Two yearly heat-pump figures exist and differ. The buy decision rests on the planner's net saving and most-to-pay
+  (section 4), a top-down yearly estimate. The evaluation's median day times operating days (section 10) is evidence of
+  how the plant would be run, solved slot by slot on simulated days. Never add them or swap one for the other.
 - Throughput and quality: no batch moved, no bath cooler, fabric per day unchanged; the delay example (section 6).
 - Evidence: 30-day evaluation (section 7), sensitivity to the contract demand (section 8), detector recall and
   precision, savings-check error. Not a blind test: say so.
