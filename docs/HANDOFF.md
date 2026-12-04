@@ -1,6 +1,6 @@
 # HANDOFF.md — read this first in any new session
 
-Updated **4 Dec 2026, afternoon** (demo mode built; finish plan in §3). Keep it current: whoever finishes a unit
+Updated **4 Dec 2026, afternoon** (video-only submission; one branch; plan in §3). Keep it current: whoever finishes a unit
 updates "Where we are" and "Next" before the last commit. If this file and the code disagree, the code wins; fix this file.
 
 ## 1. The project in five lines
@@ -8,7 +8,7 @@ updates "Where we are" and "Next" before the last commit. If this file and the c
   effluent recovery, decides whether/when to electrify heat (heat pump + tank) under Maharashtra's time-of-day tariff, monitors
   the boiler, verifies savings. Tagline "Heat has a clock."
 - Prototype for the Schneider Electric Yuva Yodha Energy Tech Hackathon 2026, Challenge 04.
-- **Deadline: 7 Dec 2026, 23:59, NOT CONFIRMED** (public pages disagree, see §3; aim to submit by noon). **Submission = a working prototype + a demo video** (D38).
+- **Deadline: 7 Dec 2026**, confirmed by the user on 4 Dec (aim to submit by noon). **Submission = the demo video, plus the questions the form asks** (D38 and its update).
 - One person (the user) covers every role (D23). Exams: 2, 3 Dec. Full build days: 4, 5, 6 Dec.
 - Rules for agents: `CLAUDE.md` (nine invariants), `web/CLAUDE.md`, `engine/CLAUDE.md`. Not repeated here.
 
@@ -26,7 +26,7 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 | Screens | Landing, Overview, Dispatcher, Planner, Recipe & Pinch, Health, Evidence. Live or offline. **Need a human look** (browser checklist in the 29 Nov report) |
 | Demo mode | Built 4 Dec: `?demo=1` (try `/recipes?demo=1`), keys 1-8 and Space, 6:00 clock; `web/lib/demo.ts`, `web/components/demo/` |
 | Submission material | `docs/NUMBERS.md` section 10 (changes, yearly savings, kit cost); README quick start (not yet tried from a fresh clone); `docs/submission/writeup-outline.md` |
-| Not built | Carbon sheet (P2), operator mobile view (P2), write-up text, deck (only if the submission page asks), video |
+| Not built | Carbon sheet (P2), operator mobile view (P2), video |
 | Evaluation | Re-run 29 Nov with the same seed: `eval/reports/final.md` (28 Nov section superseded). Simulated, not blind. Seed in `%USERPROFILE%\.ushmashift\eval_seed.txt` |
 | Headline | Median ₹1,355 a day against no heat pump, 0 of 600 days worse. Heat pump: "yes up to 448 kW_th; beyond that, not yet", ≤ ₹14.7 lakh |
 | Tests | Last full run (4 Dec 15:45): pytest 2347 passed, 35 skipped; Vitest 99; Playwright 262 passed, 16 skipped; 0 failed. On 29 Nov one Playwright run lost the web server partway (connection refused); cause unknown, not seen since |
@@ -35,70 +35,27 @@ contract)), contract demand 250 kVA. **Quote figures only from `docs/NUMBERS.md`
 **Frozen, never edit without the user's explicit instruction:** `reference/golden.py`, SPEC §9 golden values (now the
 **energy-only reference**), `engine/ushma/boiler.py`, `engine/ushma/health.py`, `config/detectors.yaml`.
 
-## 3. Finish plan (written Fri 4 Dec, 14:30)
-Two things to cover: **what is submitted** (D38: working prototype + demo video) and **what is scored** (master brief §2, six
-deliverables: write-up; architecture with ERP integration; design artefacts; prototype; quantified SEC/emissions improvement
-with throughput preserved; deployment and business model with install cost, payback, scale-up). One write-up (PDF) covers
-five; the repo and video cover the prototype. The video is recorded from a frozen tag, so **all code is final before it**.
+## 3. Finish plan (rewritten Fri 4 Dec, evening, from the user's answers)
+Settled by the user on 4 Dec: the deadline is 7 Dec; what is left to do is **film the demo video** and answer the form's
+questions; the terms' clause on AI-generated content does not apply to this entry; the repository keeps one branch, `main`.
 
-### Waiting on the user (answers change the plan)
-| # | Question | Default if unanswered |
+| Task | Who | Done when |
 |---|---|---|
-| A | What does the submission page require (deadline and time zone, video length and format, write-up format and field limits, live URL, resubmit allowed, all team members accepted)? Never confirmed (D38); the master brief's older timeline disagrees with 7 Dec | none: check on 4 Dec |
-| B | How do judges get the code? The GitHub repo is **private**: make public, add collaborators, or zip. If public, decide whether the master brief (discusses other teams, §4.1) and the process docs belong in it. The agent does not change visibility | zip of the tagged tree |
-| C | Carbon sheet in or out (about half a day) | in only if the write-up draft is done by Sat 13:00 |
+| Site ready to film: check at 1920×1080 and 1536×864; `docs/submission/recording.md` | agent | runbook written, suites green |
+| Tag `v1.0-submission` on the filmed code; push `main` and the tag; delete the other GitHub branch | agent tags, user pushes | GitHub shows one branch |
+| Rehearse, then record the video from the tag. **Any code change after filming means filming again** | user | video file |
+| Send the form's questions; answers come from `docs/NUMBERS.md` with each figure's condition, following `docs/submission/writeup-outline.md` | user asks, agent drafts | form filled |
+| Submit by Mon 7 Dec noon; keep the confirmation | user | submitted |
 
-### What the public pages say (read 4 Dec, about 16:00; nothing decided from it)
-| Page | Says |
-|---|---|
-| [Homepage](https://www.yuvayodhatech.com/) | "Prototype & Judging Oct 21 - Dec 7"; top teams 16 Dec; finale Jan 2027. No separate submission deadline |
-| [YouNoodle showcase](https://apply.younoodle.com/showcase/competition/yuva_yodha_tech_hackathon_2026) | Prototype phase 11 Oct - 22 Nov; judging 23 - 29 Nov; top teams 6 Dec |
-| Both | No video, format or write-up requirement for the prototype round |
-| [FAQ](https://www.yuvayodhatech.com/faq) | Un-submit, edit and resubmit allowed until the deadline; no late entries (wording is from the idea round) |
-| [Terms](https://www.yuvayodhatech.com/terms), also YouNoodle | Do not submit "code containing unauthorized AI-generated content or plagiarized material". "Unauthorized" is not defined. **This repository was written largely with AI coding agents** |
+Dropped as not required for this submission: the write-up PDF, separate design artefacts, the carbon sheet and the
+fresh-clone drill. If the form asks for a repository link or a zip, the drill comes back (the GitHub repo is private).
 
-Only the signed-in YouNoodle dashboard or the organisers (YuvaYodhaTechHackathon@se.com) can settle the date and the AI rule.
-**7 Dec may be the end of judging rather than the submission deadline.**
-
-### Schedule
-| When | Task | Who | Done when |
-|---|---|---|---|
-| Fri 14:30-15:00 | Answer A and B | user | written into DECISIONS |
-| ~~Fri 15:00-19:00~~ **done Fri 15:20** | **Demo mode `?demo=1`** (UI_SPEC §5, script PROJECT §9), branch, tests first | agent | keys 1-8 and Space run the script, API up and down; 6:00 timer; nothing renders without the flag; Vitest + Playwright green |
-| ~~Fri 19:00-20:30~~ **done Fri 15:45** | Derived figures into `NUMBERS.md` (SEC and CO₂ % change, fuel and dispatch saving per year, kit cost ₹2-5 L as an assumption from config); README quick start for a judge | agent | freshness test green |
-| Fri, any time | Browser checklist (29 Nov report). **Not while the agent runs `npm run e2e`**: it would reuse your servers | user | mismatches reported |
-| Fri evening | Try for one real HT or LT bill, or a coal quote (Q4, Q5) | user | optional |
-| Sat 09:00-13:00 | **Write-up draft** (outline below) | agent drafts, user edits | every figure from NUMBERS; limits stated |
-| Sat 13:00-15:00 | Design artefacts: architecture, sensor deployment schematic, data model from `types.py`, screenshots of every screen | agent | in `docs/submission/` |
-| Sat, 1 h | Confirm every `THIRD_PARTY.md` licence (D15, human only) | user | no "check" rows |
-| Sat 15:00-18:00 | Carbon sheet if C is "in"; else buffer | agent | tests green |
-| Sat 18:00-21:00 | Rehearse 3 times with the timer; failure drills (PLAN Phase 8: kill API, Wi-Fi off from boot, zoom 125/150 %, 1280×720, cold start); **record a rough backup video** | user, agent fixes | a usable video exists |
-| Sun 09:00-11:00 | Fixes from rehearsal. **Code stops at 11:00** | agent | |
-| Sun 11:00-12:00 | Clean-clone drill on Windows from the README (npm 11.21.1+, D35); pytest, Vitest, Playwright; tag `v1.0-submission`; push branch and tag | agent, user pushes | all green from a fresh clone |
-| Sun 12:00-16:00 | Record the final video from the tag | user | |
-| Sun 16:00-20:00 | Final write-up PDF, upload video, check every link signed out, submit a first complete version if edits are allowed | user, agent | submitted |
-| Mon by 12:00 | Last check, submit, keep the confirmation email | user | |
-
-### Checkpoints (cut, do not slip)
-- Fri 20:30: demo mode not green → drop it; record by clicking through a printed script.
-- Sat 13:00: write-up draft not done → carbon sheet out.
-- Sun 11:00: code stop. A later code change means re-tag and re-record.
-- Sun 17:00: no good final video → polish and use Saturday's backup.
 - If the video limit is short: keep demo steps 2, 3, 7, 8; drop 4, 5, 6.
-- **Out, stated as designed and not built:** live monitoring (E0), indirect boiler efficiency, operator mobile view, LLM notes,
-  ML calibration, Gujarat tariff, heat-pump COP and pump/fan health, Modbus ingestion (D9), carbon sheet unless built.
+- **Out, stated as designed and not built:** live monitoring (E0), indirect boiler efficiency, operator mobile view, carbon sheet,
+  LLM notes, ML calibration, Gujarat tariff, heat-pump COP and pump/fan health, Modbus ingestion (D9).
 - No model, tariff or evaluation changes. Do not rerun the evaluation.
-
-### Write-up outline
-Expanded in `docs/submission/writeup-outline.md`, which also lists the open questions (adds D: whether to quote a Stage 1-2 equipment cost).
-
-Problem and users → mechanism and assumptions → architecture and ERP/CSV batch-plan path → design artefacts → prototype and
-how to run it → quantified improvement (SEC, CO₂, 30-day evaluation, throughput proof) → deployment and business model →
-limits. Lead the money story with Stages 1-2 (coal saved, estimated; their capex is not modelled), then the clock and the
-dispatcher, then the heat-pump verdict **with its condition**: the 250 kVA contract must exist without the heat pump. Limits to
-state: simulated; not blind (D23); billing rule an assumption, ratchet and LT tariff not modelled; D29 fallback.
-**Do not paste from the master brief** (§17, §18, §20 are stale: ₹581/₹872, one-sixth, tank overnight, boiler above 95 °C,
-one-year payback, SEC −22 to −41 %, real-time monitoring, ML; no ML or LLM is in the engine).
+- Never paste from the master brief (§17, §18, §20 are stale: ₹581/₹872, one-sixth, tank overnight, one-year payback,
+  SEC −22 to −41 %, real-time monitoring, ML; no ML or LLM is in the engine).
 
 ## 4. Commands (user is on Windows; the agent Bash tool is Git Bash)
 ```powershell
@@ -120,8 +77,9 @@ The write-up **must say it is not blind**. `engine/tests/test_detector_isolation
 the seed. There is no `evalseed.py`: the seed was created at the evaluation step with Python `secrets`.
 
 ## 6. Working agreements with the user
-- Commit as you go; **never push** unless asked; **say so** when merging to `main`. Branch per unit, tests first, fast-forward only
-  when green, never squash or rebase (the freeze tag and the test/source commit separation depend on it).
+- Commit as you go; **never push** unless asked. **One branch, `main`** (user, 4 Dec): commit straight to it, say so in
+  reports, create no branches. Tests first, never squash or rebase (the freeze tag and the test/source commit separation
+  depend on it).
   `git -c user.name="Aditya Rane" commit`. Imperative subject ≤ 72 chars, body = why and how verified.
 - **Stop and ask** before: a new dependency, changing a contract field's meaning, changing physics or SPEC equations, deleting
   files, pushing, editing `reference/golden.py`. Additive contract fields for a screen are fine when listed in the report.

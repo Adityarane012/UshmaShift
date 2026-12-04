@@ -449,6 +449,9 @@ Rule: never reverse a decision silently — add a new entry that supersedes the 
   7 (Planner and the coal slider, with the verdict flipping), 8 (SEC and tagged numbers). Steps 5 (pinch) and 6 (boiler
   health) need Phase 6 units; if they are cut, the script drops them rather than showing placeholders.
 - Video length and any upload format were not specified; confirm on the submission page before 6 Dec.
+- **Update 4 Dec, from the team lead:** the deadline is 7 Dec. What is submitted is the demo video and the answers to
+  the form's questions; no write-up file is being prepared. The terms' clause on AI-generated content does not apply to
+  this entry. The repository keeps one branch, `main`.
 
 ## D39. MSEDCL tariff check against the MERC order — Accepted (24 Nov)
 - **Confirmed from the MERC order itself** (Case 75 of 2025, 25 Mar 2026, PDF p.100 "Summary of HT Tariff for FY 2026-27"):

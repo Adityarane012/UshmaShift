@@ -1,7 +1,7 @@
-# Write-up outline (draft starts Sat 5 Dec)
+# Answers for the submission form
 
-One PDF covers five of the six required deliverables; the repository and the video cover the prototype. Length, format
-and field limits are **not confirmed**: check the submission page before writing to length.
+The form's questions are not in hand yet. This outline says where each answer comes from; it follows the six
+deliverables. Draft only what the form asks, to its length limits.
 
 Rules for the text:
 - Copy every figure from `docs/NUMBERS.md` with its tag and its conditions. Nothing from memory, and nothing from the
@@ -73,8 +73,6 @@ Rules for the text:
 ## Still to be decided by the team
 | # | Question |
 |---|---|
-| A | What the submission page asks for: deadline and time zone, video length and format, write-up format and limits |
-| B | How the judges get the code (the repository is private) |
-| C | Carbon sheet in or out |
+| A | Video length and format, and each form field's limit |
+| B | Whether the form asks for the code (the repository is private) |
 | D | Whether to quote an equipment cost range for Stages 1 and 2. The only one in hand is an unquoted team estimate (master brief, assumption A20) |
-| E | What the terms' bar on "unauthorized AI-generated content" allows, and how AI assistance is to be declared (docs/HANDOFF.md section 3) |
