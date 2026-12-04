@@ -1,6 +1,6 @@
 // Demo mode (UI_SPEC §5): the rules that do not need a browser page.
 import { describe, expect, it } from "vitest";
-import { coalSweep, DEMO_LIMIT_S, DEMO_STEPS, demoFlag, demoKey, formatElapsed, withDemo } from "@/lib/demo";
+import { coalSweep, DEMO_LIMIT_S, DEMO_STEPS, demoFlag, demoKey, formatElapsed, SWEEP_MS, withDemo } from "@/lib/demo";
 import { COAL_LIMITS } from "@/lib/limits";
 
 const key = (k: string, target: Element | null = document.body, extra: Partial<KeyboardEvent> = {}) =>
@@ -67,10 +67,18 @@ describe("the timer and the coal sweep", () => {
     expect([formatElapsed(0), formatElapsed(7), formatElapsed(60), formatElapsed(367), formatElapsed(360.9)])
       .toEqual(["0:00", "0:07", "1:00", "6:07", "6:00"]);
   });
-  it("walks the coal slider from its lowest step to its highest, on its own steps", () => {
-    const s = coalSweep();
-    expect([s[0], s[s.length - 1]]).toEqual([COAL_LIMITS.min, COAL_LIMITS.max]);
-    expect(s.length).toBe(Math.round((COAL_LIMITS.max - COAL_LIMITS.min) / COAL_LIMITS.step) + 1);
-    expect(s.every((v, i) => i === 0 || v > s[i - 1]!)).toBe(true);
+  it("walks the coal slider from its lowest step to its highest, on its own steps, then comes back to the given price", () => {
+    const s = coalSweep(9);
+    const prices = s.map((x) => x.coalRsPerKg);
+    const up = prices.slice(0, -1);
+    expect([up[0], up[up.length - 1], prices[prices.length - 1]]).toEqual([COAL_LIMITS.min, COAL_LIMITS.max, 9]);
+    expect(up.length).toBe(Math.round((COAL_LIMITS.max - COAL_LIMITS.min) / COAL_LIMITS.step) + 1);
+    expect(up.every((v, i) => i === 0 || v > up[i - 1]!)).toBe(true);
+  });
+  it("rests at the top long enough to be read, and stops once it is back", () => {
+    const holds = coalSweep(9).map((x) => x.holdMs);
+    expect(holds.slice(0, -2).every((h) => h === SWEEP_MS)).toBe(true);
+    expect(holds[holds.length - 2]).toBeGreaterThanOrEqual(3 * SWEEP_MS);
+    expect(holds[holds.length - 1]).toBe(0);
   });
 });

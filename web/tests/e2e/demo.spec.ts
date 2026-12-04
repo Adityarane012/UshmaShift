@@ -10,6 +10,7 @@ import { expect, test } from "./fixtures";
 const data = <T,>(name: string) =>
   JSON.parse(readFileSync(path.resolve(__dirname, "..", "..", "..", "data", "scenarios", `${name}.json`), "utf8")) as T;
 const delayed = data<ScenarioPayload>("delay_3h").disruption!;
+const plantCoal = data<ScenarioPayload>("reference_day").plant.inputs.find((i) => i.field === "coal_rs_per_kg")!.value.value;
 const latestDated = [...data<HealthPayload>("health").forecasts].reverse().find((f) => f.cleaning_day !== null)!;
 
 const rail = (page: Page) => page.getByTestId("demo-rail");
@@ -128,7 +129,7 @@ async function watchVerdict(page: Page) {
 }
 const verdicts = (page: Page) => page.evaluate(() => (window as unknown as { seenVerdicts: string[] }).seenVerdicts);
 
-test("step 7 walks the coal price up: not yet, then yes up to a size, then the whole design; then lets go", async ({ page }) => {
+test("step 7 walks the coal price up: not yet, yes up to a size, the whole design; rests on the plant's price", async ({ page }) => {
   await watchVerdict(page);
   await start(page, "/planner?demo=1");
   await expect(page.getByTestId("verdict-card")).toBeVisible();
@@ -138,14 +139,16 @@ test("step 7 walks the coal price up: not yet, then yes up to a size, then the w
   await expect(typed).toHaveValue("12", { timeout: 20_000 });
   await expect(page.getByTestId("verdict-card")).toHaveAttribute("data-verdict-state", "go_if_at_most");
   await expect(page.getByTestId("verdict-size")).toHaveCount(0);
-  const walk = (await verdicts(page)).join(" > ");
-  expect(walk).toContain("not_yet > part > whole");
-  // the slider is the presenter's again
-  await typed.fill("9");
-  await typed.press("Enter");
+  // the walk ends where the script's headline is: the plant's own coal price
+  await expect(typed).toHaveValue(String(plantCoal), { timeout: 20_000 });
   await expect(page.getByTestId("verdict-size")).toBeVisible();
+  const walk = (await verdicts(page)).join(" > ");
+  expect(walk).toContain("not_yet > part > whole > part");
+  // the slider is the presenter's again
+  await typed.fill("10");
+  await typed.press("Enter");
   await page.waitForTimeout(1500);
-  await expect(typed).toHaveValue("9");
+  await expect(typed).toHaveValue("10");
 });
 
 test("touching the slider during the walk stops it", async ({ page }) => {
