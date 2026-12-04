@@ -4,13 +4,15 @@
 // precomputed grid point. Either way the UI shows engine values only.
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { Controls } from "@/components/planner/Controls";
 import { Headroom } from "@/components/planner/Headroom";
 import { SensitivityChart } from "@/components/planner/SensitivityChart";
 import { Sizing, StagedPlan } from "@/components/planner/StagedAndSizing";
 import { VerdictCard } from "@/components/planner/VerdictCard";
 import { ApiError, loadPlannerGrid, loadScenario, plan } from "@/lib/api";
+import { coalSweep, SWEEP_MS } from "@/lib/demo";
 import { nearestGridPoint } from "@/lib/grid";
 import { latestOnly } from "@/lib/latest-only";
 import { enter } from "@/lib/motion";
@@ -93,6 +95,34 @@ export function PlannerScreen() {
     return answer ? viewFromDecision(answer.res.decision, entered(answer.coalValue, "₹/kg"), answer.res.planner.payback_target_years) : null;
   }, [ref, grid, mode, coal, payback, window, answer]);
 
+  // demo step 7: walk the coal price from the bottom of the slider to the top, then leave it with the presenter.
+  // `window` here is the chosen run window, so the browser's timers are reached through globalThis.
+  const sweep = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopSweep = useCallback(() => {
+    if (sweep.current !== null) globalThis.clearTimeout(sweep.current);
+    sweep.current = null;
+  }, []);
+  useEffect(() => stopSweep, [stopSweep]);
+  useDemoStep("planner", ref !== null && grid !== null && coal !== null, () => {
+    if (!ref) return;
+    stopSweep();
+    setWindow(ref.planner.run_window);
+    setPayback(ref.planner.payback_target_years.value);
+    setQuoteText("");
+    demoScroll("verdict");
+    const prices = coalSweep();
+    const show = (i: number) => {
+      setCoal(prices[i]!);
+      sweep.current = i + 1 < prices.length ? globalThis.setTimeout(() => show(i + 1), SWEEP_MS) : null;
+    };
+    show(0);
+  });
+  /** Any change by hand ends the walk. */
+  const byHand = <T,>(set: (v: T) => void) => (v: T) => {
+    stopSweep();
+    set(v);
+  };
+
   if (error) {
     return (
       <div className="p-6">
@@ -121,12 +151,12 @@ export function PlannerScreen() {
       <h1 className="mb-4 font-display text-[28px] font-semibold leading-[34px]">Should we buy a heat pump?</h1>
       <div className="grid gap-4 lg:grid-cols-12">
         <motion.div {...enter(0)} className="lg:col-span-4">
-          <Controls coal={coal} onCoal={setCoal} plantCoal={plantCoal} payback={payback} onPayback={setPayback}
-            plantPayback={ref.planner.payback_target_years.value} window={window} onWindow={setWindow}
-            windowCost={planner.window_cost_rs_per_gj} pvPrice={pvPrice} quoteText={quoteText} onQuoteText={setQuoteText}
+          <Controls coal={coal} onCoal={byHand(setCoal)} plantCoal={plantCoal} payback={payback} onPayback={byHand(setPayback)}
+            plantPayback={ref.planner.payback_target_years.value} window={window} onWindow={byHand(setWindow)}
+            windowCost={planner.window_cost_rs_per_gj} pvPrice={pvPrice} quoteText={quoteText} onQuoteText={byHand(setQuoteText)}
             quote={quote} offline={mode === "offline"} />
         </motion.div>
-        <motion.div {...enter(1)} className="space-y-3 lg:col-span-8" aria-busy={view === null}>
+        <motion.div {...enter(1)} className="space-y-3 lg:col-span-8" aria-busy={view === null} data-demo="verdict">
           {view ? (
             <VerdictCard v={view} window={window} tariff={ref.tariff} offline={mode === "offline"} />
           ) : (

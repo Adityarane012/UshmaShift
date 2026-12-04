@@ -53,7 +53,7 @@ export function HealthScreen() {
           <h2 id="eff-h" className="font-display text-[18px] font-semibold">Boiler efficiency is not shown yet</h2>
           <p className="mt-1 text-[13px] text-muted">{data.efficiency_reason}</p>
         </motion.section>
-        <motion.section {...enter(1)} className="card p-4 lg:col-span-7" aria-labelledby="trend-h">
+        <motion.section {...enter(1)} className="card p-4 lg:col-span-7" aria-labelledby="trend-h" data-demo="fouling">
           <h2 id="trend-h" className="font-display text-[18px] font-semibold">The stack temperature shows when to clean</h2>
           <FoulingTrend data={data} />
         </motion.section>

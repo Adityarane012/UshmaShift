@@ -3,6 +3,7 @@
 // only the data up to it. The latest day is shown first; the slider replays earlier days.
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { Valued } from "@/components/ui/Valued";
 import type { FoulingForecast, HealthPayload } from "@/lib/types";
 
@@ -30,6 +31,13 @@ export function FoulingTrend({ data }: { data: HealthPayload }) {
   const last = data.forecasts.length;
   const [day, setDay] = useState(last);
   const [table, setTable] = useState(false);
+  // demo step 6 starts where the story starts: the first day on which a cleaning date can be given
+  useDemoStep("health", true, () => {
+    const dated = data.forecasts.findIndex((x) => x.cleaning_day !== null);
+    if (dated >= 0) setDay(dated + 1);
+    setTable(false);
+    demoScroll("fouling");
+  });
   const f = data.forecasts[day - 1];
   if (!f) return <p className="mt-2">No forecast.</p>;
   const points = data.stack_daily.filter((p) => p.seq <= day).map((p) => ({ x: p.seq - 0.5, t: p.stack_temp.value }));

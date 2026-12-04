@@ -9,7 +9,14 @@ import { DELAY_OPTIONS_MIN } from "@/lib/limits";
 import { pop } from "@/lib/motion";
 import type { BatchOut } from "@/lib/types";
 
+/** Batches and delay chosen in advance (demo step 4), so that one key press re-plans. */
+export interface DelayPreset {
+  batchIds: string[];
+  delayMin: number;
+}
+
 interface Props {
+  preset?: DelayPreset | null;
   batches: BatchOut[];
   offline: boolean;
   pending: boolean;
@@ -21,8 +28,8 @@ interface Props {
 }
 
 export function DelayPicker(p: Props) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [delay, setDelay] = useState<number>(DELAY_OPTIONS_MIN[11] ?? DELAY_OPTIONS_MIN[0] ?? 0);
+  const [picked, setPicked] = useState<string[]>(() => p.preset?.batchIds ?? []);
+  const [delay, setDelay] = useState<number>(p.preset?.delayMin ?? DELAY_OPTIONS_MIN[11] ?? DELAY_OPTIONS_MIN[0] ?? 0);
   const toggle = (id: string) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
@@ -36,7 +43,7 @@ export function DelayPicker(p: Props) {
         <div className="space-y-3 text-[13px]">
           <p>The engine is not reachable, so only the pre-solved disruption can be shown{p.offlineTitle ? `: ${p.offlineTitle}.` : "."}</p>
           <button type="button" className="min-h-11 w-full rounded-md bg-ember font-semibold text-bg disabled:opacity-40"
-            disabled={p.pending} onClick={p.onLoadOffline}>
+            disabled={p.pending} onClick={p.onLoadOffline} autoFocus={Boolean(p.preset)}>
             {p.pending ? "Loading…" : "Show the pre-solved delay"}
           </button>
         </div>
@@ -63,7 +70,7 @@ export function DelayPicker(p: Props) {
               {DELAY_OPTIONS_MIN.map((m) => <option key={m} value={m}>{`${Math.floor(m / 60)} h ${m % 60} min`}</option>)}
             </select>
           </label>
-          <button type="submit" disabled={p.pending || picked.length === 0}
+          <button type="submit" disabled={p.pending || picked.length === 0} autoFocus={Boolean(p.preset)}
             className="min-h-11 w-full rounded-md bg-ember font-semibold text-bg disabled:opacity-40" data-testid="replan">
             {p.pending ? "Re-planning…" : "Re-plan"}
           </button>

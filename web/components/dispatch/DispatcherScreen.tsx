@@ -3,10 +3,11 @@
 // or the pre-solved delay scenario when the engine is down.
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { PlanCharts } from "@/components/charts/PlanCharts";
 import { BaselineTable } from "@/components/dispatch/BaselineTable";
 import { DecisionPanel } from "@/components/dispatch/DecisionPanel";
-import { DelayPicker } from "@/components/dispatch/DelayPicker";
+import { DelayPicker, type DelayPreset } from "@/components/dispatch/DelayPicker";
 import { DiffSummary } from "@/components/dispatch/DiffSummary";
 import { Readout } from "@/components/dispatch/Readout";
 import { SlotTable } from "@/components/dispatch/SlotTable";
@@ -39,6 +40,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
   const [highlight, setHighlight] = useState<SlotRun[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [preset, setPreset] = useState<DelayPreset | null>(null);
   const [pending, setPending] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
   const [offlineTitle, setOfflineTitle] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
       window.setTimeout(() => setHighlight([]), HIGHLIGHT_MS);
     }
     setPicker(false);
+    setPreset(null);
   }, [view]);
 
   const onReplan = useCallback(async (ids: string[], delayMin: number) => {
@@ -129,6 +132,30 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // demo mode: step 3 shows the day as planned; step 4 opens the delay with the scripted batches already chosen
+  const showOriginal = useCallback(() => {
+    if (base) setView({ dispatch: base.dispatch, batches: base.batches });
+    setReplanned(null);
+    setHighlight([]);
+    setPicker(false);
+    setPickerError(null);
+    setPreset(null);
+  }, [base]);
+  useDemoStep("dispatch", base !== null, () => {
+    showOriginal();
+    demoScroll("plan");
+  });
+  useDemoStep("delay", base !== null, () => {
+    showOriginal();
+    demoScroll("plan");
+    loadScenarioFile(OFFLINE_DELAY_SCENARIO).then((s) => {
+      const group = s.disruption?.delays[0];
+      if (!group) return;
+      setPreset({ batchIds: group.batch_ids, delayMin: group.delay_min.value });
+      setPicker(true);
+    }, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  });
+
   const contractKva = useMemo(() => base?.plant.inputs.find((i) => i.field === "contract_kva")?.value, [base]);
 
   if (error) {
@@ -157,7 +184,7 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
 
   return (
     <div className="relative flex h-full flex-col gap-2 p-3 xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_minmax(0,1fr)]">
-      <motion.div {...enter(0)} className="flex items-center gap-3 xl:col-span-2">
+      <motion.div {...enter(0)} className="flex items-center gap-3 xl:col-span-2" data-demo="plan">
         <h1 className="font-display text-[20px] font-semibold leading-tight">Make heat at noon. Use it into the evening.</h1>
         <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={() => setTable((v) => !v)} aria-pressed={table}
@@ -208,9 +235,9 @@ export function DispatcherScreen({ scenarioId }: { scenarioId: string }) {
 
       <AnimatePresence>
         {picker && (
-          <DelayPicker key="picker" batches={view.batches} offline={source === "offline"} pending={pending} error={pickerError}
+          <DelayPicker key={preset ? "preset" : "picker"} preset={preset} batches={view.batches} offline={source === "offline"} pending={pending} error={pickerError}
             offlineTitle={offlineTitle} onReplan={onReplan} onLoadOffline={onLoadOffline}
-            onClose={() => { setPicker(false); setPickerError(null); }} />
+            onClose={() => { setPicker(false); setPickerError(null); setPreset(null); }} />
         )}
       </AnimatePresence>
     </div>

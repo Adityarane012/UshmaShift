@@ -20,7 +20,7 @@ export function ClockFlipBars({ items }: { items: ClockFlipItem[] }) {
   const max = Math.max(...ROWS.map((r) => by[r.id]?.value ?? 0), Number.MIN_VALUE);
   const line = ((by.coal_after_fixes?.value ?? 0) / max) * 100;
   return (
-    <section className="card p-5 lg:col-span-5" aria-label="Cost of a gigajoule of useful heat">
+    <section className="card p-5 lg:col-span-5" aria-label="Cost of a gigajoule of useful heat" data-demo="clock-flip">
       <h2 className="font-display text-[18px] font-semibold leading-6">
         The same heat costs <Valued v={by.heat_pump_solar} chip={false} className="inline-flex align-baseline" /> in solar
         hours and <Valued v={by.heat_pump_peak} chip={false} className="inline-flex align-baseline" /> in the evening peak

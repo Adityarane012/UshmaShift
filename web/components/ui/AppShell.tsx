@@ -4,6 +4,8 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { DemoProvider } from "@/components/demo/DemoProvider";
+import { DemoRail } from "@/components/demo/DemoRail";
 import { fade } from "@/lib/motion";
 import { SourceProvider, useSource } from "@/lib/source-context";
 
@@ -80,13 +82,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
       <SourceProvider>
-        <div className="flex min-h-screen bg-bg text-text xl:h-screen xl:overflow-hidden">
-          <Rail />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <TopBar />
-            <main className="min-w-0 flex-1 xl:overflow-hidden">{children}</main>
+        <DemoProvider>
+          <div className="flex min-h-screen bg-bg text-text xl:h-screen xl:overflow-hidden">
+            <Rail />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <TopBar />
+              <main className="min-h-0 min-w-0 flex-1 xl:overflow-hidden">{children}</main>
+              <DemoRail />
+            </div>
           </div>
-        </div>
+        </DemoProvider>
       </SourceProvider>
     </MotionConfig>
   );

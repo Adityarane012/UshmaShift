@@ -3,6 +3,7 @@
 // the compiled day, its pinch curves already placed on one axis, the Stage 2 share and the range check.
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { BatchGantt } from "@/components/recipes/BatchGantt";
 import { CompiledHeat } from "@/components/recipes/CompiledHeat";
 import { CompositeChart } from "@/components/recipes/CompositeChart";
@@ -31,6 +32,9 @@ export function RecipeScreen() {
     return () => { alive = false; };
   }, [setHeader, setSource]);
 
+  useDemoStep("recipes", data !== null, () => demoScroll("compiled-heat"));
+  useDemoStep("pinch", data !== null, () => demoScroll("pinch"));
+
   if (error) {
     return (
       <div className="p-6">
@@ -54,12 +58,12 @@ export function RecipeScreen() {
             <h2 id="gantt-h" className="font-display text-[18px] font-semibold">Each batch asks for heat at its own time</h2>
             <BatchGantt batches={data.batches} effluent={data.effluent} tariff={data.tariff} />
           </motion.section>
-          <motion.section {...enter(1)} className="card p-4 lg:col-span-12" aria-labelledby="heat-h">
+          <motion.section {...enter(1)} className="card p-4 lg:col-span-12" aria-labelledby="heat-h" data-demo="compiled-heat">
             <h2 id="heat-h" className="font-display text-[18px] font-semibold">The day's bath heat, by temperature</h2>
             <CompiledHeat demand={data.demand} tariff={data.tariff} />
             <RangeBar intensity={data.pinch.intensity} />
           </motion.section>
-          <motion.section {...enter(2)} className="card p-4 lg:col-span-8" aria-labelledby="pinch-h">
+          <motion.section {...enter(2)} className="card p-4 lg:col-span-8" aria-labelledby="pinch-h" data-demo="pinch">
             <h2 id="pinch-h" className="font-display text-[18px] font-semibold">Hot drains can warm cold fills</h2>
             <CompositeChart pinch={data.pinch} />
           </motion.section>

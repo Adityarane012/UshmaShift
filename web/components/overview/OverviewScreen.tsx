@@ -2,6 +2,7 @@
 // Owner Overview (UI_SPEC §4.1): what is my heat costing me, and what do I do first? Loads the whole scenario
 // (live or offline); every figure is the engine's.
 import { useEffect, useState } from "react";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { ActionsList } from "@/components/overview/ActionsList";
 import { ClockFlipBars } from "@/components/overview/ClockFlipBars";
 import { HeatClock } from "@/components/overview/HeatClock";
@@ -29,6 +30,8 @@ export function OverviewScreen({ scenarioId }: { scenarioId: string }) {
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };
   }, [scenarioId, setHeader, setSource]);
+
+  useDemoStep("clock", s !== null, () => demoScroll("clock-flip"));
 
   if (error) {
     return (

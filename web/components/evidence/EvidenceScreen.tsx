@@ -4,6 +4,7 @@
 // stay in separate rows (invariant 2).
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { demoScroll, useDemoStep } from "@/components/demo/DemoProvider";
 import { AssumptionRegister } from "@/components/evidence/AssumptionRegister";
 import { ComparisonTable } from "@/components/evidence/ComparisonTable";
 import { DayStrip } from "@/components/evidence/DayStrip";
@@ -34,6 +35,8 @@ export function EvidenceScreen() {
       .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
     return () => { alive = false; };
   }, [setHeader, setSource]);
+
+  useDemoStep("close", data !== null, () => demoScroll("evaluation"));
 
   if (error) {
     return (
@@ -75,7 +78,7 @@ export function EvidenceScreen() {
               </ul>
             </motion.section>
 
-            <motion.section {...enter(1)} className="card p-4 lg:col-span-12" aria-labelledby="money-h">
+            <motion.section {...enter(1)} className="card p-4 lg:col-span-12" aria-labelledby="money-h" data-demo="evaluation">
               <h2 id="money-h" className="font-display text-[18px] font-semibold">The plan against two baselines, day by day</h2>
               <p className="mt-1 text-[12px] text-muted">
                 Typical day, with the low and high ends of the spread across runs. Days costlier than no heat pump:{" "}
