@@ -63,3 +63,10 @@ def test_a_missing_evaluation_report_is_refused_rather_than_left_blank():
     with pytest.raises(ValueError, match="evaluation"):
         numbers.numbers_markdown(scenarios.build_payloads(), {"250": None}, config.load_tariff("msedcl_ht1"),
                                  config.load_plant())
+
+
+def test_the_health_section_gives_the_early_forecast_and_the_latest_one(text):
+    """Both, so the early estimate's miss stays visible beside the one the demo shows."""
+    block = text[text.index("## 9. Equipment health"):]
+    assert "First day on which a cleaning date can be given" in block
+    assert "Latest day with a cleaning date" in block and "as forecast on the latest such day" in block

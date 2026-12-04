@@ -10,7 +10,7 @@ import { expect, test } from "./fixtures";
 const data = <T,>(name: string) =>
   JSON.parse(readFileSync(path.resolve(__dirname, "..", "..", "..", "data", "scenarios", `${name}.json`), "utf8")) as T;
 const delayed = data<ScenarioPayload>("delay_3h").disruption!;
-const firstDated = data<HealthPayload>("health").forecasts.find((f) => f.cleaning_day !== null)!;
+const latestDated = [...data<HealthPayload>("health").forecasts].reverse().find((f) => f.cleaning_day !== null)!;
 
 const rail = (page: Page) => page.getByTestId("demo-rail");
 const step = (page: Page, n: number) => rail(page).locator(`[data-demo-step="${n}"]`);
@@ -101,11 +101,13 @@ test("going back to step 3 shows the original plan again", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Simulate a delay" })).toHaveCount(0);
 });
 
-test("step 6 opens the fouling forecast on the first day that gives a cleaning date", async ({ page }) => {
+// the first dated forecast rests on a rise of a fraction of a degree and lands far off; the latest one has the most to go on
+test("step 6 opens the fouling forecast on the latest day that gives a cleaning date", async ({ page }) => {
   await start(page);
   await jump(page, 6);
-  await expect(page.getByLabel("As of day")).toHaveValue(String(firstDated.seq));
+  await expect(page.getByLabel("As of day")).toHaveValue(String(latestDated.seq));
   await expect(page.getByTestId("forecast")).toContainText("Cleaning pays");
+  await expect(page.getByTestId("forecast")).toContainText("after the month began");
 });
 
 /** Record every state the verdict card passes through: "not_yet", "part" (yes up to a size) or "whole". */
