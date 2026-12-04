@@ -81,6 +81,7 @@ for (const width of [360, 768, 1920]) {
 test("reduced motion: numbers are final at once and nothing animates in", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/overview");
+  await expect(page.locator('[data-kpi="coal_per_day"]')).toBeVisible();                            // loading is not timed
   await expect(page.locator('[data-kpi="coal_per_day"]')).toContainText("6.37", { timeout: 400 });   // no count-up
   const t = await page.locator('[data-bar="heat_pump_peak"] div div').first().evaluate((el) => getComputedStyle(el).transform);
   expect(t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)").toBe(true);

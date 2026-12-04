@@ -52,6 +52,8 @@ for (const width of [360, 768, 1920]) {
   test(`${width}px wide: no horizontal page scroll on Recipe & Pinch`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page);
+    await page.evaluate(() => document.fonts.ready);                   // measured on the settled page: fallback fonts
+    await page.waitForTimeout(1500);                                   // and half-drawn cards can hide an overflow
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
