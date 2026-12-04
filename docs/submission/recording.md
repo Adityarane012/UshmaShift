@@ -1,6 +1,6 @@
 # Recording the demo video
 
-Record the code tagged `v1.0-submission` (later commits change documents only). **Any code change after filming means
+Record the code tagged `v1.0.1-submission` (later commits change documents only). **Any code change after filming means
 filming again.** The words to say, start to finish, are in [Full script](#full-script) at the bottom.
 
 ## Before you start
