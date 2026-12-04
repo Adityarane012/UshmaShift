@@ -156,3 +156,17 @@ def test_missing_costs_are_refused_rather_than_left_blank():
     with pytest.raises(ValueError, match="costs"):
         numbers.numbers_markdown(scenarios.build_payloads(), config.load_evaluation_sensitivity(),
                                  config.load_tariff("msedcl_ht1"), config.load_plant(), decision={"x": 1})
+
+
+def test_the_compiled_bath_heat_is_listed_apart_from_the_planners_low_temperature_share(text):
+    """Demo step 1 quotes the Recipes screen. Its share is of bath heat only, so it must not read like the planner's input."""
+    path = DOC.parents[1] / "data" / "scenarios" / "reference_day.json"
+    totals = json.loads(path.read_text(encoding="utf-8"))["demand"]["totals"]
+    for name, key in (("Bath heat in the compiled day", "bath_heat_gj_per_day"),
+                      ("of which a heat pump may serve, preheat included", "eligible_gj_per_day")):
+        cells = _find(text, name)
+        assert cells[1] == f"{totals[key]['value']:.1f} GJ/day" and cells[2] == totals[key]["provenance"]
+    share = _find(text, "Share of the compiled bath heat a heat pump may serve")
+    assert share[1] == f"{totals['eligible_share']['value'] * 100:.0f} %" and share[2] == "simulated"
+    preheat = config.load_plant().max_preheat_temp_c
+    assert f"up to {preheat:.0f} °C" in share[3] and "not the planner's" in share[3]
