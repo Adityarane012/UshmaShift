@@ -201,3 +201,36 @@ test("accessibility: no serious or critical axe violations with the rail shown",
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });
+
+test("jumping scrolls the screen, never the shell: the top bar and the rail stay put", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page);
+  for (const n of [1, 5, 6, 7, 8, 2, 3, 4]) {
+    await jump(page, n);
+    await expect(page.locator("header").first()).toContainText("tariff");
+    await page.waitForTimeout(700);
+    const top = (await page.locator("header").first().boundingBox())!;
+    const bottom = (await rail(page).boundingBox())!;
+    expect(Math.round(top.y), `top bar after step ${n}`).toBe(0);
+    expect(Math.round(bottom.y + bottom.height), `rail after step ${n}`).toBe(720);
+  }
+});
+
+test("the Health data is asked for as soon as demo mode starts, not when its step comes", async ({ page }) => {
+  // the engine takes some seconds to work the month out the first time: not in the middle of the talk
+  const asked = page.waitForRequest((r) => /(:8000\/health$|\/scenarios\/health\.json$)/.test(r.url()), { timeout: 15_000 });
+  await page.goto("/recipes?demo=1");
+  await asked;
+});
+
+test("at the projector size the Dispatcher still shows its readout above the rail", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await start(page, "/dispatch?demo=1");
+  const readout = page.getByTestId("readout");
+  await expect(readout).toBeVisible();
+  await page.waitForTimeout(800);                                    // the entrance motion and the charts settle
+  const r = (await readout.boundingBox())!;
+  const bar = (await rail(page).boundingBox())!;
+  expect(r.y + r.height).toBeLessThanOrEqual(bar.y + 1);
+});
