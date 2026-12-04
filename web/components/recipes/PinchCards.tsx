@@ -58,9 +58,9 @@ export function PlacementCheck({ pinch }: { pinch: PinchSection }) {
   const p = pinch.placement;
   if (!p) return null;
   const row = (ok: boolean, words: string, children: React.ReactNode) => (
-    <li className="border-t border-line py-2" data-ok={ok}>
+    <li className="relative border-t border-line py-2" data-ok={ok}>
       <span aria-hidden className={ok ? "text-recovered" : "text-peak"}>{ok ? "✓" : "✗"}</span>{" "}
-      <span>{words}</span> <span className="sr-only">{ok ? "passes" : "fails"}</span>
+      <span>{words}</span> <span className="sr-only left-0 top-0">{ok ? "passes" : "fails"}</span>
       <div className="text-[12px] text-muted">{children}</div>
     </li>
   );
