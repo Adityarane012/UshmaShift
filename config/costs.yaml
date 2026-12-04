@@ -1,0 +1,5 @@
+# Equipment cost estimates for the write-up. NOT read by any model: no saving, verdict or payback uses them.
+# Team estimates with no vendor quote behind them (master brief section 11, assumption A19). TODO verify: get quotes.
+provenance: assumption
+sensing_kit_installed_low_rs: {value: 200000, provenance: assumption, source: "team estimate, no vendor quote; TODO verify"}
+sensing_kit_installed_high_rs: {value: 500000, provenance: assumption, source: "team estimate, no vendor quote; a fixed O2 analyser and a flow meter dominate; TODO verify"}

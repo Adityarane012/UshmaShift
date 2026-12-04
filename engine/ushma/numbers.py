@@ -1,14 +1,16 @@
 """docs/NUMBERS.md: the figures the deck and the write-up may quote, written from engine output (D47).
 
 Pure: no file, network or clock access; `scenarios.py` loads the inputs and writes the file. Nothing here computes a
-model figure. Values and provenance tags are the payloads' and the evaluation report's own; this only chooses which to
-list, prints them for people, and attaches the documents and pages behind the config inputs.
+model figure. Values and provenance tags are the payloads' and the evaluation report's own; this chooses which to list,
+prints them for people, and attaches the documents and pages behind the config inputs. The one arithmetic done here is
+section 10's: a change between two engine figures, and a daily figure times the days in a year.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping, Sequence
 
-from ushma.types import Plant, Tariff
+from ushma.types import Plant, Tariff, Valued, derive_provenance
 
 RATES = "MERC 75/2025 p.100"
 TOD = "MERC 75/2025 Table 8, pp.76-77"
@@ -32,6 +34,21 @@ def case_label(key: str, report: Mapping[str, Any]) -> str:
     if key == "nofloor":
         return f"{contract:.0f} kVA, no floor"
     return f"{contract:.0f} kVA" + (" (default)" if key == "250" else "")
+
+
+# ---------------------------------------------------------------- arithmetic (section 10)
+def change_frac(before: float, after: float) -> float:
+    """(after - before) / before, a fraction; negative is a fall. ValueError unless before > 0 and both are finite."""
+    if not (math.isfinite(before) and math.isfinite(after) and before > 0):
+        raise ValueError(f"a change needs a positive starting figure and a finite end, got {before} -> {after}")
+    return (after - before) / before
+
+
+def per_year(value_per_day: float, operating_days_per_year: float) -> float:
+    """value/year = value/day x operating days. ValueError for a non-finite value or days outside 1..366."""
+    if not (math.isfinite(value_per_day) and 1 <= operating_days_per_year <= 366):
+        raise ValueError(f"cannot make a year of {value_per_day} a day over {operating_days_per_year} days")
+    return value_per_day * operating_days_per_year
 
 
 # ---------------------------------------------------------------- printing
@@ -329,14 +346,56 @@ def _health_rows(health: Mapping[str, Any]) -> list[str]:
     return _table(rows)
 
 
+def _write_up_rows(ref: Mapping[str, Any], report: Mapping[str, Any], plant: Plant,
+                   costs: Mapping[str, Valued]) -> list[str]:
+    planner, days = ref["planner"], plant.inputs["operating_days_per_year"]
+    rows = []
+    changes = (
+        ("Energy per kg of fabric", "sec_mj_per_kg",
+         (("s12", "after fixes and recovery"), ("s3_recommended", "with the recommended heat pump"),
+          ("s3", "with the full design"))),
+        ("CO₂ a year", "co2_t_per_year",
+         (("s12", "after fixes and recovery"), ("s3_grid_recommended", "with the recommended heat pump"),
+          ("s3_grid", "with the full design"), ("s3_pv", "with the full design on own solar"))),
+    )
+    for what, series, steps in changes:
+        base = planner[series]["base"]
+        for key, label in steps:
+            after = planner[series][key]
+            rows.append(_row(f"{what}, change {label}", f"{change_frac(base['value'], after['value']) * 100:.0f} %",
+                             derive_provenance((base["provenance"], after["provenance"])),
+                             "computed (SPEC §9), against today; same fabric processed"))
+    rows.append(_v("Coal saving a year, Stages 1 and 2 together", planner["saving_rs_per_year"]["s12"],
+                   "computed (SPEC §9); coal only, equipment cost not modelled"))
+    fuel = planner["fuel_gj_per_day"]
+    rows.append(_row("Coal fuel not burnt a year, Stages 1 and 2 together",
+                     _num(per_year(fuel["base"]["value"] - fuel["s12"]["value"], days.value), "GJ"),
+                     derive_provenance((fuel["base"]["provenance"], fuel["s12"]["provenance"], days.provenance)),
+                     f"computed: fuel input a day today minus after Stage 2, × {days.value:.0f} operating days (assumption)"))
+    for metric, against in (("vs_no_hp", "no heat pump"), ("vs_run_on_demand", "a heat pump run on demand")):
+        median = _metric(report, f"{metric}.cost_saved_rs.daily_median")["median"]
+        rows.append(_row(f"Dispatch saving a year against {against}: median day × operating days",
+                         _rs(per_year(median, days.value), " a year"), derive_provenance(("simulated", days.provenance)),
+                         f"evaluation median day × {days.value:.0f} operating days (assumption); not a measured year, and "
+                         "not the planner's top-down figure"))
+    for key, label in (("sensing_kit_installed_low_rs", "Sensing kit installed, low estimate"),
+                       ("sensing_kit_installed_high_rs", "Sensing kit installed, high estimate")):
+        cost = costs[key]
+        rows.append(_row(label, _rs(cost.value), cost.provenance, f"config/costs.yaml: {cost.source}"))
+    return _table(rows)
+
+
 def numbers_markdown(payloads: Mapping[str, Mapping[str, Any]], reports: Mapping[str, Any], tariff: Tariff,
-                     plant: Plant, decision: Mapping[str, Any] | None = None) -> str:
+                     plant: Plant, decision: Mapping[str, Any] | None = None,
+                     costs: Mapping[str, Valued] | None = None) -> str:
     """The whole file as text. `payloads` is scenarios.build_payloads(), `reports` the evaluation reports by case key
     (see CASES), `decision` the engine's answer for the plant's own inputs in the solar window.
     ValueError when a report is missing: a number is never left blank."""
     missing = [key for key in CASES if not reports.get(key)]
     if missing or decision is None:
         raise ValueError(f"evaluation reports missing for cases {missing}; run eval/run.py for each first")
+    if not costs:
+        raise ValueError("the equipment costs are missing (config/costs.yaml)")
     ref, grid = payloads["reference_day.json"], payloads["planner_grid.json"]
     lines = [
         "# NUMBERS.md: every figure the deck and the write-up may quote",
@@ -367,5 +426,9 @@ def numbers_markdown(payloads: Mapping[str, Mapping[str, Any]], reports: Mapping
         f"At {reports['150']['metadata']['parameters']['contract_demand_kva']:.0f} kVA the plant would be under the "
         "LT limit; that case is a what-if priced at HT rates.", "",
         "## 9. Equipment health (simulated)", "", *_health_rows(payloads["health.json"]),
+        "## 10. For the write-up: changes, yearly figures and kit cost", "",
+        *_write_up_rows(ref, reports["250"], plant, costs),
+        "The equipment cost of Stages 1 and 2 and of the heat pump is not modelled, so there is no payback for the sensing "
+        "kit or for Stages 1 and 2. For the heat pump quote only the most to pay (section 4).", "",
     ]
     return "\n".join(lines).rstrip() + "\n"

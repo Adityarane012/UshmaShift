@@ -148,7 +148,8 @@ def numbers_text() -> str:
     tariff = config.load_tariff(plant.tariff_id)
     tagger = payloads.Tagger(plant, tariff, recipes_provenance=config.recipes_provenance())
     decision = payloads.decision_section(tagger, planner.staged(plant, tariff), plant.hp_run_window, None, tariff)
-    return numbers.numbers_markdown(build_payloads(), config.load_evaluation_sensitivity(), tariff, plant, decision)
+    return numbers.numbers_markdown(build_payloads(), config.load_evaluation_sensitivity(), tariff, plant, decision,
+                                    config.load_costs())
 
 
 def write_numbers(path: Path | None = None) -> int:

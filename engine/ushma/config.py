@@ -459,6 +459,23 @@ def load_health_settings() -> dict[str, Valued]:
     return {"cleaning_cost_rs": cost}
 
 
+def load_costs() -> dict[str, Valued]:
+    """config/costs.yaml: equipment cost estimates quoted in the write-up, read by no model ->
+    {"sensing_kit_installed_low_rs", "sensing_kit_installed_high_rs"}, each a tagged Valued in ₹. ValueError when one is
+    missing, untagged, not positive and finite, or the range is not in order."""
+    path = config_dir() / "costs.yaml"
+    d = _read(path)
+    _provenance(d.get("provenance"), f"{path.name}: provenance")
+    out: dict[str, Valued] = {}
+    for key in ("sensing_kit_installed_low_rs", "sensing_kit_installed_high_rs"):
+        if key not in d:
+            raise ValueError(f"{path.name}: {key}: missing")
+        out[key] = _valued(d[key], "₹", f"{path.name}: {key}")
+    if not 0 < out["sensing_kit_installed_low_rs"].value <= out["sensing_kit_installed_high_rs"].value < float("inf"):
+        raise ValueError(f"{path.name}: the kit cost range must satisfy 0 < low <= high, both finite")
+    return out
+
+
 def load_pinch_settings() -> dict[str, Valued]:
     """config/pinch.yaml: the effluent target temperature and the published fuel-intensity range of the Recipe & Pinch
     screen, each a tagged Valued. ValueError when one is missing or the range is not in order."""

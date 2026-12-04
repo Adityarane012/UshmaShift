@@ -197,3 +197,23 @@ At 150 kVA the plant would be under the LT limit; that case is a what-if priced 
 | Cleaning pays from, as forecast on that day | day 68 of the run | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
 | Latest day with a cleaning date (the demo's step 6) | day 19 | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
 | Cleaning pays from, as forecast on the latest such day | day 32 of the run | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
+
+## 10. For the write-up: changes, yearly figures and kit cost
+
+| Number | Value | Tag | Source |
+|---|---|---|---|
+| Energy per kg of fabric, change after fixes and recovery | -22 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| Energy per kg of fabric, change with the recommended heat pump | -35 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| Energy per kg of fabric, change with the full design | -41 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| CO₂ a year, change after fixes and recovery | -22 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| CO₂ a year, change with the recommended heat pump | -31 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| CO₂ a year, change with the full design | -35 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| CO₂ a year, change with the full design on own solar | -44 % | estimated | computed (SPEC §9), against today; same fabric processed |
+| Coal saving a year, Stages 1 and 2 together | ₹44.0 lakh a year | estimated | computed (SPEC §9); coal only, equipment cost not modelled |
+| Coal fuel not burnt a year, Stages 1 and 2 together | 9,213 GJ | estimated | computed: fuel input a day today minus after Stage 2, × 330 operating days (assumption) |
+| Dispatch saving a year against no heat pump: median day × operating days | ₹4.5 lakh a year | simulated | evaluation median day × 330 operating days (assumption); not a measured year, and not the planner's top-down figure |
+| Dispatch saving a year against a heat pump run on demand: median day × operating days | ₹10.3 lakh a year | simulated | evaluation median day × 330 operating days (assumption); not a measured year, and not the planner's top-down figure |
+| Sensing kit installed, low estimate | ₹2.0 lakh | assumption | config/costs.yaml: team estimate, no vendor quote; TODO verify |
+| Sensing kit installed, high estimate | ₹5.0 lakh | assumption | config/costs.yaml: team estimate, no vendor quote; a fixed O2 analyser and a flow meter dominate; TODO verify |
+
+The equipment cost of Stages 1 and 2 and of the heat pump is not modelled, so there is no payback for the sensing kit or for Stages 1 and 2. For the heat pump quote only the most to pay (section 4).
