@@ -12,7 +12,7 @@ import { SensitivityChart } from "@/components/planner/SensitivityChart";
 import { Sizing, StagedPlan } from "@/components/planner/StagedAndSizing";
 import { VerdictCard } from "@/components/planner/VerdictCard";
 import { ApiError, loadPlannerGrid, loadScenario, plan } from "@/lib/api";
-import { coalSweep, SWEEP_MS } from "@/lib/demo";
+import { coalSweep } from "@/lib/demo";
 import { nearestGridPoint } from "@/lib/grid";
 import { latestOnly } from "@/lib/latest-only";
 import { enter } from "@/lib/motion";
@@ -95,7 +95,7 @@ export function PlannerScreen() {
     return answer ? viewFromDecision(answer.res.decision, entered(answer.coalValue, "₹/kg"), answer.res.planner.payback_target_years) : null;
   }, [ref, grid, mode, coal, payback, window, answer]);
 
-  // demo step 7: walk the coal price from the bottom of the slider to the top, then leave it with the presenter.
+  // demo step 7: walk the coal price from the bottom of the slider to the top and back to the plant's price.
   // `window` here is the chosen run window, so the browser's timers are reached through globalThis.
   const sweep = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopSweep = useCallback(() => {
@@ -110,10 +110,11 @@ export function PlannerScreen() {
     setPayback(ref.planner.payback_target_years.value);
     setQuoteText("");
     demoScroll("verdict");
-    const prices = coalSweep();
+    const stops = coalSweep(ref.plant.inputs.find((i) => i.field === "coal_rs_per_kg")?.value.value ?? coal!);
     const show = (i: number) => {
-      setCoal(prices[i]!);
-      sweep.current = i + 1 < prices.length ? globalThis.setTimeout(() => show(i + 1), SWEEP_MS) : null;
+      const { coalRsPerKg, holdMs } = stops[i]!;
+      setCoal(coalRsPerKg);
+      sweep.current = i + 1 < stops.length ? globalThis.setTimeout(() => show(i + 1), holdMs) : null;
     };
     show(0);
   });

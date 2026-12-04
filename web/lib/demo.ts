@@ -6,6 +6,8 @@ import { COAL_LIMITS } from "./limits";
 export const DEMO_LIMIT_S = 360;
 /** Pause between two coal prices in step 7, milliseconds: long enough to read the verdict, short enough for the talk. */
 export const SWEEP_MS = 700;
+/** The rest at the top of the slider, where the whole design pays, before the walk comes back. */
+const TOP_HOLD_MS = 4 * SWEEP_MS;
 
 export type DemoStepId = "recipes" | "clock" | "dispatch" | "delay" | "pinch" | "health" | "planner" | "close";
 
@@ -64,8 +66,18 @@ export function demoKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "
   return n ? { kind: "jump", n } : null;
 }
 
-/** The coal prices step 7 walks through: the Planner slider's own steps, lowest to highest. */
-export function coalSweep(): number[] {
+export interface SweepStop {
+  coalRsPerKg: number;
+  /** How long to stay before the next stop; 0 on the last. */
+  holdMs: number;
+}
+
+/** The walk of step 7: the Planner slider's own steps, lowest to highest, a rest at the top, then back to `restAt`
+ *  (the plant's coal price, so the verdict left on screen is the plant's own). */
+export function coalSweep(restAt: number): SweepStop[] {
   const count = Math.round((COAL_LIMITS.max - COAL_LIMITS.min) / COAL_LIMITS.step);
-  return Array.from({ length: count + 1 }, (_, i) => COAL_LIMITS.min + i * COAL_LIMITS.step);
+  const up = Array.from({ length: count + 1 }, (_, i) => ({
+    coalRsPerKg: COAL_LIMITS.min + i * COAL_LIMITS.step, holdMs: i === count ? TOP_HOLD_MS : SWEEP_MS,
+  }));
+  return [...up, { coalRsPerKg: restAt, holdMs: 0 }];
 }
