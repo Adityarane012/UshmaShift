@@ -121,9 +121,9 @@ Valued(value, unit, provenance, source?)     ← every number the API returns is
 ## 9. Demo script (6 min) — build toward this from day 1
 Every figure is in `docs/NUMBERS.md` (engine-generated, D47). All are simulated or estimated for an assumed plant.
 
-1. **Hook:** Recipe Compiler band chart. "This is tomorrow's dyeing plan turned into heat. 81 % of the bath heat is water
-   that only has to be brought to 80 °C." [simulated] If asked: the Planner works from the whole plant's fuel and
-   assumes only half is low-temperature.
+1. **Hook:** Recipe Compiler band chart. "This is tomorrow's dyeing plan turned into heat. 81 % of the bath heat is heat
+   below 80 °C: a heat pump can supply it, as preheat where a bath goes hotter." [simulated] If asked: that is bath heat
+   only; the Planner works from the whole plant's fuel and assumes only half is low-temperature.
 2. **Clock flip:** "The plant burns 6.4 t of coal a day." Heat-pump heat ₹651/GJ in solar hours, ₹941 in the evening
    peak, against coal at ₹737, wheeling included. Normal hours, ₹796, lose to coal. Same view: final energy
    15.5 → 12.1 → 10.0 MJ/kg of fabric with the recommended heat pump [estimated].

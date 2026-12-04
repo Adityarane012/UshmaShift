@@ -252,6 +252,14 @@ def _day_rows(ref: Mapping[str, Any], delayed: Mapping[str, Any]) -> list[str]:
     rows += [_row("Slots changed when three batches start 3 h late", str(len(diff["changed_slots"])),
                   diff["cost_rs_per_day"]["provenance"], how),
              _v("Change in day cost with that delay", diff["cost_rs_per_day"], how)]
+    bath = ref["demand"]["totals"]
+    preheat = next(i["value"]["value"] for i in ref["plant"]["inputs"] if i["field"] == "max_preheat_temp_c")
+    compiled = (f"computed: recipe compiler on the simulated reference day (SPEC §5); preheat up to {preheat:.0f} °C "
+                "assumed (D26)")
+    rows += [_v("Bath heat in the compiled day", bath["bath_heat_gj_per_day"], compiled, 1),
+             _v("of which a heat pump may serve, preheat included", bath["eligible_gj_per_day"], compiled, 1),
+             _v("Share of the compiled bath heat a heat pump may serve", bath["eligible_share"],
+                compiled + "; bath heat only, not the planner's low-temperature input of section 5")]
     pinch = ref["pinch"]
     source = "computed: pinch on the compiled reference day (SPEC §6); recipes assumed"
     rows += [_v("Heat recoverable from effluent, pinch limit", pinch["recoverable_gj_per_day"], source, 1),

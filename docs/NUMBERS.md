@@ -130,6 +130,9 @@ Sources, as abbreviated below:
 | Heat from the heat pump a day | 12.9 GJ/day | simulated | computed: dispatcher on the simulated reference day (SPEC §8); MERC 75/2025 p.100; Circular 347, unread (D47) |
 | Slots changed when three batches start 3 h late | 48 | simulated | computed: dispatcher on the simulated reference day (SPEC §8); MERC 75/2025 p.100; Circular 347, unread (D47) |
 | Change in day cost with that delay | -₹11/day | simulated | computed: dispatcher on the simulated reference day (SPEC §8); MERC 75/2025 p.100; Circular 347, unread (D47) |
+| Bath heat in the compiled day | 52.3 GJ/day | simulated | computed: recipe compiler on the simulated reference day (SPEC §5); preheat up to 80 °C assumed (D26) |
+| of which a heat pump may serve, preheat included | 42.4 GJ/day | simulated | computed: recipe compiler on the simulated reference day (SPEC §5); preheat up to 80 °C assumed (D26) |
+| Share of the compiled bath heat a heat pump may serve | 81 % | simulated | computed: recipe compiler on the simulated reference day (SPEC §5); preheat up to 80 °C assumed (D26); bath heat only, not the planner's low-temperature input of section 5 |
 | Heat recoverable from effluent, pinch limit | 32.1 GJ/day | simulated | computed: pinch on the compiled reference day (SPEC §6); recipes assumed |
 | Heat the plan banks from effluent | 6.6 GJ/day | estimated | assumed share of low-temperature heat (D12) |
 | Share of the pinch limit banked | 21 % | simulated | computed: pinch on the compiled reference day (SPEC §6); recipes assumed |
