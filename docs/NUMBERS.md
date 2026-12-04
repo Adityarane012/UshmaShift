@@ -195,3 +195,5 @@ At 150 kVA the plant would be under the LT limit; that case is a what-if priced 
 |---|---|---|---|
 | First day on which a cleaning date can be given | day 8 | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
 | Cleaning pays from, as forecast on that day | day 68 of the run | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
+| Latest day with a cleaning date (the demo's step 6) | day 19 | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |
+| Cleaning pays from, as forecast on the latest such day | day 32 of the run | simulated | computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption |

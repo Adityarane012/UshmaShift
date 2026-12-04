@@ -316,13 +316,17 @@ def _sensitivity(reports: Mapping[str, Any]) -> list[str]:
 
 
 def _health_rows(health: Mapping[str, Any]) -> list[str]:
-    first = next(f for f in health["forecasts"] if f["cleaning_day"] is not None)
+    dated = [f for f in health["forecasts"] if f["cleaning_day"] is not None]
     source = "computed: fouling trend on the dev-seed telemetry (SPEC §7); cleaning cost is a placeholder assumption"
-    return _table([
-        _row("First day on which a cleaning date can be given", f"day {first['seq']}", first["cleaning_day"]["provenance"], source),
-        _row("Cleaning pays from, as forecast on that day", f"day {first['cleaning_day']['value']:.0f} of the run",
-             first["cleaning_day"]["provenance"], source),
-    ])
+    rows = []
+    for f, day_label, from_label in (
+            (dated[0], "First day on which a cleaning date can be given", "Cleaning pays from, as forecast on that day"),
+            (dated[-1], "Latest day with a cleaning date (the demo's step 6)",
+             "Cleaning pays from, as forecast on the latest such day")):
+        tag = f["cleaning_day"]["provenance"]
+        rows += [_row(day_label, f"day {f['seq']}", tag, source),
+                 _row(from_label, f"day {f['cleaning_day']['value']:.0f} of the run", tag, source)]
+    return _table(rows)
 
 
 def numbers_markdown(payloads: Mapping[str, Mapping[str, Any]], reports: Mapping[str, Any], tariff: Tariff,

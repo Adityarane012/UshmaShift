@@ -16,7 +16,7 @@ function Verdict({ f, data }: { f: FoulingForecast; data: HealthPayload }) {
     <>
       <p className="text-[15px] font-semibold">
         {f.state === "overdue" ? "Cleaning is overdue: it paid" : "Cleaning pays"}{" "}
-        {f.cleaning_day && <span><Valued v={f.cleaning_day} size="M" /> into the month</span>}
+        {f.cleaning_day && <span><Valued v={f.cleaning_day} size="M" /> after the month began</span>}
       </p>
       <p className="text-muted">
         {f.extra_rs_per_day && <>Extra coal now <Valued v={f.extra_rs_per_day} />. </>}
@@ -31,9 +31,10 @@ export function FoulingTrend({ data }: { data: HealthPayload }) {
   const last = data.forecasts.length;
   const [day, setDay] = useState(last);
   const [table, setTable] = useState(false);
-  // demo step 6 starts where the story starts: the first day on which a cleaning date can be given
+  // demo step 6: the latest day on which a cleaning date can be given. The first such forecast rests on a rise of a
+  // fraction of a degree and lands far off; the latest has the most readings behind it
   useDemoStep("health", true, () => {
-    const dated = data.forecasts.findIndex((x) => x.cleaning_day !== null);
+    const dated = data.forecasts.reduce((at, x, i) => (x.cleaning_day !== null ? i : at), -1);
     if (dated >= 0) setDay(dated + 1);
     setTable(false);
     demoScroll("fouling");

@@ -130,7 +130,8 @@ Every figure is in `docs/NUMBERS.md` (engine-generated, D47). All are simulated 
    cheaper; running "whenever needed" would be dearer than having no heat pump at all.
 4. **Disruption:** start 3 batches 3 h later → re-plan in seconds; 48 slots change, no batch is lost.
 5. **Auto-Pinch:** composite curves; "32 GJ/day recoverable on this day; we bank about one-fifth."
-6. **Health:** fouling trend → "cleaning pays from day X" [simulated; X from the screen, cleaning cost is a placeholder].
+6. **Health:** fouling trend → "as of day 19, cleaning pays from day 32" [simulated; docs/NUMBERS.md section 9; the
+   cleaning cost is a placeholder]. If asked: the very first forecast, on day 8, was far off (day 68).
 7. **Planner:** "Yes up to 448 kW_th; beyond that, not yet," at a price of up to ₹14.7 lakh. Coal slider: ₹7 → "not yet";
    ₹12 → the whole 645 kW_th pays. **Say the condition aloud:** this room under the demand charge is free only if the plant
    already holds the contract demand; if it takes it for the heat pump, the answer changes.
