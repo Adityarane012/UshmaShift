@@ -25,22 +25,6 @@ npm run build ; npm run start
 6. Start the screen recorder, click **Restart clock**, then use the number keys. (`Space` also moves on, but not while
    a button has focus, as it does right after that click.)
 
-## The six minutes (cue sheet)
-Every figure below is simulated or estimated for an assumed plant. Say that early, once, plainly.
-
-| Key | Wait for | Say |
-|---|---|---|
-| `1` Hook | the day's bath heat chart | "This is tomorrow's dyeing plan turned into heat. 81 % of the bath heat is heat below 80 °C: a heat pump can supply it, as preheat where a bath goes hotter." |
-| `2` Clock flip | the price bars | "The plant burns 6.4 tonnes of coal a day. Heat-pump heat costs ₹651 a gigajoule in solar hours and ₹941 in the evening peak, against coal at ₹737 after boiler fixes; wheeling included. Normal hours, ₹796, lose to coal. Energy per kg of fabric goes from 15.5 to 12.1 to 10.0 MJ." |
-| `3` Dispatch | the plan | "The heat pump runs in solar hours only, held at 448 kilowatts of heat, the size that adds no demand charge, and never in the evening peak. The tank covers the start of the evening, the boiler the rest. The day is ₹1,335 cheaper than with no heat pump; running it whenever needed would cost more than not having one." |
-| `4` Delay, then `Enter` | "48 slots changed" (about a second) | "Three batches start three hours late. The plan is solved again: 48 slots change, and no batch is lost." |
-| `5` Pinch | the two curves | "32 gigajoules a day could be recovered from hot drains on this day. We count on about a fifth of it." |
-| `6` Health | the rising stack temperature | "As of day 19, cleaning the boiler pays from day 32." (If asked: the first forecast, on day 8, was far off, at day 68. The cleaning cost is a placeholder.) |
-| `7` Planner | **about 11 seconds**, until coal rests on ₹9 | While it moves: "At ₹7 coal, not yet. At ₹12, the whole design pays." When it rests: "At this plant's price: yes up to 448 kilowatts; beyond that, not yet, if the installed price is at most ₹14.7 lakh. That holds only if the plant already holds this contract demand; if it takes it for the heat pump, the answer changes." |
-| `8` Evidence | the comparison table | "Over 20 simulated 30-day runs, the middle day saves ₹1,355 against no heat pump, after boiler fixes and effluent recovery, and the plan cost more on none of 600 days. Every number on these screens is tagged with where it comes from." |
-
-The clock at the bottom right turns red past 6:00. If the video must be shorter, keep steps 2, 3, 7 and 8.
-
 ## If something goes wrong
 - **Retake a step:** press its number again. To reset everything, reload the page.
 - **The engine stops mid-take:** the screens keep working from saved results and the badge reads **offline scenario**.
@@ -54,97 +38,80 @@ The clock at the bottom right turns red past 6:00. If the video must be shorter,
 Press `Ctrl+C` in both PowerShell windows. Watch the whole video once, with sound, before uploading.
 
 ## Full script
-Read it aloud at an easy pace. *Italic lines in brackets are what your hands do; do not read them.* Every figure comes
-from `docs/NUMBERS.md`. If you change a sentence, keep the words "simulated", "estimated" and the conditions.
+About three minutes. Press the key, wait one second, then talk. Point the mouse at each number as you say it.
+*Italic lines in brackets are what your hands do; do not read them.* Every number said is on the screen at that moment.
 
-### Opening and hook
-*[Press `1`.]*
+### 1. The money
+*[Press `2`. Point at **Fuel cost per year**, then **Coal burnt per day**.]*
 
-This is UshmaShift. Our line is: heat has a clock.
+One point eight nine crore rupees. That is what this dye house spends on coal every year. Six tonnes a day, mostly to
+heat water. Then the hot water goes down the drain.
 
-Textile dye houses burn coal mostly to make hot water, then pour hot water down the drain. UshmaShift helps them decide
-what to recover, when to make heat, and whether a heat pump is worth buying. Everything you will see is for a simulated
-dye house in Tarapur-Boisar, Maharashtra. The figures are simulated or estimated from stated assumptions. They are not
-measurements from a real plant.
+*[Point at **Do these first**.]*
 
-This is tomorrow's dyeing plan turned into heat, quarter hour by quarter hour. 81 percent of the bath heat is heat below
-80 degrees. A heat pump can supply it, as preheat where a bath goes hotter.
+We found 27.9 lakh a year in boiler fixes. Another 16.1 lakh in the drain. And that is before buying a heat pump.
 
-### The clock
-*[Press `2`.]*
+This is UshmaShift. The plant is simulated, in Tarapur, Maharashtra, and every number is tagged to show it.
 
-Today this plant burns about 6.4 tonnes of coal a day. Under Maharashtra's time-of-day tariff, with wheeling included,
-the same heat from a heat pump costs 651 rupees a gigajoule in solar hours and 941 in the evening peak. Coal, after
-boiler fixes, costs 737. So the heat pump wins at noon and loses in the evening. Normal hours, at 796, lose too.
+### 2. The twist
+*[Point at the price bars, top right.]*
 
-On the left, energy per kilogram of fabric falls from 15.5 megajoules to 12.1 with boiler fixes and heat recovery, and to
-10.0 with the heat pump we recommend.
+Here is what nobody sees. The same heat costs 651 rupees at solar hours and 941 in the evening. Coal sits at 737. At
+noon, electricity beats coal. By evening, coal wins. Heat has a clock.
 
-### Tomorrow's plan
-*[Press `3`.]*
+### 3. What can move to electricity
+*[Press `1`. Point at **Share the heat pump may serve**, top right.]*
 
-An optimiser plans the next day. The heat pump runs only in solar hours, held at 448 kilowatts of heat, the size that
-adds no demand charge. The hot-water tank carries some of that heat into the start of the evening, and the boiler does
-the rest. Compared with the same plant, boiler fixed and heat recovered, but with no heat pump, this day costs 1,335 rupees
-less. Running the same heat pump whenever heat is needed
-would cost more than not having one.
+We turn tomorrow's dyeing recipes into heat, every quarter hour. A heat pump may serve 81 percent of the bath heat.
 
-No batch is moved and no bath is cooler. The plan is only a proposal: a person accepts or rejects it, and nothing here
-controls equipment.
+### 4. The plan
+*[Press `3`. Point at the blue bars, then the green ones.]*
 
-### When the day goes wrong
-*[Press `4`. Check the box shows three batches, then press `Enter`. Wait for "48 slots changed".]*
+So we plan the whole day. Blue: the heat pump working at solar rates. Green: the tank carrying that heat into the
+evening. It saves 1,335 rupees a day.
 
-Dye houses rarely run to plan. Here, three batches start three hours late. We solve the day again in about a second: 48
-quarter-hour slots change, and the same fabric is still processed.
+*[Point at the bottom table: **No heat pump**, then **Run on demand**.]*
 
-### Heat down the drain
-*[Press `5`.]*
+And the trap: buy the same heat pump and run it whenever you like, and you pay 50,336. That is more than the 48,001 you
+pay with no heat pump at all. The machine is not enough. The timing is the product.
 
-Pinch analysis compares the hot drains with the cold fills. On this day, up to 32 gigajoules could be recovered. That is
-the theoretical limit, so our plan counts on only about a fifth of it.
+### 5. Real life
+*[Press `4`, then `Enter`. Wait for the orange banner.]*
 
-### Boiler health
-*[Press `6`.]*
+Three batches run three hours late. Re-planned in about a second. 48 slots changed, the same 8,000 kilos of fabric, and
+it still saves 1,346 rupees.
 
-We also watch the boiler. The rising stack temperature shows fouling. On this simulated month, as of day 19, cleaning
-pays for itself from day 32. On the right are the faults the detectors flagged: too much air, condensate not returning,
-a fouled heat exchanger and late batches.
+### 6. The drain
+*[Press `5`. Point at **Can be recovered**, then **Share claimed**.]*
 
-### Should you buy a heat pump?
-*[Press `7`. The coal price moves by itself. Speak the first paragraph while it moves.]*
+The drains hold 32 gigajoules a day. We claim only 21 percent of it, because real dye houses are messy.
 
-Now the buying question. Watch the coal price. At 7 rupees a kilogram the answer is: not yet. As coal gets dearer, a
-heat pump starts to pay. At 12 rupees, the whole design pays.
+### 7. The boiler
+*[Press `6`. Point along the rising line, then **Cleaning pays**.]*
 
-*[Wait until the price rests on 9.]*
+The boiler is getting dirty, and it is already burning 767 rupees of extra coal a day. We say when cleaning pays: day 32.
 
-At this plant's price of 9 rupees, the answer is yes up to 448 kilowatts, and beyond that, not yet. With a four-year
-payback target, buy it only if the installed price is at most 14.7 lakh rupees. One condition matters: this holds only
-if the plant already holds its contract demand of 250 kVA. If it must take that contract for the heat pump, the answer
-changes.
+### 8. Should you buy one?
+*[Press `7`. Hands off the mouse while the coal price moves.]*
 
-### Evidence and close
-*[Press `8`.]*
+The big question. Watch the coal price move, and watch the answer move with it.
 
-We tested the planner over 20 simulated runs of 30 days. The middle day saves 1,355 rupees against the improved plant with
-no heat pump, and on none of the 600 days did our plan cost more. The boiler detectors were tested on faults we put into the simulator. They
-caught every excess-air fault and most condensate and heat-exchanger faults, but fewer than half of the late batches.
-This was not a blind test.
+*[Wait until it rests on 9.]*
 
-The bigger savings come first. Boiler fixes and heat recovery save an estimated 44 lakh rupees of coal a year, before
-the cost of the equipment. With the recommended heat pump added, energy per kilogram falls 35 percent and carbon dioxide
-31 percent against today.
+At this plant: yes, up to 448 kilowatts. Pay no more than 14.7 lakh, as long as the plant already holds its power
+contract. Not a sales pitch. A price limit you can take to a vendor.
 
-One engine computes every number, and every number on screen carries a tag saying where it came from. In a real plant,
-sensors and the batch plan from the factory's software would feed the same engine. That connection is designed, not yet
-built. The next step is a few weeks of readings from a real dye house.
+### 9. Proof
+*[Press `8`. Point at **out of 600 days**, then **Rupees saved**, then the fault table.]*
+
+We ran it for 600 simulated days. Days it cost more than having no heat pump: zero. A typical day saves 1,355 rupees.
+We planted faults in the boiler data: excess air, 39 out of 39 caught. Late batches, 13 out of 30, so that one needs work.
+
+### 10. Close
+*[Press `2`. Point at 15.54, then 10.03.]*
+
+From 15.5 megajoules a kilo to 10. Less coal, the same fabric, no batch moved by us.
 
 UshmaShift. Heat has a clock.
 
-*[Stop the recording.]*
-
-### Shorter version
-If the video limit is short, read **Opening and hook** without its last paragraph, then **The clock**, **Tomorrow's
-plan**, **Should you buy a heat pump?** and **Evidence and close**. Press `2`, `3`, `7` and `8` in turn; say the opening
-on step 2 before **The clock**.
+*[Hold still for two seconds, then stop recording.]*
