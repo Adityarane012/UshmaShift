@@ -157,7 +157,7 @@ Real capacity ≈ **7 full days + exam-gap evenings + 4 final days.** Plan to th
 
 **Landing hero slot:** Nov 13 only, after the web shell renders static JSON. Overrun → static final frame.
 **Cut order if behind:** landing animation (keep static frame) → LLM notes → operator mobile view → E0 live replay → M&V interval → E6 → E2.
-**Outside code:** see `docs/REPOS.md` (DEP / ORACLE / READ) and D15.
+**Outside code:** see `THIRD_PARTY.md` and D15.
 **Never cut:** golden tests, E1, E5 + baselines, E4 breakeven, Dispatcher screen, provenance tags.
 
 ## 11. Roles (rename A/B/C)

@@ -44,5 +44,8 @@ cd web ; npm test ; npx playwright install chromium ; npm run e2e     # browser 
 | Not built | live sensor ingestion, indirect boiler efficiency, carbon sheet, operator mobile view. No part uses a language model or machine-learned calibration |
 
 ## Where to read
-**`docs/HANDOFF.md` current state and next steps (start here)** · `docs/PLAN.md` phases, tests and cut order · `docs/UI_SPEC.md` every screen · `PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `DECISIONS.md` why ·
-`docs/STRUCTURE.md` layout · `CLAUDE.md` rules for coding agents · `THIRD_PARTY.md` outside code.
+`PROJECT.md` scope · `docs/SPEC_MODELS.md` formulas and golden values · `docs/NUMBERS.md` every figure with its source ·
+`docs/UI_SPEC.md` every screen · `DECISIONS.md` why · `docs/STRUCTURE.md` layout · `THIRD_PARTY.md` outside code.
+
+Diagrams: [solution architecture](docs/submission/diagrams/ushmashift-architecture.png) ·
+[daily flow](docs/submission/diagrams/ushmashift-flow.png).

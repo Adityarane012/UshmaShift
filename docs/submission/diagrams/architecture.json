@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "UshmaShift solution architecture", "locale": "en", "output": "docs/submission/diagrams/ushmashift-architecture.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "sensors", "type": "external", "label": "Plant sensors", "sublabel": "Designed, not built" },
+    { "id": "ingest", "type": "messagebus", "label": "Gateway + MQTT", "sublabel": "Designed, not built" },
+    { "id": "config", "type": "database", "label": "Config files", "sublabel": "Plant, recipes, tariff" },
+    { "id": "sim", "type": "backend", "label": "Plant simulator", "sublabel": "Boiler readings" },
+    { "id": "engine", "type": "backend", "label": "Python engine", "sublabel": "Heat, pinch, health" },
+    { "id": "solver", "type": "backend", "label": "Day-ahead planner", "sublabel": "PuLP + CBC solver" },
+    { "id": "saved", "type": "database", "label": "Saved results", "sublabel": "Scenario JSON" },
+    { "id": "api", "type": "backend", "label": "API", "sublabel": "FastAPI" },
+    { "id": "web", "type": "frontend", "label": "Web app", "sublabel": "Next.js dashboard" },
+    { "id": "user", "type": "external", "label": "Plant team", "sublabel": "Accept or reject" }
+  ],
+  "connections": [
+    { "id": "s1", "from": "sensors", "to": "ingest", "label": "Readings", "variant": "dashed" },
+    { "id": "s2", "from": "ingest", "to": "engine", "label": "Future feed", "variant": "dashed" },
+    { "id": "c1", "from": "config", "to": "engine", "label": "Inputs", "variant": "emphasis" },
+    { "id": "m1", "from": "sim", "to": "engine", "label": "Test data" },
+    { "id": "e1", "from": "engine", "to": "solver", "label": "Heat demand", "variant": "emphasis" },
+    { "id": "e2", "from": "solver", "to": "api", "label": "Plan", "variant": "emphasis" },
+    { "id": "e3", "from": "engine", "to": "api", "label": "Results" },
+    { "id": "j1", "from": "engine", "to": "saved", "label": "Precompute" },
+    { "id": "a1", "from": "api", "to": "web", "label": "Tagged numbers", "variant": "emphasis" },
+    { "id": "j2", "from": "saved", "to": "web", "label": "If API is down", "variant": "dashed" },
+    { "id": "u1", "from": "web", "to": "user", "label": "Recommendation", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Built and tested on a simulated plant", "items": ["The engine computes every number; no language model is used.", "Each number carries a source tag to the screen."] },
+    { "dot": "rose", "title": "Limits", "items": ["Sensors and the gateway are designed, not built.", "Nothing writes setpoints to equipment."] }
+  ]
+}

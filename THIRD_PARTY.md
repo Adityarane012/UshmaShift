@@ -1,6 +1,6 @@
 # THIRD_PARTY.md — outside code we use
 
-Rule (D15): a human opens each LICENSE and confirms it before the entry counts. Policy per repo: `docs/REPOS.md`.
+Rule (D15): a human opens each LICENSE and confirms it before the entry counts.
 
 | Name | URL | Licence (as stated by the project) | What we use | Confirmed by a human |
 |---|---|---|---|---|

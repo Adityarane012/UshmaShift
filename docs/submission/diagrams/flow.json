@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": { "title": "UshmaShift daily flow", "locale": "en", "output": "docs/submission/diagrams/ushmashift-flow.html", "quality_profile": "showcase" },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "in", "label": "Inputs" },
+    { "id": "eng", "label": "UshmaShift engine" },
+    { "id": "team", "label": "Plant team" }
+  ],
+  "mainPath": ["batch", "demand", "recover", "plan", "review", "run"],
+  "nodes": [
+    { "id": "batch", "lane": "in", "type": "database", "label": "Batch plan", "sublabel": "tomorrow's recipes" },
+    { "id": "tariff", "lane": "in", "type": "database", "label": "Tariff + fuel", "sublabel": "time-of-day prices" },
+    { "id": "demand", "lane": "eng", "type": "backend", "label": "Heat demand", "sublabel": "every 15 minutes" },
+    { "id": "recover", "lane": "eng", "type": "backend", "label": "Heat recovery", "sublabel": "pinch analysis" },
+    { "id": "plan", "lane": "eng", "type": "backend", "label": "Day plan", "sublabel": "boiler, pump, tank" },
+    { "id": "review", "lane": "team", "type": "security", "label": "Review plan", "sublabel": "accept or reject" },
+    { "id": "run", "lane": "team", "type": "external", "label": "Run the day", "sublabel": "people operate it" },
+    { "id": "late", "lane": "team", "type": "external", "label": "Batches late", "sublabel": "plan is out of date" }
+  ],
+  "edges": [
+    { "id": "f1", "from": "batch", "to": "demand", "label": "recipes", "variant": "emphasis" },
+    { "id": "f2", "from": "demand", "to": "recover", "label": "hot and cold", "variant": "emphasis" },
+    { "id": "f3", "from": "recover", "to": "plan", "label": "heat left", "variant": "emphasis" },
+    { "id": "f4", "from": "tariff", "to": "plan", "label": "prices" },
+    { "id": "f5", "from": "plan", "to": "review", "label": "propose", "variant": "emphasis" },
+    { "id": "f6", "from": "review", "to": "run", "label": "accepted", "variant": "emphasis" },
+    { "id": "f7", "from": "run", "to": "late", "label": "delay", "variant": "dashed", "role": "branch" },
+    { "id": "f8", "from": "late", "to": "plan", "label": "re-plan", "variant": "dashed", "role": "return" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Never changed", "items": ["No batch is moved and no bath is cooler.", "Fabric processed per day stays the same."] },
+    { "dot": "rose", "title": "Human approval", "items": ["The plan is a proposal only.", "Nothing controls equipment."] }
+  ]
+}

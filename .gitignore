@@ -10,3 +10,15 @@ node_modules/
 
 # Local copy of the MERC tariff order (D39 cites it by page); not tracked
 docs/MSEDCL-Order_75-of-2025_25032026.pdf
+
+# Team working files: kept on disk, not part of the submission
+CLAUDE.md
+.claude/
+docs/HANDOFF.md
+docs/handoff/
+docs/PLAN.md
+docs/REPOS.md
+docs/submission/recording.md
+docs/submission/writeup-outline.md
+Yuva_Yodha_*Master_Brief*.md
+docs/submission/diagrams/*.html

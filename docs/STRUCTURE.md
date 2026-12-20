@@ -6,10 +6,9 @@ those layers. It is designed so a coding agent (or a tired teammate) can find th
 ## Tree
 ```
 ushmashift/
-├─ CLAUDE.md                  # invariants + commands (short; loaded every agent session)
 ├─ PROJECT.md  DECISIONS.md  THIRD_PARTY.md  README.md
 ├─ pytest.ini  requirements.lock    # one test config; exact versions the tests passed on
-├─ docs/                      # HANDOFF.md (read first)  PLAN.md  SPEC_MODELS.md  UI_SPEC.md  UI_BRIEF.md  REPOS.md  STRUCTURE.md
+├─ docs/                      # NUMBERS.md  SPEC_MODELS.md  UI_SPEC.md  UI_BRIEF.md  STRUCTURE.md
 │  └─ handoff/                # ready-to-paste prompts for the Phase 6 sessions (D40); local reference PDFs here are gitignored
 ├─ config/                    # plant_reference.yaml  recipes.yaml  scenarios.yaml  batch_plan_reference.yaml (generated)  tariffs/*.yaml
 │                             #   faults.yaml (simulator fault ranges, all assumptions; detectors never read it, D40)  eval.yaml (dev_seed only)
@@ -17,7 +16,6 @@ ushmashift/
 ├─ eval/                      # run.py (30-day evaluation harness)  dev_score.py (development seed)  reports/ (final.md + .json)
 ├─ reference/golden.py        # frozen reference calculator; agents never edit it
 ├─ engine/
-│  ├─ CLAUDE.md               # engine-only rules
 │  ├─ pyproject.toml
 │  ├─ ushma/
 │  │  ├─ types.py             # Plant, Machine, Recipe, Batch, HeatSlot, DispatchSlot, Event, Valued
@@ -59,7 +57,6 @@ ushmashift/
 │  ├─ routes/                 # one file per screen: status scenarios overview dispatch planner recipes health evidence
 │  └─ tests/                  # contract, routes, provenance rules, replan, evidence — no conftest.py (name clash)
 ├─ web/
-│  ├─ CLAUDE.md               # web-only rules
 │  ├─ app/
 │  │  ├─ (landing)/page.tsx   # animated hero (motion only; gsap and lenis are not used, D35)
 │  │  └─ (app)/               # overview/  dispatch/  planner/  recipes/  health/  evidence/   (operator/ not built)
@@ -85,7 +82,6 @@ ushmashift/
 7. **Every number crossing the API is a `Valued`** (`value, unit, provenance, source`); the UI renders it only
    through `components/ui/Valued.tsx`.
 8. **Generated ≠ authored.** `data/scenarios/` is produced by `ushma.scenarios`; never hand-edit it.
-9. **Nearest `CLAUDE.md` wins.** Root = invariants. `engine/CLAUDE.md` and `web/CLAUDE.md` = layer rules.
 
 ## Working pattern with a coding agent
 - One task per session, one module: *"Implement `storage.py` to satisfy `tests/test_storage.py`. Read SPEC §4."*
